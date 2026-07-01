@@ -305,7 +305,7 @@ export function analyzeUtilizacao(deslocRows: CsvRow[], kpis: KpiInsight[]): Uti
       let semOsFimDeslIntervalMin = Number.NaN;
       let semOsFimRetornoBaseRowVal = 0;
       let semOsFimRetornoBaseUsedRow = false;
-      let semOsFimAboveThreshold = false;
+      
       let semOsFimHasIntervalInWindow = false;
       if (logOffCorrigidoCol && liberadaCol) {
         const lastRow = ordered[ordered.length - 1];
@@ -347,19 +347,19 @@ export function analyzeUtilizacao(deslocRows: CsvRow[], kpis: KpiInsight[]): Uti
             // Flag if total gap exceeds global avg by ≥15 min (Antes Log Off — separate flag, not ociosidade)
             if (retornoBaseAvg > 0 && (directGapMin - retornoBaseAvg) >= 15) {
               semOsFimJornadaMin = round2(directGapMin - retornoBaseAvg);
-              semOsFimAboveThreshold = true;
+              
             }
           } else if (retornoBaseAvg > 0) {
             // Row empty: flag if ≥15 min above global avg (Antes Log Off — separate flag, not ociosidade)
             if ((directGapMin - retornoBaseAvg) >= 15) {
               semOsFimJornadaMin = round2(directGapMin - retornoBaseAvg);
-              semOsFimAboveThreshold = true;
+              
             }
           } else {
             // No retorno base data: fall back to SEM_OS_THRESHOLD_MIN (Antes Log Off — separate flag)
             if (directGapMin >= SEM_OS_THRESHOLD_MIN + TOLERANCE_MIN) {
               semOsFimJornadaMin = round2(directGapMin);
-              semOsFimAboveThreshold = true;
+              
             }
           }
         }
@@ -810,15 +810,15 @@ export function analyzeUtilizacao(deslocRows: CsvRow[], kpis: KpiInsight[]): Uti
               existingEvidence.sem_os_total_min = round2(semOsOnlyDetails.reduce((s, d) => s + d.min, 0));
               if (!existingEvidence.flags.includes('sem_os_alto')) existingEvidence.flags.push('sem_os_alto');
             }
-            if (semOsFimAboveThreshold && !existingEvidence.flags.includes('antes_log_off_alto')) {
-              existingEvidence.flags.push('antes_log_off_alto');
+            if (semOsFimAboveThreshold && !existingEvidence.flags.includes('retorno_excedente')) {
+              existingEvidence.flags.push('retorno_excedente');
             }
             // Show interval chip when interval is in the fim window
             if (semOsFimHasIntervalInWindow && !existingEvidence.inicio_intervalo) {
               existingEvidence.inicio_intervalo = fimInicioIntervalo;
               existingEvidence.fim_intervalo    = fimFimIntervalo;
             }
-          } else if (semOsAbove || semOsFimAboveThreshold) {
+          } else if (semOsAbove || retornoExcedenteThreshold) {
             const i = ordered.length - 1;
             const row = lastRow;
             const trOrdemMin = trOrdemCol ? (parseNumber(String(row[trOrdemCol] ?? '')) ?? 0) : 0;
@@ -857,7 +857,7 @@ export function analyzeUtilizacao(deslocRows: CsvRow[], kpis: KpiInsight[]): Uti
               temp_prep_os_min:  tempPrepValues[i],
               flags:             [
                 ...(semOsAbove ? ['sem_os_alto' as const] : []),
-                ...(semOsFimAboveThreshold ? ['antes_log_off_alto' as const] : []),
+                ...(semOsFimAboveThreshold ? ['retorno_excedente' as const] : []),
                 ...((
                   hdTotalMin > 0 && trOrdemMin > hdTotalMin * OS_DIA_PCT_THRESHOLD &&
                   tempoPadraoRaw !== null && Number.isFinite(tempoPadraoRaw) && tempoPadraoRaw > 0 &&
@@ -909,8 +909,8 @@ export function analyzeUtilizacao(deslocRows: CsvRow[], kpis: KpiInsight[]): Uti
 
       // Ordenação estritamente decrescente pelo tempo total ocioso
       allMerged.sort((a, b) => {
-        const fjA = a.flags?.includes('antes_log_off_alto') ? (a.sem_os_details?.find((d) => d.type === 'fim_jornada')?.min ?? 0) : 0;
-        const fjB = b.flags?.includes('antes_log_off_alto') ? (b.sem_os_details?.find((d) => d.type === 'fim_jornada')?.min ?? 0) : 0;
+        const fjA = a.flags?.includes('retorno_excedente') ? (a.sem_os_details?.find((d) => d.type === 'fim_jornada')?.min ?? 0) : 0;
+        const fjB = b.flags?.includes('retorno_excedente') ? (b.sem_os_details?.find((d) => d.type === 'fim_jornada')?.min ?? 0) : 0;
         const idleA = (a.ocioso_min ?? 0) + (a.temp_prep_os_min ?? 0) + (a.sem_os_total_min ?? 0) + fjA;
         const idleB = (b.ocioso_min ?? 0) + (b.temp_prep_os_min ?? 0) + (b.sem_os_total_min ?? 0) + fjB;
         return idleB - idleA;
