@@ -5744,6 +5744,18 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   };
 
   public ngOnInit(): void {
+    // Verificação proativa do token logo no início para quando selecionar as datas já estar no ponto
+    this.api.verifyIncidenceToken().subscribe({
+      next: (res) => {
+        if (res.ready) {
+          console.log('[Dashboard] Token de incidências verificado e pronto para uso.');
+        }
+      },
+      error: (err) => {
+        console.warn('[Dashboard] Verificação inicial do token de incidências falhou:', err);
+      }
+    });
+
     this.loadNominatimCache();
     this.loadOsrmCache();
     IdbStorage.get('fetchedDates').then(d => { if (d) this.fetchedDates = new Set(d); }).catch(console.warn);

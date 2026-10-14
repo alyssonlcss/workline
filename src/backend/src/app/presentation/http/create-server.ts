@@ -576,12 +576,14 @@ export async function createServer() {
   // ════════════════════════════════════════════════════════════════
 
   const incidenceEnabled = !!(environment.externalIncidence.webUrl && environment.externalIncidence.apiUrl);
+  let authProvider: ExternalAuthProvider | null = null;
   let incidenceService: IncidenceEnrichmentService | null = null;
 
   if (incidenceEnabled) {
-    const authProvider = ExternalAuthProvider.getInstance(
+    authProvider = ExternalAuthProvider.getInstance(
       environment.externalIncidence.webUrl,
       environment.spotfire.browserPath,
+      environment.externalIncidence.apiUrl,
     );
     const httpClient = new ExternalHttpClient(
       environment.externalIncidence.apiUrl,
@@ -592,10 +594,24 @@ export async function createServer() {
     );
     startScannerJob.setIncidenceService(incidenceService);
     
-    server.log.info('[ExternalIncidence] Integration enabled. Warming up authentication...');
-    // Trigger authentication immediately on startup in the background
-    authProvider.getToken().catch(err => {
-      server.log.error(`[ExternalIncidence] Initial authentication failed: ${err.message}`);
+    server.log.info('[ExternalIncidence] Integration enabled. Realizando verificação ativa do token no início...');
+    // Realiza verificação ativa do token logo no início (com renovação automática em segundo plano se expirado)
+    authProvider.getToken(true).then((token) => {
+      server.log.info(`[ExternalIncidence] Token verificado e pronto para uso (length: ${token.length}).`);
+    }).catch(err => {
+      server.log.error(`[ExternalIncidence] Falha na verificação de autenticação inicial: ${err.message}`);
+    });
+
+    // Verificação periódica a cada 15 minutos para manter o token sempre válido e no ponto
+    const periodicCheck = setInterval(() => {
+      authProvider?.getToken(true).catch(err => {
+        server.log.warn(`[ExternalIncidence] Verificação periódica de token falhou: ${err.message}`);
+      });
+    }, 15 * 60 * 1000);
+
+    server.addHook('onClose', (_instance, done) => {
+      clearInterval(periodicCheck);
+      done();
     });
   } else {
     server.log.info('[ExternalIncidence] Integration disabled — EXTERNAL_INCIDENCE_WEB_URL or EXTERNAL_INCIDENCE_API_URL not set.');
@@ -630,6 +646,28 @@ export async function createServer() {
 
     const results = await incidenceService.fetchIncidences(dataInicio, dataFim, polosArray);
     return reply.send(results);
+  });
+
+  server.get('/api/incidence/verify-token', async (request, reply) => {
+    if (!authProvider) {
+      return reply.code(503).send({ ready: false, hasToken: false, message: 'External incidence integration is not configured.' });
+    }
+
+    try {
+      const token = await authProvider.getToken(true);
+      return reply.send({
+        ready: true,
+        hasToken: true,
+        length: token.length,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (err: any) {
+      return reply.code(500).send({
+        ready: false,
+        hasToken: false,
+        error: err.message,
+      });
+    }
   });
 
   return server;

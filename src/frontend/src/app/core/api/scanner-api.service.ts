@@ -892,6 +892,10 @@ export class ScannerApiService {
 
   // ── External Incidence Integration (isolated from M300/Spotfire) ──
 
+  public verifyIncidenceToken(): Observable<{ ready: boolean; hasToken: boolean; length?: number; error?: string }> {
+    return this.http.get<{ ready: boolean; hasToken: boolean; length?: number; error?: string }>(`${this.baseUrl}/incidence/verify-token`);
+  }
+
   public getIncidencias(dataInicio: string, dataFim: string, polos: string[]): Observable<ExternalIncidencePayload[]> {
     const params = new HttpParams()
       .set('dataInicio', dataInicio)

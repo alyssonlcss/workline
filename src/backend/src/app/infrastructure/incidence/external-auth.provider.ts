@@ -17,31 +17,119 @@ export class ExternalAuthProvider {
 
   private cachedToken: string | null = null;
   private refreshPromise: Promise<string> | null = null;
+  private apiUrl?: string;
 
   private constructor(
     private readonly webUrl: string,
     private readonly browserPath: string,
+    apiUrl?: string,
   ) {
+    this.apiUrl = apiUrl;
     if (process.env.OPENVIEW_TOKEN && process.env.OPENVIEW_TOKEN.trim().length > 0) {
-      this.cachedToken = process.env.OPENVIEW_TOKEN.trim();
-      console.log(`\x1b[32m[AuthenticatorOpenview]\x1b[0m Loaded token from .env (length: ${this.cachedToken.length}) | Status 200`);
+      const candidate = process.env.OPENVIEW_TOKEN.trim();
+      if (!this.isTokenExpired(candidate)) {
+        this.cachedToken = candidate;
+        console.log(`\x1b[32m[AuthenticatorOpenview]\x1b[0m Loaded token from .env (length: ${this.cachedToken.length}) | Status 200`);
+      } else {
+        console.log(`\x1b[33m[AuthenticatorOpenview]\x1b[0m Token from .env is expired. Will refresh on startup.`);
+        this.cachedToken = null;
+      }
     }
   }
 
-  public static getInstance(webUrl: string, browserPath: string): ExternalAuthProvider {
+  public static getInstance(webUrl: string, browserPath: string, apiUrl?: string): ExternalAuthProvider {
     if (!ExternalAuthProvider.instance) {
-      ExternalAuthProvider.instance = new ExternalAuthProvider(webUrl, browserPath);
+      ExternalAuthProvider.instance = new ExternalAuthProvider(webUrl, browserPath, apiUrl);
+    } else if (apiUrl && !ExternalAuthProvider.instance.apiUrl) {
+      ExternalAuthProvider.instance.apiUrl = apiUrl;
     }
     return ExternalAuthProvider.instance;
   }
 
   /**
-   * Returns a valid JWT token. If no token is cached, launches Puppeteer
-   * to capture one from the portal's network traffic.
+   * Decodifica o payload do JWT e verifica se já expirou.
+   * Se faltar menos de bufferSeconds (padrão: 300s = 5 minutos) para expirar, considera expirado.
    */
-  public async getToken(): Promise<string> {
+  public isTokenExpired(token: string, bufferSeconds = 300): boolean {
+    if (!token) return true;
+    try {
+      const parts = token.split('.');
+      if (parts.length < 2) return true;
+      const payloadJson = Buffer.from(parts[1], 'base64').toString('utf8');
+      const payload = JSON.parse(payloadJson);
+      if (typeof payload.exp === 'number') {
+        const expiresAtMs = payload.exp * 1000;
+        return Date.now() + (bufferSeconds * 1000) >= expiresAtMs;
+      }
+      return false;
+    } catch {
+      return true;
+    }
+  }
+
+  /**
+   * Testa o token diretamente contra a API externa do Openview.
+   * Retorna true se a API responder sucesso (não 401).
+   */
+  public async verifyToken(token: string): Promise<boolean> {
+    if (!token || this.isTokenExpired(token)) {
+      return false;
+    }
+    if (!this.apiUrl) {
+      return true;
+    }
+
+    try {
+      const baseUrl = this.apiUrl.replace(/\/+$/, '');
+      const now = new Date();
+      const dStr = now.toISOString().split('T')[0];
+      const testUrl = `${baseUrl}/incidencias/consultar?colNumOrder=0&orderAsc=true&skip=0&take=1&polos=ATLANTICO&dataInicio=${encodeURIComponent(dStr + ' 00:00:00')}&dataFim=${encodeURIComponent(dStr + ' 23:59:59')}`;
+
+      const response = await fetch(testUrl, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        signal: AbortSignal.timeout(8000),
+      });
+
+      if (response.status === 401) {
+        console.warn(`\x1b[33m[AuthenticatorOpenview]\x1b[0m Token rejeitado pela API (401 Unauthorized).`);
+        return false;
+      }
+
+      return true;
+    } catch (err: any) {
+      console.warn(`\x1b[33m[AuthenticatorOpenview]\x1b[0m Falha de rede na verificação do token: ${err?.message || err}.`);
+      return !this.isTokenExpired(token);
+    }
+  }
+
+  /**
+   * Retorna se existe token em cache e não está expirado.
+   */
+  public hasValidCachedToken(): boolean {
+    return !!this.cachedToken && !this.isTokenExpired(this.cachedToken);
+  }
+
+  /**
+   * Retorna um token válido.
+   * Se forceVerify=true, testa ativamente contra a API e renova se inválido ou expirado.
+   */
+  public async getToken(forceVerify = false): Promise<string> {
     if (this.cachedToken) {
-      return this.cachedToken;
+      const expired = this.isTokenExpired(this.cachedToken);
+      if (!expired) {
+        if (!forceVerify) {
+          return this.cachedToken;
+        }
+        const isValid = await this.verifyToken(this.cachedToken);
+        if (isValid) {
+          return this.cachedToken;
+        }
+      }
+      console.log(`\x1b[33m[AuthenticatorOpenview]\x1b[0m Token em cache expirado ou rejeitado pela API. Limpando cache e renovando...`);
+      this.cachedToken = null;
     }
 
     // Mutex: if another caller is already refreshing, await the same promise
@@ -198,6 +286,7 @@ export class ExternalAuthProvider {
    */
   private saveTokenToEnv(token: string): void {
     try {
+      process.env.OPENVIEW_TOKEN = token;
       const envPath = resolve(process.cwd(), '.env');
       let content = '';
       try {
