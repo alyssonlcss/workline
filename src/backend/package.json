@@ -10,7 +10,9 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/main.js",
     "check": "tsc --noEmit -p tsconfig.json",
-    "edge:debug": "powershell -ExecutionPolicy Bypass -File ./scripts/start-edge-debug.ps1"
+    "edge:debug": "powershell -ExecutionPolicy Bypass -File ./scripts/start-edge-debug.ps1",
+    "geo:build": "node ./scripts/build-offline-geo.mjs",
+    "routing:setup": "powershell -ExecutionPolicy Bypass -File ./scripts/setup-portable-routing.ps1"
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.2",

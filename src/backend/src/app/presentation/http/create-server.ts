@@ -24,6 +24,10 @@ import { TempStorageService } from '../../infrastructure/storage/temp-storage.se
 import { FileGarbageCollector } from '../../infrastructure/storage/file-garbage-collector.js';
 import { PuppeteerSpotfireAutomation } from '../../infrastructure/spotfire/puppeteer-spotfire-automation.js';
 import { registerAuthRoutes } from './auth.controller.js';
+import { registerGeoRoutes } from './geo.controller.js';
+import { OfflineGeocodingService } from '../../infrastructure/geo/offline-geocoding.service.js';
+import { RoutingProcessManager } from '../../infrastructure/geo/routing-process.manager.js';
+import { OfflineRoutingService } from '../../infrastructure/geo/offline-routing.service.js';
 
 // ── External Incidence Integration (isolated from M300/Spotfire) ──
 import { ExternalAuthProvider } from '../../infrastructure/incidence/external-auth.provider.js';
@@ -83,64 +87,18 @@ const reportGenerationSchema = z.object({
 export async function createServer() {
   const server = Fastify({ logger: true, disableRequestLogging: true });
 
-  const dataDir = await resolveDefaultDataDir();
-  const nominatimCachePath = join(dataDir, 'nominatim-cache.json');
-  let nominatimCache: Record<string, any> = {};
-  
-  try {
-    const fileData = await readFile(nominatimCachePath, 'utf-8');
-    nominatimCache = JSON.parse(fileData);
-  } catch (e) {
-    server.log.info('No existing nominatim cache found, starting fresh.');
-  }
+  const dataDir = resolveDefaultDataDir();
+  const offlineGeocoding = new OfflineGeocodingService();
+  const routingEngine = new RoutingProcessManager(environment.routing.enginePort);
+  const offlineRouting = new OfflineRoutingService(routingEngine, environment.routing.timeFactor);
 
-  server.get('/api/geocoding/database-nominatim-openstreetmap', async () => {
-    return nominatimCache;
-  });
+  await Promise.all([
+    offlineGeocoding.init(dataDir),
+    offlineRouting.init(dataDir),
+  ]);
+  void routingEngine.start(dataDir);
 
-  server.post('/api/geocoding/database-nominatim-openstreetmap', async (request, reply) => {
-    const payload = z.object({
-      key: z.string(),
-      value: z.any()
-    }).parse(request.body);
-    
-    nominatimCache[payload.key] = payload.value;
-    
-    writeFile(nominatimCachePath, JSON.stringify(nominatimCache, null, 2), 'utf-8').catch(err => {
-      server.log.error({ err }, 'Failed to save nominatim cache to disk');
-    });
-    
-    return { success: true };
-  });
-
-  const osrmCachePath = join(dataDir, 'osrm-cache.json');
-  let osrmCache: Record<string, number | null> = {};
-  
-  try {
-    const fileData = await readFile(osrmCachePath, 'utf-8');
-    osrmCache = JSON.parse(fileData);
-  } catch (e) {
-    server.log.info('No existing osrm cache found, starting fresh.');
-  }
-
-  server.get('/api/geocoding/database-router-osrm', async () => {
-    return osrmCache;
-  });
-
-  server.post('/api/geocoding/database-router-osrm', async (request, reply) => {
-    const payload = z.object({
-      key: z.string(),
-      value: z.number().nullable()
-    }).parse(request.body);
-    
-    osrmCache[payload.key] = payload.value;
-    
-    writeFile(osrmCachePath, JSON.stringify(osrmCache, null, 2), 'utf-8').catch(err => {
-      server.log.error({ err }, 'Failed to save osrm cache to disk');
-    });
-    
-    return { success: true };
-  });
+  registerGeoRoutes(server, offlineGeocoding, offlineRouting);
 
   const jobStore = new InMemoryJobStore();
   const automation = new PuppeteerSpotfireAutomation(environment);

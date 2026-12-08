@@ -58,6 +58,10 @@ bases.json
 /src/data/*.*
 /src/data/*/*.*
 /src/data/sessions/
+/src/data/runtime/
+/src/data/geo/ceara-graph/
+/src/data/geo/ceara-valhalla-tiles/
+/src/data/geo/*.osm.pbf
 
 # vscode settings.json
 .vscode/settings.json

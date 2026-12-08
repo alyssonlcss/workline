@@ -65,6 +65,10 @@ const environmentSchema = z.object({
   EXTERNAL_INCIDENCE_WEB_URL: z.string().optional().default(''),
   EXTERNAL_INCIDENCE_API_URL: z.string().optional().default(''),
   MAPS_URL_TEMPLATE: z.string().optional().default('https://www.google.com/maps/place/'),
+
+  // Offline Portable Routing Engine (GraphHopper local)
+  ROUTING_ENGINE_PORT: z.coerce.number().default(8989),
+  ROUTING_TIME_FACTOR: z.coerce.number().default(1.0),
 });
 
 function parseCsvList(raw: string): string[] {
@@ -161,6 +165,10 @@ export const environment = {
     webUrl: parsedEnvironment.EXTERNAL_INCIDENCE_WEB_URL,
     apiUrl: parsedEnvironment.EXTERNAL_INCIDENCE_API_URL,
     mapsUrlTemplate: parsedEnvironment.MAPS_URL_TEMPLATE,
+  },
+  routing: {
+    enginePort: parsedEnvironment.ROUTING_ENGINE_PORT,
+    timeFactor: parsedEnvironment.ROUTING_TIME_FACTOR,
   },
 } as const;
 

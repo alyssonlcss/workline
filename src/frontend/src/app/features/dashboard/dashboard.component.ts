@@ -30,6 +30,7 @@ import {
   BasesConfig
 } from '../../core/api/scanner-api.service';
 import { DashboardPdfService } from './services/dashboard-pdf.service';
+import { OfflineGeoApiService, BatchGeocodingItem, BatchRoutePair } from '../../core/api/offline-geo-api.service';
 import { getDashboardChips, getDashboardAlerts, DashboardChip, DashboardAlert } from '../../shared/utils/dashboard-presentation.utils';
 import { DashboardChartService } from './services/dashboard-chart.service';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
@@ -5385,16 +5386,14 @@ type SavedFilterState = {
 })
 export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   protected readonly api = inject(ScannerApiService);
+  private readonly offlineGeoApi = inject(OfflineGeoApiService);
   protected readonly osrmCache = signal(new Map<string, number | null>());
-  private readonly NOMINATIM_CACHE_KEY = 'nominatim_cache_v1';
-  private readonly MAX_CACHE_SIZE = 3000;
   private nominatimCacheMap = new Map<string, any>();
 
   private loadNominatimCache(): void {
     this.api.getNominatimCache().subscribe({
       next: (data) => {
-        const entries = Object.entries(data);
-        this.nominatimCacheMap = new Map<string, any>(entries);
+        this.nominatimCacheMap = new Map<string, any>(Object.entries(data));
       },
       error: (e) => {
         console.warn('[Dashboard] Failed to load Nominatim cache from API', e);
@@ -5403,18 +5402,10 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     });
   }
 
-  private saveNominatimCache(key: string, value: any): void {
-    this.api.updateNominatimCache(key, value).subscribe({
-      error: (e) => console.warn('[Dashboard] Failed to save Nominatim cache to API', e)
-    });
-  }
-
-  private readonly OSRM_CACHE_KEY = 'osrm_cache_v1';
   private loadOsrmCache(): void {
     this.api.getOsrmCache().subscribe({
       next: (data) => {
-        const entries = Object.entries(data);
-        this.osrmCache.set(new Map<string, number | null>(entries));
+        this.osrmCache.set(new Map<string, number | null>(Object.entries(data)));
       },
       error: (e) => {
         console.warn('[Dashboard] Failed to load OSRM cache from API', e);
@@ -5423,12 +5414,6 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     });
   }
 
-  private saveOsrmCache(key: string, value: number | null): void {
-    this.api.updateOsrmCache(key, value).subscribe({
-      error: (e) => console.warn('[Dashboard] Failed to save OSRM cache to API', e)
-    });
-  }
-  private activeGeocodingTimer: any = null;
   private geocodingQueue: string[] = [];
   public geocodingTotal = signal<number>(0);
   public geocodingProcessed = signal<number>(0);
@@ -5436,33 +5421,43 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   private fetchedDates = new Set<string>();
   private cachedIncidencias: any[] = [];
 
-
   private readonly pendingOsrmFetches = new Set<string>();
+  private readonly pendingRouteBatch = new Map<string, BatchRoutePair>();
+  private routeBatchTimer: ReturnType<typeof setTimeout> | null = null;
 
   private fetchOsrmEstimate(lat1: number, lon1: number, lat2: number, lon2: number): void {
     const key = `${lat1},${lon1}|${lat2},${lon2}`;
-    if (this.pendingOsrmFetches.has(key) || this.osrmCache().has(key)) return;
-    this.pendingOsrmFetches.add(key);
+    const roundedKey = `${lat1.toFixed(3)},${lon1.toFixed(3)}|${lat2.toFixed(3)},${lon2.toFixed(3)}`;
+    const cache = this.osrmCache();
+    if (this.pendingOsrmFetches.has(key) || cache.has(key) || cache.has(roundedKey)) return;
 
-    const url = `http://router.project-osrm.org/route/v1/driving/${lon1},${lat1};${lon2},${lat2}?overview=false`;
-    fetch(url)
-      .then(r => r.json())
-      .then(data => {
+    this.pendingOsrmFetches.add(key);
+    this.pendingRouteBatch.set(key, { key, lat1, lon1, lat2, lon2 });
+
+    if (!this.routeBatchTimer) {
+      this.routeBatchTimer = setTimeout(() => this.flushRouteBatch(), 40);
+    }
+  }
+
+  private flushRouteBatch(): void {
+    this.routeBatchTimer = null;
+    if (this.pendingRouteBatch.size === 0) return;
+
+    const pairs = Array.from(this.pendingRouteBatch.values());
+    this.pendingRouteBatch.clear();
+
+    this.offlineGeoApi.resolveRoutingBatch(pairs).subscribe({
+      next: (res) => {
         const finalMap = new Map(this.osrmCache());
-        if (data.code === 'Ok' && data.routes && data.routes.length > 0) {
-          finalMap.set(key, Math.max(1, Math.round(data.routes[0].duration / 60)));
-        } else {
-          finalMap.set(key, -1);
+        for (const [key, mins] of Object.entries(res.durations || {})) {
+          finalMap.set(key, mins);
         }
         this.osrmCache.set(finalMap);
-        this.saveOsrmCache(key, finalMap.get(key) ?? null);
-      })
-      .catch(() => {
-        const finalMap = new Map(this.osrmCache());
-        finalMap.set(key, -1);
-        this.osrmCache.set(finalMap);
-        this.saveOsrmCache(key, finalMap.get(key) ?? null);
-      });
+      },
+      error: (e) => {
+        console.warn('[Dashboard] Offline batch routing failed', e);
+      }
+    });
   }
   private readonly zone = inject(NgZone);
   private readonly pdfService = inject(DashboardPdfService);
@@ -9153,43 +9148,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
 
             const geoData = this.nominatimCacheMap.get(cacheKey);
             if (geoData) {
-              // Já está no cache, aplica sincronamente
-              let locLabel = geoData.bairro ? `${geoData.bairro}, ${geoData.municipio || inc.raw.municipio}` : (geoData.municipio || inc.raw.municipio || 'Localização não informada');
-              let targetLat = inc.lat;
-              let targetLon = inc.lon;
-              let isEstimatedLoc = false;
-              let estimatedSource = '';
-              let locMarginKm = 0;
-
-              if (geoData.isEstimated) {
-                targetLat = geoData.lat;
-                targetLon = geoData.lon;
-                isEstimatedLoc = true;
-                estimatedSource = geoData.source || 'Municipio';
-                locMarginKm = geoData.locMarginKm;
-              }
-
-              const flags = [...inc.flags];
-              const locIndex = flags.findIndex((f: any) => f.type === 'localizacao');
-              if (locIndex !== -1 && targetLat != null && targetLon != null) {
-                const locFlag = { ...flags[locIndex] };
-                const prefix = isEstimatedLoc ? `Localização (${estimatedSource}, Estimado):` : 'Localização (Nativa):';
-                const mapsUrl = `https://www.google.com/maps/place/${targetLat},${targetLon}`;
-                locFlag.html = `<b><span style="color:${isEstimatedLoc ? '#8b5cf6' : '#1d4ed8'};">${prefix}</span></b> <a href="${mapsUrl}" target="_blank">${locLabel}</a>`;
-                locFlag.plainText = `${prefix} ${locLabel}`;
-                flags[locIndex] = locFlag;
-              }
-
-              const updatedInc = {
-                ...inc,
-                locationLabel: locLabel,
-                flags,
-                lat: targetLat,
-                lon: targetLon,
-                isEstimatedLoc,
-                locMarginKm
-              };
-              dataMap.set(key, updatedInc);
+              dataMap.set(key, this.offlineGeoApi.applyGeoDataToIncidence(inc, geoData));
             } else {
               this.geocodingQueue.push(key);
             }
@@ -9227,154 +9186,78 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
 
 
 
-  private startGeocodingQueue() {
-    if (this.activeGeocodingTimer) {
-      clearInterval(this.activeGeocodingTimer);
+  private startGeocodingQueue(): void {
+    const queue = [...this.geocodingQueue];
+    this.geocodingQueue = [];
+    if (queue.length === 0) {
+      this.geocodingTotal.set(0);
+      return;
     }
 
-    // Process one incidence per second (1 req/s Nominatim limit)
-    this.activeGeocodingTimer = setInterval(async () => {
-      if (this.geocodingQueue.length === 0) {
-        clearInterval(this.activeGeocodingTimer);
-        this.activeGeocodingTimer = null;
-        this.geocodingTotal.set(0);
-        return;
-      }
+    const dataMap = this.enrichedIncidenceData();
+    const itemsByCacheKey = new Map<string, BatchGeocodingItem>();
+    const incidenceToCacheKey = new Map<string, string>();
 
-      const incidenceKey = this.geocodingQueue.shift();
-      this.geocodingProcessed.update(v => v + 1);
-      if (!incidenceKey) return;
-
-      const dataMap = this.enrichedIncidenceData();
-      let inc = dataMap.get(incidenceKey);
-      if (!inc) return;
+    for (const incidenceKey of queue) {
+      const inc = dataMap.get(incidenceKey);
+      if (!inc) continue;
 
       const hasCoords = inc.lat != null && inc.lon != null && !inc.isEstimatedLoc;
-      const municipioStr = inc.raw.municipio;
-
-      if (!hasCoords && !municipioStr) return;
-
-      let geoData: any = null;
+      const searchLocation = inc.raw?.municipio || inc.raw?.conjunto;
 
       if (hasCoords) {
-        const lat = inc.lat!;
-        const lon = inc.lon!;
-        const cacheKey = `${lat.toFixed(3)},${lon.toFixed(3)}`;
-        geoData = this.nominatimCacheMap.get(cacheKey);
-
-        if (!geoData) {
-          try {
-            const response = await fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&zoom=14`, {
-              headers: {
-                'Accept-Language': 'pt-BR',
-                'User-Agent': 'Workline-App/2.2.1'
-              }
-            });
-            const result = await response.json();
-            if (result && result.address) {
-              const addr = result.address;
-              const bairroDistrito = addr.suburb || addr.city_district || addr.village || addr.hamlet || addr.town || addr.municipality || '';
-              const city = addr.city || addr.town || addr.municipality || '';
-              geoData = { bairro: bairroDistrito, municipio: city, isEstimated: false };
-              this.nominatimCacheMap.set(cacheKey, geoData);
-              this.saveNominatimCache(cacheKey, geoData);
-            }
-          } catch (e) {
-            console.warn('[Dashboard] Nominatim reverse geocode failed', e);
-          }
+        const cacheKey = `${inc.lat!.toFixed(3)},${inc.lon!.toFixed(3)}`;
+        incidenceToCacheKey.set(incidenceKey, cacheKey);
+        if (!itemsByCacheKey.has(cacheKey)) {
+          itemsByCacheKey.set(cacheKey, {
+            key: cacheKey,
+            lat: inc.lat!,
+            lon: inc.lon!,
+            fallbackMunicipio: inc.raw?.municipio || null,
+          });
         }
-      } else if (municipioStr || inc.raw.conjunto) {
-        const conjuntoStr = inc.raw.conjunto;
-        const searchLocation = municipioStr || conjuntoStr;
-        const source = municipioStr ? 'Municipio' : 'Conjunto';
+      } else if (searchLocation) {
         const cacheKey = `search:${searchLocation}`;
-        geoData = this.nominatimCacheMap.get(cacheKey);
+        incidenceToCacheKey.set(incidenceKey, cacheKey);
+        if (!itemsByCacheKey.has(cacheKey)) {
+          itemsByCacheKey.set(cacheKey, {
+            key: cacheKey,
+            search: searchLocation,
+            source: inc.raw?.municipio ? 'Municipio' : 'Conjunto',
+          });
+        }
+      }
+    }
 
-        if (!geoData) {
-          try {
-            const response = await fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(searchLocation + ', Ceará, Brasil')}`, {
-              headers: {
-                'Accept-Language': 'pt-BR',
-                'User-Agent': 'Workline-App/2.2.1'
-              }
-            });
-            const result = await response.json();
-            if (result && result.length > 0) {
-              const bestMatch = result[0];
-              const lat = parseFloat(bestMatch.lat);
-              const lon = parseFloat(bestMatch.lon);
-              let locMarginKm = 10; // default 10km se não houver boundingbox
+    const batchItems = Array.from(itemsByCacheKey.values());
+    if (batchItems.length === 0) {
+      this.geocodingTotal.set(0);
+      return;
+    }
 
-              if (bestMatch.boundingbox && bestMatch.boundingbox.length === 4) {
-                // boundingbox format: [latMin, latMax, lonMin, lonMax]
-                const [latMin, latMax, lonMin, lonMax] = bestMatch.boundingbox.map(parseFloat);
-                const { calculateDistanceKm } = await import('../../core/utils/distance.util');
+    this.offlineGeoApi.resolveGeocodingBatch(batchItems).subscribe({
+      next: ({ results }) => {
+        for (const [cacheKey, geoData] of Object.entries(results || {})) {
+          this.nominatimCacheMap.set(cacheKey, geoData);
+        }
 
-                // Distância do centro até a borda (usaremos do centro até o ponto máximo lat/lon)
-                locMarginKm = calculateDistanceKm(lat, lon, latMax, lonMax);
-              }
-
-              geoData = {
-                bairro: '',
-                municipio: searchLocation,
-                isEstimated: true,
-                source: source,
-                lat,
-                lon,
-                locMarginKm
-              };
-              this.nominatimCacheMap.set(cacheKey, geoData);
-              this.saveNominatimCache(cacheKey, geoData);
-            }
-          } catch (e) {
-            console.warn('[Dashboard] Nominatim direct geocode failed', e);
+        const newMap = new Map(this.enrichedIncidenceData());
+        for (const [incidenceKey, cacheKey] of incidenceToCacheKey.entries()) {
+          const inc = newMap.get(incidenceKey);
+          const geoData = this.nominatimCacheMap.get(cacheKey);
+          if (inc && geoData) {
+            newMap.set(incidenceKey, this.offlineGeoApi.applyGeoDataToIncidence(inc, geoData));
           }
         }
-      }
-
-      if (geoData) {
-        let locLabel = geoData.bairro ? `${geoData.bairro}, ${geoData.municipio || inc.raw.municipio}` : (geoData.municipio || inc.raw.municipio || 'Localização não informada');
-
-        let targetLat = inc.lat;
-        let targetLon = inc.lon;
-        let isEstimatedLoc = false;
-        let estimatedSource = '';
-        let locMarginKm = 0;
-
-        if (geoData.isEstimated) {
-          targetLat = geoData.lat;
-          targetLon = geoData.lon;
-          isEstimatedLoc = true;
-          estimatedSource = geoData.source || 'Municipio';
-          locMarginKm = geoData.locMarginKm;
-        }
-
-        const flags = [...inc.flags];
-        const locIndex = flags.findIndex(f => f.type === 'localizacao');
-        if (locIndex !== -1 && targetLat != null && targetLon != null) {
-          const locFlag = { ...flags[locIndex] };
-          const prefix = isEstimatedLoc ? `Localização (${estimatedSource}, Estimado):` : 'Localização (Nativa):';
-          const mapsUrl = `https://www.google.com/maps/place/${targetLat},${targetLon}`;
-          locFlag.html = `<b><span style="color:${isEstimatedLoc ? '#8b5cf6' : '#1d4ed8'};">${prefix}</span></b> <a href="${mapsUrl}" target="_blank">${locLabel}</a>`;
-          locFlag.plainText = `${prefix} ${locLabel}`;
-          flags[locIndex] = locFlag;
-        }
-
-        const updatedInc = {
-          ...inc,
-          locationLabel: locLabel,
-          flags,
-          lat: targetLat,
-          lon: targetLon,
-          isEstimatedLoc,
-          locMarginKm
-        };
-
-        const newMap = new Map(dataMap);
-        newMap.set(incidenceKey, updatedInc);
         this.enrichedIncidenceData.set(newMap);
+        this.geocodingProcessed.set(queue.length);
+        this.geocodingTotal.set(0);
+      },
+      error: (e) => {
+        console.warn('[Dashboard] Offline batch geocoding failed', e);
+        this.geocodingTotal.set(0);
       }
-    }, 1100); // 1.1 seconds to be safe
+    });
   }
 
   private updateReportDataAndDates(report: GeneratedReport, preFetchedData?: any[]) {
@@ -9626,18 +9509,17 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
 
     const getMinsAndSpeed = (lat1: number, lon1: number, lat2: number, lon2: number): { mins: number, speed: number } => {
       const key = `${lat1},${lon1}|${lat2},${lon2}`;
+      const roundedKey = `${lat1.toFixed(3)},${lon1.toFixed(3)}|${lat2.toFixed(3)},${lon2.toFixed(3)}`;
       const cache = this.osrmCache();
       const distKm = haversineDistance(lat1, lon1, lat2, lon2) * 1.4;
       const fallbackMins = Math.max(1, Math.round((distKm / 30) * 60));
 
       let mins = fallbackMins;
-      if (!cache.has(key)) {
+      const val = cache.has(key) ? cache.get(key) : cache.get(roundedKey);
+      if (val === undefined) {
         this.fetchOsrmEstimate(lat1, lon1, lat2, lon2);
-      } else {
-        const val = cache.get(key);
-        if (val !== null && val !== -1 && val !== undefined) {
-          mins = val;
-        }
+      } else if (val !== null && val !== -1) {
+        mins = val;
       }
 
       const speed = Math.round(distKm / (mins / 60));
