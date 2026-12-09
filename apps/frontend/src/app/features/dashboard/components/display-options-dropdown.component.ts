@@ -12,12 +12,13 @@ export interface AnalyticDisplayOptions {
   standalone: true,
   imports: [CommonModule],
   template: `
-    <div class="rf-chip" (click)="toggleOpen($event)">
-      <span class="rf-chip-label">EXIBIÇÃO</span>
-      <span class="rf-chip-value">{{ summaryLabel }}</span>
-      <svg class="rf-chip-arrow" [class.rf-chip-arrow--open]="open()" viewBox="0 0 12 12" fill="none">
-        <path d="M2.5 4.5L6 8L9.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
+    <div class="rf-dd-wrap">
+      <button type="button" class="rf-green-btn" (click)="toggleOpen($event)">
+        <span>Exibição{{ activeCount > 0 ? ' (' + activeCount + ')' : '' }}</span>
+        <svg class="rf-chip-arrow" [class.rf-chip-arrow--open]="open()" viewBox="0 0 12 12" fill="none">
+          <path d="M2.5 4.5L6 8L9.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
 
       <div class="rf-dropdown" *ngIf="open()" (click)="$event.stopPropagation()">
         <div class="rf-dropdown-list">
@@ -99,45 +100,37 @@ export interface AnalyticDisplayOptions {
     </div>
   `,
   styles: [`
-    .rf-chip {
+    .rf-dd-wrap {
       position: relative;
+      display: inline-block;
+    }
+    .rf-green-btn {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 6px 12px 6px 14px;
-      border-radius: 20px;
-      background: rgba(255, 255, 255, 0.82);
+      padding: 7px 18px;
+      border-radius: 999px;
+      border: 2px solid #15803d;
+      background: rgba(21, 128, 61, 0.08);
+      color: #15803d;
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: normal;
+      text-transform: none;
+      cursor: pointer;
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
-      border: none;
-      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
-      cursor: pointer;
-      user-select: none;
-      transition: box-shadow 0.15s, background 0.15s;
+      transition: background 140ms ease, border-color 140ms ease;
       white-space: nowrap;
     }
-    .rf-chip:hover {
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.09);
-    }
-    .rf-chip-label {
-      font-size: 0.66rem;
-      font-weight: 700;
-      color: var(--muted-strong, #64748b);
-      text-transform: uppercase;
-      letter-spacing: 0.12em;
-    }
-    .rf-chip-value {
-      font-size: 0.82rem;
-      font-weight: 600;
-      color: var(--text, #1e1a17);
-      max-width: 140px;
-      overflow: hidden;
-      text-overflow: ellipsis;
+    .rf-green-btn:hover {
+      background: rgba(21, 128, 61, 0.16);
     }
     .rf-chip-arrow {
       width: 10px;
       height: 10px;
-      color: var(--muted-strong, #64748b);
+      color: currentColor;
       transition: transform 0.18s;
       flex-shrink: 0;
     }
