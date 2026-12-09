@@ -174,11 +174,17 @@ function resolveDisplayMediaAvg(
   if (spec.key === 'mediaGlobal' && Number.isFinite(kpi.average)) {
     return kpi.average;
   }
-  const tb = kpi.dailyTrendByBase?.find((entry) => entry.base === 'Média Global' && spec.matchType(entry.teamType));
-  if (!tb || tb.trend.length === 0) return null;
-  const validPts = tb.trend.filter((pt) => Number.isFinite(pt.avgValue) && pt.avgValue > 0);
-  if (validPts.length === 0) return null;
-  return validPts.reduce((sum, pt) => sum + pt.avgValue, 0) / validPts.length;
+  const direct = kpi.dailyTrendByBase?.find((entry) => entry.base === 'Média Global' && spec.matchType(entry.teamType));
+  if (direct && direct.trend.length > 0) {
+    const validPts = direct.trend.filter((pt) => Number.isFinite(pt.avgValue) && pt.avgValue > 0);
+    if (validPts.length > 0) {
+      return validPts.reduce((sum, pt) => sum + pt.avgValue, 0) / validPts.length;
+    }
+  }
+  const fallbackEntries = (kpi.dailyTrendByBase ?? []).filter((entry) => entry.base !== 'Média Global' && spec.matchType(entry.teamType));
+  const fallbackVals = fallbackEntries.flatMap((e) => e.trend.map((pt) => pt.avgValue)).filter((v) => Number.isFinite(v) && v > 0);
+  if (fallbackVals.length === 0) return null;
+  return fallbackVals.reduce((sum, v) => sum + v, 0) / fallbackVals.length;
 }
 
 export function collectDisplayMediaValues(
