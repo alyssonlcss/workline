@@ -18,6 +18,7 @@ import {
   buildPerTeamDailyRatio, buildPerTeamDailyCount, buildPerTeamDailyTmeImp,
 } from './report/builders/kpi-insights.builder.js';
 import { buildGlobalAverages } from './report/builders/global-averages.builder.js';
+import { attachGlobalMediaTrends } from './report/builders/global-media-trends.helper.js';
 import { calculateTempPrepSemOs, buildTeamMetrics } from './report/builders/team-stats.builder.js';
 import { buildDeviationInsights } from './report/builders/deviation-insights.builder.js';
 import { buildCrossedInsights } from './report/builders/crossed-insights.builder.js';
@@ -104,6 +105,9 @@ export class PostDownloadReportService {
     const config = (this.environment.report as any).basesConfig;
     const globalAverages = buildGlobalAverages(filtered.teamFilteredDeslocamentos, filtered.resolvedTeams, config);
     const kpis = buildKpiInsightsFromDesloc(filtered.deslocamentos);
+    const allTeamsFiltered = this.applyTeamFilters({ deslocamentos, desvios: [] }, { dates: params.reportFilters?.dates, includeExtraTags: params.reportFilters?.includeExtraTags });
+    const globalAvgByKpi = new Map(buildKpiInsightsFromDesloc(allTeamsFiltered.deslocamentos).map((g) => [normalizeToken(g.kpi), g.average]));
+    for (const kpi of kpis) { const gAvg = globalAvgByKpi.get(normalizeToken(kpi.kpi)); if (gAvg !== undefined) kpi.average = gAvg; }
 
     // Attach per-day trend (computed from desloc rows) to each KPI insight
     for (const kpi of kpis) {
@@ -222,6 +226,7 @@ export class PostDownloadReportService {
         tmeKpi.perTeamDailyData = tmeImpDaily.perTeam;
       }
     }
+    attachGlobalMediaTrends(kpis, allTeamsFiltered.deslocamentos, allTeamsFiltered.resolvedTeams);
     const loginKpi = kpis.find((k) => normalizeToken(k.kpi) === normalizeToken('1º Login'));
     if (loginKpi && primeiroLoginAnalysis.length > 0) loginKpi.primeiroLoginAnalysis = primeiroLoginAnalysis;
     // Populate per-team daily chart data for 1º Login (jornada-level: one value per team × date)
@@ -258,10 +263,6 @@ export class PostDownloadReportService {
       kpis, teamScorecard, osDiaAnalysis, utilizacaoAnalysis, actionPlan,
       tmeImpAnalysis, retornoBaseAnalysis,
     );
-
-    // Manual recalculation block removed because buildKpiInsightsFromDesloc now handles granular metrics properly.
-
-    // Compute actual date range from Data Referência column in the deslocamentos file
     const dataDateRange = this.computeDataDateRange(filtered.deslocamentos);
 
     const generatedAt = new Date().toISOString();

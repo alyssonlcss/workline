@@ -35,6 +35,7 @@ import { getDashboardChips, getDashboardAlerts, DashboardChip, DashboardAlert } 
 import { DashboardChartService } from './services/dashboard-chart.service';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { TocNavComponent } from '../../shared/toc/toc-nav.component';
+import { DisplayOptionsDropdownComponent, AnalyticDisplayOptions } from './components/display-options-dropdown.component';
 import { SpotfireFilter } from '../../models/spotfire-catalog.model';
 
 export class IdbStorage {
@@ -205,7 +206,7 @@ type SavedFilterState = {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, TocNavComponent, TimelineVisualComponent],
+  imports: [CommonModule, TocNavComponent, TimelineVisualComponent, DisplayOptionsDropdownComponent],
   template: `
     <main class="shell">
       <!-- Incidencias Loading Banner -->
@@ -477,6 +478,7 @@ type SavedFilterState = {
               <div class="rpt-hero-actions" style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
                 <button class="rpt-export-btn" (click)="openExportModal()">Exportar PDF</button>
                 <button class="rpt-export-btn rpt-export-btn-blue" (click)="openWarningModal()">Enviar Aviso</button>
+                <app-display-options-dropdown *ngIf="reportType() === 'analitico'" [options]="displayOptions()" (optionsChange)="displayOptions.set($event)" />
               </div>
             </div>
 
@@ -2561,6 +2563,7 @@ type SavedFilterState = {
 
       /* ── Hero header ── */
       .rpt-hero {
+        position: relative; z-index: 30;
         display: flex;
         align-items: center;
         gap: 24px;
@@ -5562,6 +5565,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     }
   }
   protected readonly warningModalOpen = signal(false);
+  protected readonly displayOptions = signal<AnalyticDisplayOptions>({ mediaGlobal: false, mediaParceira: false, mediaPropria: false });
   protected readonly warningTeamTypeFilter = signal<'todas' | 'propria' | 'parceira'>('todas');
   protected readonly exportModalOpen = signal(false);
   protected readonly exportModalStep = signal<'mode' | 'bases'>('mode');
@@ -5782,9 +5786,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
       const updateFilters = (filters: ReportSelectFilterState[], mode: ReportTypeValue) => {
         const baseFilter = filters.find(f => f.key === 'reportBase');
         if (baseFilter) {
-          baseFilter.options = mode === 'analitico'
-            ? this.withAllOption(['Média Global', ...options])
-            : this.withAllOption(options);
+          baseFilter.options = this.withAllOption(options);
         }
         return this.cascadeReportFilters(filters, mode);
       };
@@ -7618,7 +7620,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   protected analyticChartData(kpi: GeneratedReport['kpis'][number]) {
-    return this.chartService.analyticChartData(kpi, this.reportData(), false, (team) => this.parseTeamBase(team)?.teamType ?? null, this.buildReportFiltersPayload().teams);
+    return this.chartService.analyticChartData(kpi, this.reportData(), false, (team) => this.parseTeamBase(team)?.teamType ?? null, this.buildReportFiltersPayload().teams, this.displayOptions());
   }
 
   protected trackByFilterKey(_index: number, filter: SelectFilterState): string {
@@ -8475,9 +8477,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
         key: 'reportBase',
         title: 'Base (Relatório)',
         value: [ALL_OPTION],
-        options: mode === 'analitico'
-          ? this.withAllOption(['Média Global', ...this.reportBaseOptions])
-          : this.withAllOption(this.reportBaseOptions),
+        options: this.withAllOption(this.reportBaseOptions),
         enabled: true,
       },
       {
@@ -8626,11 +8626,6 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
         };
       }
       if (f.key === 'reportBase') {
-        if (mode === 'analitico') {
-          if (!filteredBases.includes('Média Global')) {
-            filteredBases.unshift('Média Global');
-          }
-        }
         const validBases = selectedBases.filter((b) => filteredBases.includes(b));
         return {
           ...f,

@@ -207,7 +207,7 @@ export function buildKpiInsightsFromDesloc(deslocRows: CsvRow[]): KpiInsight[] {
   }
 
   // Helper to build insight for a specific KPI
-  const buildInsight = (kpiName: string, getVal: (data: any) => number | null): KpiInsight | null => {
+  const buildInsight = (kpiName: string, getVal: (data: any) => number | null, customAverage?: number): KpiInsight | null => {
     const values: KpiRankItem[] = [];
     for (const [team, data] of teamData.entries()) {
       const val = getVal(data);
@@ -228,7 +228,7 @@ export function buildKpiInsightsFromDesloc(deslocRows: CsvRow[]): KpiInsight[] {
       score: threshold ? round2(scoreKpi(item.value, threshold)) : round2(item.value),
     })).sort((a, b) => b.score - a.score);
 
-    const average = round2(values.reduce((sum, item) => sum + item.value, 0) / Math.max(values.length, 1));
+    const average = customAverage !== undefined && Number.isFinite(customAverage) ? round2(customAverage) : round2(values.reduce((sum, item) => sum + item.value, 0) / Math.max(values.length, 1));
 
     const failingTeams = threshold
       ? sorted.filter((item) =>
@@ -274,7 +274,8 @@ export function buildKpiInsightsFromDesloc(deslocRows: CsvRow[]): KpiInsight[] {
     }
     return sumHd > 0 ? (sumHt / sumHd) * 100 : null;
   }));
-  addInsight(buildInsight('TME IMP', (data) => data.countTme > 0 ? data.sumTme / data.countTme : null));
+  const tmeTotals = Array.from(teamData.values()).reduce((acc, d) => ({ sum: acc.sum + d.sumTme, count: acc.count + d.countTme }), { sum: 0, count: 0 });
+  addInsight(buildInsight('TME IMP', (data) => data.countTme > 0 ? data.sumTme / data.countTme : null, tmeTotals.count > 0 ? tmeTotals.sum / tmeTotals.count : undefined));
   addInsight(buildInsight('1º Login', (data) => {
     let sum = 0;
     for (const v of data.loginMap.values()) sum += v;
@@ -739,14 +740,11 @@ export function buildPerTeamDailyTmeImp(
     }
     perTeam.sort((a, b) => a.team.localeCompare(b.team, 'pt-BR'));
 
-    // Build trend aggregation using raw values before perTeam transformation to keep correct logic
+    // Build trend aggregation weighted by improdutive OS (one input per improdutive OS)
     const inputs: TrendInput[] = [];
     for (const [team, impDateMap] of teamDateTrs) {
       for (const [fullDate, vals] of impDateMap) {
-        const value = vals.length > 0 ? vals.reduce((s, v) => s + v, 0) / vals.length : 0;
-        if (value > 0) {
-          inputs.push({ fullDate, team, value });
-        }
+        for (const v of vals) { if (v > 0) inputs.push({ fullDate, team, value: v }); }
       }
     }
     const { globalTrend, trendByBase } = aggregateDailyTrends(inputs, resolvedTeams);

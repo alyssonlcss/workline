@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import type { GeneratedReport } from '../../../core/api/scanner-api.service';
-import { getSelectedFilterTeams, collectTeamTrendValues, buildPerTeamTrendLines, normalizeTeamTypeLabel } from './analytic-team-trends.helper';
+import { getSelectedFilterTeams, collectTeamTrendValues, buildPerTeamTrendLines, normalizeTeamTypeLabel, collectDisplayMediaValues, buildDisplayMediaLines } from './analytic-team-trends.helper';
+import type { AnalyticDisplayOptions } from '../components/display-options-dropdown.component';
 @Injectable({ providedIn: 'root' })
 export class DashboardChartService {
 
@@ -409,7 +410,7 @@ export class DashboardChartService {
     return dayFlags.reduce((sum, f) => sum + f.totalMin, 0);
   }
 
-  analyticChartData(kpi: GeneratedReport['kpis'][number], report: GeneratedReport | null, comparePartner = false, resolveTeamType?: (team: string) => 'propria' | 'parceira' | null, uiSelectedTeams?: string[]): {
+  analyticChartData(kpi: GeneratedReport['kpis'][number], report: GeneratedReport | null, comparePartner = false, resolveTeamType?: (team: string) => 'propria' | 'parceira' | null, uiSelectedTeams?: string[], displayOptions?: AnalyticDisplayOptions): {
     lines: Array<{
       team: string;
       color: string;
@@ -587,12 +588,12 @@ export class DashboardChartService {
     const wantsPropria = teamTypes.includes('Própria') || teamTypes.includes('propria');
     const wantsParceira = teamTypes.includes('Parceira') || teamTypes.includes('parceira');
     const isBaseAll = bases.includes('All') || bases.length === 0;
-    let allVals = [kpi.metaTarget, kpi.average];
+    let allVals = [kpi.metaTarget, kpi.average, ...collectDisplayMediaValues(displayOptions, kpi)];
     if (selectedTeams.length > 0) {
       allVals.push(...collectTeamTrendValues(selectedTeams, kpi, perTeamDailyMap));
     } else if (kpi.dailyTrendByBase && kpi.dailyTrendByBase.length > 0) {
       for (const tb of kpi.dailyTrendByBase) {
-        if (isBaseAll && tb.base === 'Média Global') continue;
+        if (tb.base === 'Média Global') continue;
         if (!isBaseAll && !bases.includes(tb.base)) continue;
         if (wantsCombined && tb.teamType !== 'All') continue;
         if (wantsContrast && tb.teamType !== 'propria' && tb.teamType !== 'parceira' && tb.teamType !== 'Própria' && tb.teamType !== 'Parceira') continue;
@@ -711,11 +712,8 @@ export class DashboardChartService {
         trendLines.push(...buildPerTeamTrendLines(selectedTeams, kpi, sortedDays, perTeamDailyMap, toX, toY, colors, resolveTeamType, fallbackType));
       } else if (kpi.dailyTrendByBase && kpi.dailyTrendByBase.length > 0) {
         for (const tb of kpi.dailyTrendByBase) {
-          if (isBaseAll) {
-             if (tb.base === 'Média Global') continue;
-          } else {
-             if (!bases.includes(tb.base)) continue;
-          }
+          if (tb.base === 'Média Global') continue;
+          if (!isBaseAll && !bases.includes(tb.base)) continue;
 
           if (wantsCombined) {
              if (tb.teamType !== 'All') continue;
@@ -761,6 +759,7 @@ export class DashboardChartService {
           });
         }
       }
+      trendLines.push(...buildDisplayMediaLines(displayOptions, kpi, sortedDays, toX, toY));
 
       if (trendLines.length === 0 && trendPoints.length > 0) {
         trendLines.push({

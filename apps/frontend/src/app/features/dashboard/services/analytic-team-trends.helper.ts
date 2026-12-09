@@ -1,4 +1,5 @@
 import type { GeneratedReport } from '../../../core/api/scanner-api.service';
+import type { AnalyticDisplayOptions } from '../components/display-options-dropdown.component';
 
 export interface AnalyticTrendLine {
   base: string;
@@ -127,4 +128,94 @@ export function buildPerTeamTrendLines(
   });
 
   return trendLines;
+}
+
+const DISPLAY_MEDIA_SPECS: Array<{
+  key: keyof AnalyticDisplayOptions;
+  label: string;
+  matchType: (teamType: string) => boolean;
+  color: string;
+  isPartner: boolean;
+}> = [
+  {
+    key: 'mediaGlobal',
+    label: 'Média Global',
+    matchType: (t) => t === 'All',
+    color: '#1e293b',
+    isPartner: false,
+  },
+  {
+    key: 'mediaParceira',
+    label: 'Média Parceira',
+    matchType: (t) => t.toLowerCase() === 'parceira',
+    color: '#9333ea',
+    isPartner: true,
+  },
+  {
+    key: 'mediaPropria',
+    label: 'Média Própria',
+    matchType: (t) => t.toLowerCase() === 'propria' || t.toLowerCase() === 'própria',
+    color: '#0284c7',
+    isPartner: false,
+  },
+];
+
+export function collectDisplayMediaValues(
+  displayOptions: AnalyticDisplayOptions | undefined,
+  kpi: GeneratedReport['kpis'][number]
+): number[] {
+  if (!displayOptions || !kpi.dailyTrendByBase?.length) return [];
+  const values: number[] = [];
+  for (const spec of DISPLAY_MEDIA_SPECS) {
+    if (!displayOptions[spec.key]) continue;
+    const tb = kpi.dailyTrendByBase.find((entry) => entry.base === 'Média Global' && spec.matchType(entry.teamType));
+    if (!tb) continue;
+    for (const pt of tb.trend) {
+      values.push(pt.avgValue);
+    }
+  }
+  return values;
+}
+
+export function buildDisplayMediaLines(
+  displayOptions: AnalyticDisplayOptions | undefined,
+  kpi: GeneratedReport['kpis'][number],
+  sortedDays: string[],
+  toX: (i: number) => number,
+  toY: (v: number) => number
+): AnalyticTrendLine[] {
+  if (!displayOptions || !kpi.dailyTrendByBase?.length) return [];
+  const lines: AnalyticTrendLine[] = [];
+
+  for (const spec of DISPLAY_MEDIA_SPECS) {
+    if (!displayOptions[spec.key]) continue;
+    const tb = kpi.dailyTrendByBase.find((entry) => entry.base === 'Média Global' && spec.matchType(entry.teamType));
+    if (!tb || tb.trend.length === 0) continue;
+
+    const pts = tb.trend.map((pt) => {
+      const di = sortedDays.indexOf(pt.date);
+      const x = Math.round(toX(di >= 0 ? di : 0) * 10) / 10;
+      return {
+        x,
+        y: Math.round(toY(pt.avgValue) * 10) / 10,
+        label: pt.date,
+        value: pt.avgValue,
+      };
+    });
+
+    const validPts = pts.filter((p) => p.value > 0);
+    const avgValue = validPts.length > 0 ? validPts.reduce((sum, p) => sum + p.value, 0) / validPts.length : 0;
+
+    lines.push({
+      base: spec.label,
+      teamType: 'All',
+      color: spec.color,
+      isPartner: spec.isPartner,
+      polyline: pts.map((p) => `${p.x},${p.y}`).join(' '),
+      points: pts,
+      averageValue: Math.round(avgValue * 10) / 10,
+    });
+  }
+
+  return lines;
 }
