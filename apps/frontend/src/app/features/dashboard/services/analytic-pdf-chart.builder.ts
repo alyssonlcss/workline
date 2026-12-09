@@ -1,0 +1,287 @@
+import type { ReportKpiInsight } from '../../../core/api/scanner-api.service';
+
+const RED = '#c0122d';
+const BLUE = '#2563eb';
+const GRAY = '#64748b';
+const GRID = '#e2e8f0';
+const AXIS = '#cbd5e1';
+
+function escapeXml(value: string): string {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function formatXLabel(label: string, totalDays: number): string {
+  if (totalDays > 6 && /^\d{2}\/\d{2}\/\d{4}$/.test(label)) {
+    return label.slice(0, 5);
+  }
+  return label;
+}
+
+function buildLegendBlock(
+  trendLines: Array<{ base: string; teamType: string; color: string; averageValue?: number }>,
+  fmt: (v: number | undefined | null, dec?: number) => string,
+  dec: number,
+  suffix: string
+): any {
+  const itemsPerRow = 4;
+  const rows: any[] = [];
+
+  for (let i = 0; i < trendLines.length; i += itemsPerRow) {
+    const slice = trendLines.slice(i, i + itemsPerRow);
+    const cols: any[] = slice.map((tl) => {
+      const typeLabel = tl.teamType && tl.teamType !== 'All' ? ` (${tl.teamType})` : '';
+      const avgLabel = tl.averageValue != null && Number.isFinite(tl.averageValue)
+        ? ` — ${fmt(tl.averageValue, dec)}${suffix}`
+        : '';
+      return {
+        columns: [
+          {
+            canvas: [{ type: 'rect', x: 0, y: 1, w: 6, h: 6, color: tl.color }],
+            width: 8,
+          },
+          {
+            text: `${tl.base}${typeLabel}${avgLabel}`,
+            fontSize: 6.5,
+            color: GRAY,
+            width: 'auto',
+          },
+        ],
+        columnGap: 3,
+        width: 'auto',
+        margin: [0, 0, 10, 2],
+      };
+    });
+    rows.push({ columns: cols, columnGap: 4 });
+  }
+
+  return { stack: rows, margin: [0, 2, 0, 8] };
+}
+
+function renderSvgFromAnalyticData(cd: any, suffix: string): string {
+  const viewBox = typeof cd.viewBox === 'string' ? cd.viewBox : '0 0 680 230';
+  const vbParts = viewBox.split(/\s+/).map(Number);
+  const svgW = vbParts[2] || 680;
+  const svgH = vbParts[3] || 230;
+  const padLeft = Number.isFinite(cd.padLeft) ? cd.padLeft : 46;
+  const chartRight = Number.isFinite(cd.chartRight) ? cd.chartRight : svgW - 52;
+  const labelBaseY = Number.isFinite(cd.labelBaseY) ? cd.labelBaseY : svgH - 30;
+  const yTicks: Array<{ y: number; label: string }> = Array.isArray(cd.yTicks) ? cd.yTicks : [];
+  const days: Array<{ x: number; label: string }> = Array.isArray(cd.days) ? cd.days : [];
+  const trendLines: Array<{ color: string; polyline: string; points: Array<{ x: number; y: number; cx?: number; cy?: number }> }> =
+    Array.isArray(cd.trendLines) ? cd.trendLines : [];
+
+  const parts: string[] = [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}">`,
+  ];
+
+  // Gridlines + Y-axis labels
+  for (const tick of yTicks) {
+    const yLabel = `${tick.label}${suffix}`;
+    parts.push(
+      `<line x1="${padLeft}" y1="${tick.y}" x2="${chartRight}" y2="${tick.y}" stroke="${GRID}" stroke-width="1"/>`,
+      `<text x="${padLeft - 6}" y="${tick.y + 3.5}" font-family="Roboto" font-size="9.5" fill="${GRAY}" text-anchor="end">${escapeXml(yLabel)}</text>`
+    );
+  }
+
+  // Left Y-axis & bottom X-axis lines
+  if (yTicks.length >= 2) {
+    const topY = Math.min(...yTicks.map((t) => t.y));
+    const botY = Math.max(...yTicks.map((t) => t.y));
+    parts.push(
+      `<line x1="${padLeft}" y1="${topY}" x2="${padLeft}" y2="${botY}" stroke="${AXIS}" stroke-width="1"/>`,
+      `<line x1="${padLeft}" y1="${botY}" x2="${chartRight}" y2="${botY}" stroke="${AXIS}" stroke-width="1"/>`
+    );
+  }
+
+  // X-axis day labels + subtle ticks
+  const maxXLabels = 14;
+  const xStep = days.length <= maxXLabels ? 1 : Math.ceil(days.length / maxXLabels);
+  const baseLineY = yTicks.length > 0 ? Math.max(...yTicks.map((t) => t.y)) : labelBaseY - 14;
+  days.forEach((day, idx) => {
+    if (idx % xStep !== 0 && idx !== days.length - 1) return;
+    const xText = formatXLabel(day.label, days.length);
+    parts.push(
+      `<line x1="${day.x}" y1="${baseLineY}" x2="${day.x}" y2="${baseLineY + 4}" stroke="${AXIS}" stroke-width="1"/>`,
+      `<text x="${day.x}" y="${labelBaseY + 2}" font-family="Roboto" font-size="9" fill="${GRAY}" text-anchor="middle">${escapeXml(xText)}</text>`
+    );
+  });
+
+  // Meta & Global Average reference lines
+  const hasMeta = Number.isFinite(cd.metaY);
+  const hasAvg = Number.isFinite(cd.avgY);
+  let metaTextY = hasMeta ? cd.metaY + 3.5 : 0;
+  let avgTextY = hasAvg ? cd.avgY + 3.5 : 0;
+  if (hasMeta && hasAvg && Math.abs(metaTextY - avgTextY) < 11) {
+    if (metaTextY <= avgTextY) {
+      metaTextY -= 4;
+      avgTextY += 6;
+    } else {
+      avgTextY -= 4;
+      metaTextY += 6;
+    }
+  }
+
+  if (hasMeta) {
+    parts.push(
+      `<line x1="${padLeft}" y1="${cd.metaY}" x2="${chartRight}" y2="${cd.metaY}" stroke="${RED}" stroke-width="1.2" stroke-dasharray="4 3"/>`,
+      `<text x="${chartRight + 5}" y="${metaTextY}" font-family="Roboto" font-size="9" font-weight="bold" fill="${RED}">Meta</text>`
+    );
+  }
+
+  if (hasAvg) {
+    parts.push(
+      `<line x1="${padLeft}" y1="${cd.avgY}" x2="${chartRight}" y2="${cd.avgY}" stroke="${BLUE}" stroke-width="1" stroke-dasharray="2 2"/>`,
+      `<text x="${chartRight + 5}" y="${avgTextY}" font-family="Roboto" font-size="9" fill="${BLUE}">Méd.</text>`
+    );
+  }
+
+  // Trend lines + point markers
+  for (const tl of trendLines) {
+    if (tl.polyline) {
+      parts.push(
+        `<polyline points="${escapeXml(tl.polyline)}" fill="none" stroke="${escapeXml(tl.color)}" stroke-width="2.2"/>`
+      );
+    }
+    for (const pt of tl.points || []) {
+      const cx = pt.cx ?? pt.x;
+      const cy = pt.cy ?? pt.y;
+      parts.push(`<circle cx="${cx}" cy="${cy}" r="2.6" fill="${escapeXml(tl.color)}"/>`);
+    }
+  }
+
+  parts.push('</svg>');
+  return parts.join('');
+}
+
+function renderSvgFromDailyTrend(
+  kpi: ReportKpiInsight,
+  fmt: (v: number | undefined | null, dec?: number) => string,
+  dec: number,
+  suffix: string
+): string {
+  const trendPts = kpi.dailyTrend || [];
+  const svgW = 680;
+  const svgH = 210;
+  const padLeft = 46;
+  const padRight = 52;
+  const padTop = 20;
+  const padBottom = 38;
+  const chartW = svgW - padLeft - padRight;
+  const chartH = svgH - padTop - padBottom;
+  const chartRight = padLeft + chartW;
+  const baseLineY = padTop + chartH;
+  const innerPadX = 20;
+
+  const vals = [...trendPts.map((t) => t.avgValue), kpi.metaTarget].filter(Number.isFinite);
+  let minVal = Math.min(...vals);
+  let maxVal = Math.max(...vals);
+  const buf = Math.max((maxVal - minVal) * 0.1, 1);
+  minVal = Math.floor(Math.max(0, minVal - buf));
+  maxVal = Math.ceil(maxVal + buf);
+  let range = maxVal - minVal;
+  if (range < 4) {
+    maxVal = minVal + 4;
+    range = 4;
+  }
+  const rem = range % 4;
+  if (rem !== 0) maxVal += 4 - rem;
+
+  const toX = (i: number) =>
+    trendPts.length > 1 ? padLeft + innerPadX + (i / (trendPts.length - 1)) * (chartW - 2 * innerPadX) : padLeft + chartW / 2;
+  const toY = (v: number) => padTop + chartH * (1 - (v - minVal) / (maxVal - minVal));
+
+  const parts: string[] = [
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${svgW} ${svgH}" width="${svgW}" height="${svgH}">`,
+  ];
+
+  // Y ticks
+  for (let i = 0; i <= 4; i++) {
+    const v = minVal + ((maxVal - minVal) / 4) * i;
+    const y = Math.round(toY(v) * 10) / 10;
+    const label = `${fmt(v, dec)}${suffix}`;
+    parts.push(
+      `<line x1="${padLeft}" y1="${y}" x2="${chartRight}" y2="${y}" stroke="${GRID}" stroke-width="1"/>`,
+      `<text x="${padLeft - 6}" y="${y + 3.5}" font-family="Roboto" font-size="9.5" fill="${GRAY}" text-anchor="end">${escapeXml(label)}</text>`
+    );
+  }
+
+  parts.push(
+    `<line x1="${padLeft}" y1="${padTop}" x2="${padLeft}" y2="${baseLineY}" stroke="${AXIS}" stroke-width="1"/>`,
+    `<line x1="${padLeft}" y1="${baseLineY}" x2="${chartRight}" y2="${baseLineY}" stroke="${AXIS}" stroke-width="1"/>`
+  );
+
+  // X labels
+  const maxXLabels = 14;
+  const xStep = trendPts.length <= maxXLabels ? 1 : Math.ceil(trendPts.length / maxXLabels);
+  trendPts.forEach((pt, idx) => {
+    if (idx % xStep !== 0 && idx !== trendPts.length - 1) return;
+    const x = Math.round(toX(idx) * 10) / 10;
+    const xText = formatXLabel(pt.date, trendPts.length);
+    parts.push(
+      `<line x1="${x}" y1="${baseLineY}" x2="${x}" y2="${baseLineY + 4}" stroke="${AXIS}" stroke-width="1"/>`,
+      `<text x="${x}" y="${baseLineY + 16}" font-family="Roboto" font-size="9" fill="${GRAY}" text-anchor="middle">${escapeXml(xText)}</text>`
+    );
+  });
+
+  // Meta line
+  const metaY = Math.round(toY(kpi.metaTarget) * 10) / 10;
+  parts.push(
+    `<line x1="${padLeft}" y1="${metaY}" x2="${chartRight}" y2="${metaY}" stroke="${RED}" stroke-width="1.2" stroke-dasharray="4 3"/>`,
+    `<text x="${chartRight + 5}" y="${metaY + 3.5}" font-family="Roboto" font-size="9" font-weight="bold" fill="${RED}">Meta</text>`
+  );
+
+  const pts = trendPts.map((t, i) => ({
+    x: Math.round(toX(i) * 10) / 10,
+    y: Math.round(toY(t.avgValue) * 10) / 10,
+  }));
+  const polyStr = pts.map((p) => `${p.x},${p.y}`).join(' ');
+
+  if (pts.length > 1) {
+    const areaStr = `${polyStr} ${pts[pts.length - 1].x},${baseLineY} ${pts[0].x},${baseLineY}`;
+    parts.push(`<polygon points="${areaStr}" fill="#e0e7ff" fill-opacity="0.55"/>`);
+  }
+
+  parts.push(`<polyline points="${polyStr}" fill="none" stroke="${BLUE}" stroke-width="2.2"/>`);
+  for (const p of pts) {
+    parts.push(`<circle cx="${p.x}" cy="${p.y}" r="2.6" fill="${BLUE}"/>`);
+  }
+
+  parts.push('</svg>');
+  return parts.join('');
+}
+
+export function buildAnalyticTrendChartPdfBlock(
+  kpi: ReportKpiInsight,
+  cd: any,
+  fmt: (v: number | undefined | null, dec?: number) => string,
+  dec: number,
+  suffix: string
+): any | null {
+  if (cd && Array.isArray(cd.trendLines) && cd.trendLines.length > 0) {
+    const svg = renderSvgFromAnalyticData(cd, suffix);
+    return {
+      stack: [
+        { text: 'Tendência Diária', fontSize: 7.5, color: GRAY, margin: [0, 0, 0, 4] },
+        { svg, width: 535, margin: [0, 0, 0, 4] },
+        buildLegendBlock(cd.trendLines, fmt, dec, suffix),
+      ],
+    };
+  }
+
+  if (kpi.dailyTrend && kpi.dailyTrend.length > 0) {
+    const svg = renderSvgFromDailyTrend(kpi, fmt, dec, suffix);
+    return {
+      stack: [
+        { text: 'Tendência Diária Global', fontSize: 7.5, color: GRAY, margin: [0, 0, 0, 4] },
+        { svg, width: 535, margin: [0, 0, 0, 10] },
+      ],
+    };
+  }
+
+  return null;
+}

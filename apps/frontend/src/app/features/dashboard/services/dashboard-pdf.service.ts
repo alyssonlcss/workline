@@ -4,6 +4,7 @@ import { IncidencePdfFormatter } from '../utils/incidence-pdf-formatter.util';
 import { Injectable } from '@angular/core';
 import type { GeneratedReport, ReportKpiInsight } from '../../../core/api/scanner-api.service';
 import { TimelineSegment, buildTimelineSegments, extractTime, parseDt, tlFlexGrow, getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
+import { buildAnalyticTrendChartPdfBlock } from './analytic-pdf-chart.builder';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const pdfMake = require('pdfmake/build/pdfmake');
@@ -1728,126 +1729,32 @@ export class DashboardPdfService {
     }
 
     // Macro KPIs
+    const totalTeamsCount = es?.totalTeams ?? report.teamScorecard?.length ?? 0;
     report.kpis.forEach((kpi) => {
       const dec = ['OS Dia', 'Eficiência', 'Utilização'].includes(kpi.kpi) ? 1 : 0;
       const suffix = kpi.kpi === 'Eficiência' || kpi.kpi === 'Utilização' ? '%' : '';
       const dirUp = kpi.direction === 'higher-is-better';
-      const isAbove = dirUp ? kpi.average >= kpi.metaTarget : kpi.average <= kpi.metaTarget;
-      
       const kpiBlock: any[] = [
         { text: kpi.kpi, style: 'sectionHeader', margin: [0, 10, 0, 4] },
         {
           columns: [
-            { text: dirUp ? '(+) Maior é melhor' : '(-) Menor é melhor', fontSize: 7.5, bold: true, color: dirUp ? GREEN : RED },
-            { text: `Meta: ${fmt(kpi.metaTarget, dec)}${suffix}   Média Global: ${fmt(kpi.average, dec)}${suffix}`, fontSize: 7.5, color: isAbove ? GREEN : RED, bold: true },
+            { text: dirUp ? '(+) Maior é melhor' : '(-) Menor é melhor', fontSize: 7.5, bold: true, color: dirUp ? GREEN : RED, width: 'auto' },
+            { text: [{ text: `Meta: ${fmt(kpi.metaTarget, dec)}${suffix}`, color: RED }, { text: '   ' }, { text: `Média Global: ${fmt(kpi.average, dec)}${suffix}`, color: BLUE }], fontSize: 7.5, bold: true, alignment: 'right' as const, width: '*', margin: [0, 0, 20, 0] },
           ],
           margin: [0, 0, 0, 10],
         },
       ];
 
-      // Trend Line Chart (Mini Sparkline) using SVG approach for PDFMake
+      // Trend Line Chart (SVG vetorial com eixos X/Y, linhas de referência e legenda)
       const cd = helpers.analyticChartData(kpi);
-      if (cd && cd.trendLines && cd.trendLines.length > 0) {
-        const w = 500;
-        const h = 40;
-        const minVal = Math.min(...cd.trendLines.flatMap((tl: any) => tl.points.map((p: any) => p.value)), kpi.metaTarget) * 0.9;
-        const maxVal = Math.max(...cd.trendLines.flatMap((tl: any) => tl.points.map((p: any) => p.value)), kpi.metaTarget) * 1.1;
-        
-        const toX = (di: number) => (cd.days.length > 1 ? (di / (cd.days.length - 1)) * w : w / 2);
-        const toY = (v: number) => h - ((v - minVal) / (maxVal - minVal)) * h;
-        const metaY = toY(kpi.metaTarget);
-
-        const canvasDraw: any[] = [
-          // Meta line
-          { type: 'line', x1: 0, y1: metaY, x2: w, y2: metaY, lineWidth: 1, lineColor: RED, dash: { length: 2, space: 2 } },
-        ];
-
-        // Draw each line
-        const legendItems: any[] = [];
-        cd.trendLines.forEach((tl: any) => {
-           const points = tl.points.map((pt: any) => {
-               const di = cd.days.findIndex((d: any) => d.label === pt.label);
-               return { x: toX(di >= 0 ? di : 0), y: toY(pt.value) };
-           });
-           
-           if (points.length > 0) {
-               canvasDraw.push({
-                   type: 'polyline',
-                   points: points,
-                   lineColor: tl.color,
-                   lineWidth: 2,
-               });
-               points.forEach((p: any) => {
-                   canvasDraw.push({ type: 'ellipse', x: p.x, y: p.y, r1: 2, r2: 2, color: tl.color });
-               });
-           }
-           
-           legendItems.push({
-               canvas: [{ type: 'rect', x: 0, y: 0, w: 6, h: 6, color: tl.color, lineWidth: 0, lineColor: tl.color }],
-               text: ` ${tl.base} ${tl.teamType !== 'All' ? '(' + tl.teamType + ')' : ''}`,
-               fontSize: 6,
-               color: GRAY,
-               margin: [0, 0, 8, 0]
-           });
-        });
-
-        kpiBlock.push({
-            stack: [
-                { text: 'Tendência Diária', fontSize: 7, color: GRAY, margin: [0, 0, 0, 4] },
-                { canvas: canvasDraw, margin: [0, 0, 0, 4] },
-                { columns: legendItems, margin: [0, 0, 0, 10] }
-            ]
-        });
-      } else if (kpi.dailyTrend && kpi.dailyTrend.length > 0) {
-        const trendPts = kpi.dailyTrend;
-        const minVal = Math.min(...trendPts.map(t => t.avgValue), kpi.metaTarget) * 0.9;
-        const maxVal = Math.max(...trendPts.map(t => t.avgValue), kpi.metaTarget) * 1.1;
-        const w = 500;
-        const h = 40;
-        
-        const toX = (i: number) => (trendPts.length > 1 ? (i / (trendPts.length - 1)) * w : w / 2);
-        const toY = (v: number) => h - ((v - minVal) / (maxVal - minVal)) * h;
-
-        const points = trendPts.map((t, i) => ({ x: toX(i), y: toY(t.avgValue) }));
-        const metaY = toY(kpi.metaTarget);
-
-        const canvasDraw: any[] = [
-          // Meta line
-          { type: 'line', x1: 0, y1: metaY, x2: w, y2: metaY, lineWidth: 1, lineColor: RED, dash: { length: 2, space: 2 } },
-        ];
-
-        // Area polygon
-        if (points.length > 1) {
-            canvasDraw.push({
-                type: 'polyline',
-                points: [...points, { x: w, y: h }, { x: 0, y: h }],
-                color: '#e0e7ff',
-                lineWidth: 0,
-            });
-        }
-        
-        // Line
-        canvasDraw.push({
-            type: 'polyline',
-            points: points,
-            lineColor: BLUE,
-            lineWidth: 2,
-        });
-
-        // Points
-        points.forEach(p => {
-           canvasDraw.push({ type: 'ellipse', x: p.x, y: p.y, r1: 2, r2: 2, color: BLUE });
-        });
-
-        kpiBlock.push({
-            stack: [
-                { text: 'Tendência Diária Global', fontSize: 7, color: GRAY, margin: [0, 0, 0, 4] },
-                { canvas: canvasDraw, margin: [0, 0, 0, 10] }
-            ]
-        });
+      const trendChartBlock = buildAnalyticTrendChartPdfBlock(kpi, cd, fmt, dec, suffix);
+      if (trendChartBlock) {
+        kpiBlock.push(trendChartBlock);
       }
 
-      // Top 3 / Bottom 3 columns
+      // Top 3 / Bottom 3 columns (omitido quando o relatório é de uma única equipe)
+      const isSingleTeam = totalTeamsCount <= 1 || (Array.isArray(kpi.scores) && kpi.scores.length <= 1);
+      if (!isSingleTeam) {
       const top3 = kpi.topTeams.slice(0, 3);
       const opp3 = kpi.opportunityTeams.slice(0, 3);
 
@@ -1882,7 +1789,7 @@ export class DashboardPdfService {
         ],
         margin: [0, 0, 0, 16]
       });
-
+      }
       content.push({ stack: kpiBlock, unbreakable: true });
     });
 
