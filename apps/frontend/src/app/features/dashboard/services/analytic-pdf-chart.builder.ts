@@ -23,7 +23,7 @@ function formatXLabel(label: string, totalDays: number): string {
 }
 
 function buildLegendBlock(
-  trendLines: Array<{ base: string; teamType: string; color: string; averageValue?: number }>,
+  trendLines: Array<{ base: string; teamType: string; color: string; averageValue?: number; dashed?: boolean }>,
   fmt: (v: number | undefined | null, dec?: number) => string,
   dec: number,
   suffix: string
@@ -49,8 +49,12 @@ function buildLegendBlock(
       return {
         columns: [
           {
-            canvas: [{ type: 'rect', x: 0, y: 1, w: 6, h: 6, color: tl.color }],
-            width: 8,
+            canvas: [
+              tl.dashed
+                ? { type: 'line', x1: 0, y1: 4, x2: 14, y2: 4, lineWidth: 1.5, lineColor: tl.color, dash: { length: 2.5, space: 2 } }
+                : { type: 'line', x1: 0, y1: 4, x2: 14, y2: 4, lineWidth: 2.2, lineColor: tl.color },
+            ],
+            width: 16,
           },
           {
             text: `${tl.base}${typeLabel}${avgLabel}`,
@@ -258,11 +262,15 @@ export function buildAnalyticTrendChartPdfBlock(
 ): any | null {
   if (cd && Array.isArray(cd.trendLines) && cd.trendLines.length > 0) {
     const svg = renderSvgFromAnalyticData(cd, suffix);
+    const legendEntries = [
+      { base: 'Meta', teamType: 'All', color: RED, averageValue: kpi.metaTarget, dashed: true },
+      ...cd.trendLines,
+    ];
     return {
       stack: [
         { text: 'Tendência Diária', fontSize: 7.5, color: GRAY, margin: [0, 0, 0, 4] },
         { svg, width: 535, margin: [0, 0, 0, 4] },
-        buildLegendBlock(cd.trendLines, fmt, dec, suffix),
+        buildLegendBlock(legendEntries, fmt, dec, suffix),
       ],
     };
   }

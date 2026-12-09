@@ -1721,13 +1721,6 @@ type SavedFilterState = {
                         {{ kpi.direction === 'higher-is-better' ? '↑ Maior é melhor' : '↓ Menor é melhor' }}
                       </span>
                     </div>
-                    <div class="analytic-kpi-meta-row">
-                      <div class="analytic-kpi-chips">
-                        <span class="analytic-kpi-chip">Meta <strong>{{ kpi.metaTarget | number:'1.0-1' }}</strong></span>
-                        <span class="analytic-kpi-chip">Média Global <strong>{{ kpi.average | number:'1.0-1' }}</strong></span>
-                        <span class="analytic-kpi-chip">Acima da meta <strong>{{ kpi.topTeams.length }}/{{ kpi.scores.length }}</strong></span>
-                      </div>
-                    </div>
                   </div>
 
                   <div class="ac-macro-row">
@@ -1778,11 +1771,15 @@ type SavedFilterState = {
                         <text *ngIf="!cd.trendArea" [attr.x]="(cd.padLeft + cd.chartRight) / 2" [attr.y]="(cd.metaY + cd.avgY) / 2" text-anchor="middle" class="ac-no-data-text" fill="#94a3b8" font-size="12px">Sem dados de tendência diária disponíveis</text>
                       </svg>
                       <div class="ac-trend-legend" *ngIf="cd.trendLines.length > 0">
+                        <div class="ac-legend-item">
+                          <span class="ac-legend-color" style="background: transparent; width: 18px; height: 0; border-radius: 0; border-top: 2px dashed #c0122d;"></span>
+                          <span class="ac-legend-label">Meta · <b>{{ kpi.metaTarget | number:'1.0-1' }}</b></span>
+                        </div>
                         <div class="ac-legend-item" *ngFor="let tl of cd.trendLines"
                              [class.ac-legend-item--hidden]="selectedTrendLine() && selectedTrendLine() !== (tl.base + '|' + tl.teamType)"
                              (click)="toggleTrendLine(tl.base, tl.teamType)"
                              style="cursor: pointer; transition: opacity 0.2s;">
-                          <span class="ac-legend-color" [style.background]="selectedTrendLine() && selectedTrendLine() !== (tl.base + '|' + tl.teamType) ? '#ccc' : tl.color"></span>
+                          <span class="ac-legend-color" style="background: transparent; width: 18px; height: 0; border-radius: 0;" [style.border-top]="(tl.dashed ? '2px dashed ' : '2.5px solid ') + (selectedTrendLine() && selectedTrendLine() !== (tl.base + '|' + tl.teamType) ? '#ccc' : tl.color)"></span>
                           <span class="ac-legend-label" [style.opacity]="selectedTrendLine() && selectedTrendLine() !== (tl.base + '|' + tl.teamType) ? '0.5' : '1'">
                             {{ tl.base }}{{ tl.teamType && tl.teamType !== 'All' ? ' - ' + tl.teamType : '' }} · <b>{{ tl.averageValue | number:'1.0-1' }}</b>
                           </span>
