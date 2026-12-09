@@ -34,9 +34,17 @@ function buildLegendBlock(
   for (let i = 0; i < trendLines.length; i += itemsPerRow) {
     const slice = trendLines.slice(i, i + itemsPerRow);
     const cols: any[] = slice.map((tl) => {
-      const typeLabel = tl.teamType && tl.teamType !== 'All' ? ` (${tl.teamType})` : '';
+      const lowerType = (tl.teamType || '').trim().toLowerCase();
+      const typeLabel =
+        lowerType === 'propria' || lowerType === 'própria'
+          ? ' - Própria'
+          : lowerType === 'parceira'
+            ? ' - Parceira'
+            : tl.teamType && tl.teamType !== 'All'
+              ? ` - ${tl.teamType}`
+              : '';
       const avgLabel = tl.averageValue != null && Number.isFinite(tl.averageValue)
-        ? ` — ${fmt(tl.averageValue, dec)}${suffix}`
+        ? ` (${fmt(tl.averageValue, dec)}${suffix})`
         : '';
       return {
         columns: [

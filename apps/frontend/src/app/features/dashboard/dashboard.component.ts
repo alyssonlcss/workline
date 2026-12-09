@@ -1731,7 +1731,7 @@ type SavedFilterState = {
                   <div class="ac-macro-row">
                     <!-- Gráfico de Tendência (Média da Base) -->
                     <div class="ac-macro-chart-wrap">
-                      <h3 class="ac-macro-subtitle">Tendência Diária da Base</h3>
+                      <h3 class="ac-macro-subtitle">{{ cd.isTeamMode ? 'Tendência Diária por Equipe' : 'Tendência Diária da Base' }}</h3>
                       <svg class="analytic-chart-svg" [attr.viewBox]="cd.viewBox" preserveAspectRatio="xMidYMid meet">
                         <!-- Grid + Y axis -->
                         <ng-container *ngFor="let tick of cd.yTicks">
@@ -1770,7 +1770,7 @@ type SavedFilterState = {
                                     [style.stroke]="selectedDayPerKpi()[kpi.kpi] === pt.label ? 'var(--text)' : 'none'"
                                     [style.stroke-width]="selectedDayPerKpi()[kpi.kpi] === pt.label ? '2px' : '0'"
                                     [style.transition]="'all 0.2s'">
-                              <title>{{ tl.base }} ({{ tl.teamType }}) dia {{ pt.label }}: {{ pt.value | number:'1.0-1' }}</title>
+                              <title>{{ tl.base }}{{ tl.teamType && tl.teamType !== 'All' ? ' - ' + tl.teamType : '' }} dia {{ pt.label }}: {{ pt.value | number:'1.0-1' }}</title>
                             </circle>
                           </ng-container>
                         </ng-container>
@@ -1784,14 +1784,14 @@ type SavedFilterState = {
                              style="cursor: pointer; transition: opacity 0.2s;">
                           <span class="ac-legend-color" [style.background]="selectedTrendLine() && selectedTrendLine() !== (tl.base + '|' + tl.teamType) ? '#ccc' : tl.color"></span>
                           <span class="ac-legend-label" [style.opacity]="selectedTrendLine() && selectedTrendLine() !== (tl.base + '|' + tl.teamType) ? '0.5' : '1'">
-                            {{ tl.base }} {{ tl.teamType !== 'All' ? '(' + tl.teamType + ')' : '' }} - <b>{{ tl.averageValue | number:'1.0-1' }}</b>
+                            {{ tl.base }}{{ tl.teamType && tl.teamType !== 'All' ? ' - ' + tl.teamType : '' }} · <b>{{ tl.averageValue | number:'1.0-1' }}</b>
                           </span>
                         </div>
                       </div>
                     </div>
 
                     <!-- Destaques (Top / Bottom) -->
-                    <div class="ac-macro-highlights">
+                    <div class="ac-macro-highlights" *ngIf="(report.executiveSummary?.totalTeams ?? report.teamScorecard?.length ?? 0) > 1 && kpi.scores.length > 1">
                       <div class="ac-macro-card">
                         <div class="ac-macro-card-head">
                           <span class="ac-macro-card-title">🏆 Top Melhores {{ getFilteredDestaques(kpi, cd).selectedDay ? '(Dia ' + getFilteredDestaques(kpi, cd).selectedDay + (getFilteredDestaques(kpi, cd).selectedDayAvg !== null ? ' - Média: ' + (getFilteredDestaques(kpi, cd).selectedDayAvg | number:'1.0-1') : '') + ')' : '' }}</span>
@@ -7618,7 +7618,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   protected analyticChartData(kpi: GeneratedReport['kpis'][number]) {
-    return this.chartService.analyticChartData(kpi, this.reportData());
+    return this.chartService.analyticChartData(kpi, this.reportData(), false, (team) => this.parseTeamBase(team)?.teamType ?? null, this.buildReportFiltersPayload().teams);
   }
 
   protected trackByFilterKey(_index: number, filter: SelectFilterState): string {

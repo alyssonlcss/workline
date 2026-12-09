@@ -128,7 +128,7 @@ export interface DespachoRangeInsight {
 export interface GeneratedReport {
   generatedAt: string;
   filtersApplied: {
-    bases: string[];
+    bases: string[]; teams?: string[];
     teamTypes: TeamType[];
     includeExtraTags: boolean;
     extraTags: string[];

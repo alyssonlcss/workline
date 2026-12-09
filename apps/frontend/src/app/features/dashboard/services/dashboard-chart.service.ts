@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import type { GeneratedReport } from '../../../core/api/scanner-api.service';
-
+import { getSelectedFilterTeams, collectTeamTrendValues, buildPerTeamTrendLines, normalizeTeamTypeLabel } from './analytic-team-trends.helper';
 @Injectable({ providedIn: 'root' })
 export class DashboardChartService {
 
@@ -409,7 +409,7 @@ export class DashboardChartService {
     return dayFlags.reduce((sum, f) => sum + f.totalMin, 0);
   }
 
-  analyticChartData(kpi: GeneratedReport['kpis'][number], report: GeneratedReport | null, comparePartner = false): {
+  analyticChartData(kpi: GeneratedReport['kpis'][number], report: GeneratedReport | null, comparePartner = false, resolveTeamType?: (team: string) => 'propria' | 'parceira' | null, uiSelectedTeams?: string[]): {
     lines: Array<{
       team: string;
       color: string;
@@ -428,7 +428,7 @@ export class DashboardChartService {
     labelBaseY: number;
     viewBox: string;
     trendLines: Array<{ base: string; teamType: string; color: string; isPartner: boolean; polyline: string; points: Array<{ x: number; y: number; cx?: number; cy?: number; label: string; value: number }>; averageValue: number }>;
-    trendArea: string | null;
+    trendArea: string | null; isTeamMode?: boolean;
   } {
     const padLeft = 46, padRight = 52, padTop = 22, padBottom = 44;
     const svgW = 680, svgH = 230;
@@ -581,14 +581,16 @@ export class DashboardChartService {
       : [];
     const teamTypes = report?.filtersApplied?.teamTypes || [];
     const bases = report?.filtersApplied?.bases || [];
+    const selectedTeams = getSelectedFilterTeams(report, uiSelectedTeams);
     const wantsCombined = teamTypes.includes('All') || teamTypes.length === 0;
     const wantsContrast = teamTypes.includes('Contrastar');
     const wantsPropria = teamTypes.includes('Própria') || teamTypes.includes('propria');
     const wantsParceira = teamTypes.includes('Parceira') || teamTypes.includes('parceira');
     const isBaseAll = bases.includes('All') || bases.length === 0;
-
     let allVals = [kpi.metaTarget, kpi.average];
-    if (kpi.dailyTrendByBase && kpi.dailyTrendByBase.length > 0) {
+    if (selectedTeams.length > 0) {
+      allVals.push(...collectTeamTrendValues(selectedTeams, kpi, perTeamDailyMap));
+    } else if (kpi.dailyTrendByBase && kpi.dailyTrendByBase.length > 0) {
       for (const tb of kpi.dailyTrendByBase) {
         if (isBaseAll && tb.base === 'Média Global') continue;
         if (!isBaseAll && !bases.includes(tb.base)) continue;
@@ -704,7 +706,10 @@ export class DashboardChartService {
         );
       };
 
-      if (kpi.dailyTrendByBase && kpi.dailyTrendByBase.length > 0) {
+      if (selectedTeams.length > 0) {
+        const fallbackType = wantsPropria && !wantsParceira ? 'Própria' : (wantsParceira && !wantsPropria ? 'Parceira' : 'All');
+        trendLines.push(...buildPerTeamTrendLines(selectedTeams, kpi, sortedDays, perTeamDailyMap, toX, toY, colors, resolveTeamType, fallbackType));
+      } else if (kpi.dailyTrendByBase && kpi.dailyTrendByBase.length > 0) {
         for (const tb of kpi.dailyTrendByBase) {
           if (isBaseAll) {
              if (tb.base === 'Média Global') continue;
@@ -747,7 +752,7 @@ export class DashboardChartService {
 
           trendLines.push({
             base: tb.base,
-            teamType: tb.teamType,
+            teamType: normalizeTeamTypeLabel(tb.teamType),
             color,
             isPartner,
             polyline: pts.map((p) => `${p.x},${p.y}`).join(' '),
@@ -840,7 +845,7 @@ export class DashboardChartService {
       tl.polyline = tl.points.map((p) => `${p.cx ?? p.x},${p.cy ?? p.y}`).join(' ');
     }
 
-    return { lines, days, metaY, avgY, yTicks, padLeft, chartRight, labelBaseY, viewBox: `0 0 ${svgW} ${svgH}`, trendLines, trendArea };
+    return { lines, days, metaY, avgY, yTicks, padLeft, chartRight, labelBaseY, viewBox: `0 0 ${svgW} ${svgH}`, trendLines, trendArea, isTeamMode: selectedTeams.length > 0 };
   }
 }
 

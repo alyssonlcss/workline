@@ -268,7 +268,7 @@ export class PostDownloadReportService {
     const report: GeneratedReport = {
       generatedAt,
       filtersApplied: {
-        bases: params.reportFilters?.bases ?? [],
+        bases: params.reportFilters?.bases ?? [], teams: params.reportFilters?.teams ?? [],
         teamTypes: params.reportFilters?.teamTypes ?? [],
         includeExtraTags: params.reportFilters?.includeExtraTags ?? true,
         extraTags: this.environment.report.extraTeamTags,

@@ -632,7 +632,7 @@ export interface EnrichedIncidence {
 export interface GeneratedReport {
   generatedAt: string;
   filtersApplied: {
-    bases: string[];
+    bases: string[]; teams?: string[];
     teamTypes: string[];
     includeExtraTags: boolean;
     extraTags: string[];
