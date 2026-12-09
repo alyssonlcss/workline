@@ -58,11 +58,24 @@ $stageBackend = Join-Path $stageDir 'app\backend'
 $stageDist = Join-Path $stageBackend 'dist'
 $portableNode = Join-Path $stageDir 'runtime\node\node.exe'
 
+# Manter APENAS bytenode e puppeteer em node_modules (todo o resto já está embutido em server.jsc!)
+Remove-Item -Recurse -Force (Join-Path $stageBackend 'node_modules') -ErrorAction SilentlyContinue
+$minimalPkg = @{
+    name         = 'workline-backend'
+    private      = $true
+    dependencies = @{
+        bytenode  = '^1.5.6'
+        puppeteer = '^24.7.1'
+    }
+} | ConvertTo-Json -Depth 3
+Set-Content -Path (Join-Path $stageBackend 'package.json') -Value $minimalPkg -Encoding UTF8
+Remove-Item -Force (Join-Path $stageBackend 'package-lock.json') -ErrorAction SilentlyContinue
+
 Push-Location $stageBackend
 try {
     $env:PUPPETEER_SKIP_DOWNLOAD = 'true'
-    & npm install --no-save --omit=dev --silent bytenode
-    if ($LASTEXITCODE -ne 0) { throw 'Falha ao instalar bytenode' }
+    & npm install --omit=dev --no-audit --no-fund --silent
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao instalar dependências mínimas (bytenode/puppeteer)' }
 } finally {
     Pop-Location
 }
@@ -71,7 +84,7 @@ if (Test-Path $stageDist) { Remove-Item -Recurse -Force $stageDist }
 New-Item -ItemType Directory -Force -Path $stageDist | Out-Null
 $bundleCjs = Join-Path $stageDist 'server.cjs'
 
-Push-Location (Join-Path $rootDir 'src\backend')
+Push-Location (Join-Path $rootDir 'apps\backend')
 try {
     & npx --yes esbuild src/main.ts `
         --bundle --platform=node --target=node22 --format=cjs `
@@ -135,15 +148,15 @@ Set-Content -Path (Join-Path $cacheDir 'release-secret.json') -Value $releaseSec
 
 # Preparar license_guard.py com chave pública e versão, compilar todos os .py -> .pyc e remover .py
 $portablePy = Join-Path $stageDir 'runtime\python\python.exe'
-$guardSrc = (Get-Content -Path (Join-Path $rootDir 'desktop\license_guard.py') -Raw -Encoding UTF8) `
-    .Replace('__WORKLINE_RSA_MODULUS_B64__', $modulusB64) `
-    .Replace('__WORKLINE_RSA_EXPONENT_B64__', $exponentB64) `
-    .Replace('__WORKLINE_VERSION_TAG__', $versionTag)
+$guardSrc = Get-Content -Path (Join-Path $rootDir 'apps\desktop\license_guard.py') -Raw -Encoding UTF8
+$guardSrc = $guardSrc.Replace('__WORKLINE_RSA_MODULUS_B64__', $modulusB64)
+$guardSrc = $guardSrc.Replace('__WORKLINE_RSA_EXPONENT_B64__', $exponentB64)
+$guardSrc = $guardSrc.Replace('__WORKLINE_VERSION_TAG__', $versionTag)
 
 $stageGuardPy = Join-Path $stageDir 'app\license_guard.py'
 Set-Content -Path $stageGuardPy -Value $guardSrc -Encoding UTF8
-Copy-Item -Path (Join-Path $rootDir 'desktop\embedded_routing.py') -Destination (Join-Path $stageDir 'app\embedded_routing.py') -Force
-Copy-Item -Path (Join-Path $rootDir 'desktop\launcher.py') -Destination (Join-Path $stageDir 'app\launcher.py') -Force
+Copy-Item -Path (Join-Path $rootDir 'apps\desktop\embedded_routing.py') -Destination (Join-Path $stageDir 'app\embedded_routing.py') -Force
+Copy-Item -Path (Join-Path $rootDir 'apps\desktop\launcher.py') -Destination (Join-Path $stageDir 'app\launcher.py') -Force
 
 foreach ($pair in @(
     @((Join-Path $stageDir 'app\license_guard.py'), (Join-Path $stageDir 'app\license_guard.pyc')),
@@ -164,11 +177,27 @@ Remove-Item -Force (Join-Path $stageDir 'data\runtime\routing-server.pyc') -Erro
 $batContent = "@echo off`r`ncd /d `"%~dp0`"`r`nstart `"`" `"runtime\python\pythonw.exe`" `"app\launcher.pyc`"`r`n"
 Set-Content -Path (Join-Path $stageDir 'Iniciar-WorkLine.bat') -Value $batContent -Encoding ASCII
 
-# 5. Compactar em 1 único arquivo WorkLine-Portable.zip
-Write-Host '[5/5] Gerando arquivo único dist-portable\WorkLine-Portable.zip...' -ForegroundColor Cyan
+# Remover ferramentas de dev/compilação do Python portável que não são usadas em runtime (~65 MB economizados)
+Write-Host '      Limpando arquivos de dev do runtime Python (pip, setuptools, wheel, binários de build)...' -ForegroundColor DarkGray
+$sitePackages = Join-Path $stageDir 'runtime\python\Lib\site-packages'
+foreach ($unused in @(
+    'pip', 'setuptools', 'wheel', 'pkg_resources', '_distutils_hack',
+    'valhalla\bin'
+)) {
+    $p = Join-Path $sitePackages $unused
+    if (Test-Path $p) { Remove-Item -Recurse -Force $p -ErrorAction SilentlyContinue }
+}
+Get-ChildItem -Path $sitePackages -Directory -Filter '*.dist-info' -ErrorAction SilentlyContinue | Where-Object {
+    $_.Name -match '^(pip|setuptools|wheel)-'
+} | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+Get-ChildItem -Path (Join-Path $stageDir 'runtime\python') -Recurse -Directory -Filter '__pycache__' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force (Join-Path $stageDir 'runtime\python\Scripts') -ErrorAction SilentlyContinue
+
+# 5. Compactar em 1 único arquivo WorkLine-Portable.zip (compressão Optimal)
+Write-Host '[5/5] Gerando arquivo único dist-portable\WorkLine-Portable.zip (compressão máxima)...' -ForegroundColor Cyan
 if (Test-Path $finalZip) { Remove-Item -Force $finalZip }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-[System.IO.Compression.ZipFile]::CreateFromDirectory($stageDir, $finalZip, [System.IO.Compression.CompressionLevel]::Fastest, $true)
+[System.IO.Compression.ZipFile]::CreateFromDirectory($stageDir, $finalZip, [System.IO.Compression.CompressionLevel]::Optimal, $true)
 Remove-Item -Recurse -Force $stageDir -ErrorAction SilentlyContinue
 
 $sizeMb = [Math]::Round((Get-Item $finalZip).Length / 1MB, 1)

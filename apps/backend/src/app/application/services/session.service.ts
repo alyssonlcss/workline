@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
+import { resolveDefaultDataDir } from '../../infrastructure/config/env.js';
 
 export interface UserSession {
   sessionId: string;
@@ -18,7 +19,7 @@ export class SessionService {
   private readonly storageFile: string;
 
   public constructor(baseDir?: string) {
-    const baseDataDir = baseDir ?? resolve(process.cwd(), '../data');
+    const baseDataDir = baseDir ?? resolveDefaultDataDir();
     this.storageFile = resolve(baseDataDir, 'sessions.json');
     this.loadSessions();
   }

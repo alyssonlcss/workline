@@ -12,8 +12,8 @@ O sistema utiliza automação de navegação (RPA) para baixar bases de dados op
 
 ## 📁 Estrutura do Projeto
 
-- `src/backend/`: API em Node.js e orquestrador de automação. Responsável por iniciar a raspagem de dados em fontes externas, filtrar arquivos baixados (CSV), tratar regras e cálculos complexos de negócio e devolver os dados agregados prontos para consumo.
-- `src/frontend/`: SPA (Single Page Application) em Angular. Consome a API, renderiza o dashboard dinâmico (gráficos e alertas) e fornece a interface para a geração e compartilhamento automático de PDFs em lote para Windows.
+- `apps/backend/`: API em Node.js e orquestrador de automação. Responsável por iniciar a raspagem de dados em fontes externas, filtrar arquivos baixados (CSV), tratar regras e cálculos complexos de negócio e devolver os dados agregados prontos para consumo.
+- `apps/frontend/`: SPA (Single Page Application) em Angular. Consome a API, renderiza o dashboard dinâmico (gráficos e alertas) e fornece a interface para a geração e compartilhamento automático de PDFs em lote para Windows.
 
 ## 📊 Métricas e Cálculos
 
@@ -76,7 +76,7 @@ setup.bat
 
 #### O que o `setup.bat` faz automaticamente:
 1. **Verificação do Ambiente (Node.js)**: Verifica no sistema (em todas as variáveis de ambiente `PATH`) se o Node.js está instalado. Caso não encontre o Node.js, realiza o download automático e a instalação portátil da versão `v24.16.0` em `Documents/NodeJS`, configurando o `PATH` do usuário e da sessão de forma autônoma.
-2. **Instalação das Dependências**: Navega até as pastas `src/backend` e `src/frontend` e executa o `npm install` em cada uma, caso as dependências ainda não estejam instaladas.
+2. **Instalação das Dependências**: Navega até as pastas `apps/backend` e `apps/frontend` e executa o `npm install` em cada uma, caso as dependências ainda não estejam instaladas.
 3. **Inicialização dos Servidores**: Utiliza o Windows Terminal (`wt.exe`) para abrir automaticamente duas abas separadas e iniciar os serviços simultaneamente:
    - **Aba 1 (Backend)**: Executa `npm run dev` na porta `3000`.
    - **Aba 2 (Frontend)**: Executa `npm start` na porta `4200`.
@@ -88,7 +88,7 @@ Se preferir executar e inspecionar manualmente, siga os passos em dois terminais
 
 #### Backend
 ```bash
-cd src/backend
+cd apps/backend
 npm install
 # Preencha as variáveis de ambiente necessárias no arquivo .env
 npm run dev
@@ -97,7 +97,7 @@ npm run dev
 #### Frontend
 Em um novo terminal:
 ```bash
-cd src/frontend
+cd apps/frontend
 npm install
 npm start
 ```
@@ -112,7 +112,7 @@ O WorkLine foi desenhado para operar na rede interna corporativa sem necessidade
 - **Gerenciamento de Sessões (`SessionService`)**: O backend implementa um serviço em memória para controle persistente do ciclo de vida das sessões. Cada usuário recebe um UUID integrado a cookies HTTP-only com TTL (Time-To-Live) configurável (ex: 8 horas). Isso garante segurança na autenticação das requisições e preserva o estado de acesso sem depender de bancos de dados persistentes.
 - **Credenciais Per-User no Frontend**: Cada usuário insere seu **Usuário** e **Senha** do Spotfire no painel lateral de extração. O frontend salva localmente no navegador (`localStorage`) de forma isolada, possui um alternador de visibilidade de senha (olhinho 👁️) e transmite as credenciais de forma segura.
 - **Fila de Execução Concorrente (`ExtractionQueueManager`)**: Orquestra as requisições com um limite de navegações simultâneas via `p-limit`. Quando o número de requisições excede a capacidade do servidor, o usuário recebe um evento SSE com sua posição exata na fila (*ex: "Solicitação na fila — Posição 2"*).
-- **Isolamento de Diretórios Temporários**: Cada extração é processada em um diretório temporário exclusivo atrelado à sessão do usuário (`src/data/sessions/<sessionId>/<jobId>/`). Um **Garbage Collector** periódico elimina automaticamente arquivos e processos órfãos gerados há mais de 30 minutos.
+- **Isolamento de Diretórios Temporários**: Cada extração é processada em um diretório temporário exclusivo atrelado à sessão do usuário (`data/sessions/<sessionId>/<jobId>/`). Um **Garbage Collector** periódico elimina automaticamente arquivos e processos órfãos gerados há mais de 30 minutos.
 - **Cache de Extrações em Memória (`ExtractionCacheService`)**: Requisições com filtros idênticos reutilizam os resultados recentemente extraídos (hash SHA-256), retornando dados em menos de 100ms sem abrir instâncias desnecessárias do Puppeteer.
 
 ---
@@ -120,7 +120,7 @@ O WorkLine foi desenhado para operar na rede interna corporativa sem necessidade
 ## ⚙️ Configuração Adicional
 
 ### Configuração do Arquivo `.env`
-O backend requer as URLs do sistema corporativo para que o robô Puppeteer possa navegar e extrair os dados. Para configurar, duplique o arquivo `.env.example` localizado em `src/backend`, renomeie-o para `.env` e preencha com as informações da sua organização:
+O backend requer as URLs do sistema corporativo para que o robô Puppeteer possa navegar e extrair os dados. Para configurar, duplique o arquivo `.env.example` localizado em `apps/backend`, renomeie-o para `.env` e preencha com as informações da sua organização:
 
 ```env
 # Porta do Servidor API (Opcional, Padrão: 3000)
@@ -147,7 +147,7 @@ REPORT_OUTPUT_FILE_NAME=workline-report.json
 > **Aviso de Segurança**: Por padrão, o arquivo `.env` está incluso no `.gitignore` para prevenir o vazamento acidental de senhas e URLs corporativas em repositórios públicos. Nunca o versione!
 
 ### Configuração de Polos e Bases
-A estrutura hierárquica de **polos** e **bases operacionais** que aparecem nos menus e no exportador é construída de maneira dinâmica e pode ser integralmente customizada através do arquivo de metadados localizado em `src/backend/polos.json`. 
+A estrutura hierárquica de **polos** e **bases operacionais** que aparecem nos menus e no exportador é construída de maneira dinâmica e pode ser integralmente customizada através do arquivo de metadados localizado em `apps/backend/polos.json`. 
 
 #### Como adicionar ou editar Polos e Bases
 O sistema classifica automaticamente a qual polo, base e tipo (Própria ou Parceira) uma equipe pertence através da extração de prefixos e sufixos do nome da equipe. Existem dois modos de mapeamento (`matchType`):

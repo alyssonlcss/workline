@@ -45,14 +45,14 @@ echo ===================================================
 echo.
 
 :: 1. Verificar se .env existe ou se faltam credenciais basicas
-if not exist "%PROJECT_DIR%\src\backend\.env" (
-    echo [.env] Arquivo de configuracao nao encontrado. Criando src\backend\.env...
-    copy /y "%PROJECT_DIR%\src\backend\.env.example" "%PROJECT_DIR%\src\backend\.env" >nul
+if not exist "%PROJECT_DIR%\apps\backend\.env" (
+    echo [.env] Arquivo de configuracao nao encontrado. Criando apps\backend\.env...
+    copy /y "%PROJECT_DIR%\apps\backend\.env.example" "%PROJECT_DIR%\apps\backend\.env" >nul
     echo.
     call :PROMPT_ENV
 ) else (
     :: Verificar se SPOTFIRE_USERNAME ou SPOTFIRE_ANALYSIS_URL estao vazios
-    findstr /r /c:"^SPOTFIRE_USERNAME=." "%PROJECT_DIR%\src\backend\.env" >nul 2>&1
+    findstr /r /c:"^SPOTFIRE_USERNAME=." "%PROJECT_DIR%\apps\backend\.env" >nul 2>&1
     if %errorlevel% neq 0 (
         echo [.env] Credenciais nao configuradas. Iniciando configuracao inicial...
         echo.
@@ -61,16 +61,16 @@ if not exist "%PROJECT_DIR%\src\backend\.env" (
 )
 
 :: 2. Garantir instalacao basica de node_modules se ausentes
-if not exist "%PROJECT_DIR%\src\backend\node_modules\" (
+if not exist "%PROJECT_DIR%\apps\backend\node_modules\" (
     echo [AVISO] Dependencias do Backend ausentes. Instalando...
-    cd /d "%PROJECT_DIR%\src\backend"
+    cd /d "%PROJECT_DIR%\apps\backend"
     set PUPPETEER_SKIP_DOWNLOAD=true
     call npm install
 )
 
-if not exist "%PROJECT_DIR%\src\frontend\node_modules\" (
+if not exist "%PROJECT_DIR%\apps\frontend\node_modules\" (
     echo [AVISO] Dependencias do Frontend ausentes. Instalando...
-    cd /d "%PROJECT_DIR%\src\frontend"
+    cd /d "%PROJECT_DIR%\apps\frontend"
     call npm install
 )
 
@@ -80,11 +80,11 @@ cd /d "%PROJECT_DIR%"
 echo.
 echo Iniciando servidores (Backend e Frontend)...
 if exist "%WT_PATH%" (
-    "%WT_PATH%" -w 0 new-tab -d "%PROJECT_DIR%\src\backend" --title "Backend" --suppressApplicationTitle cmd /k "npm run dev"
-    "%WT_PATH%" -w 0 new-tab -d "%PROJECT_DIR%\src\frontend" --title "Frontend" --suppressApplicationTitle cmd /k "npm start"
+    "%WT_PATH%" -w 0 new-tab -d "%PROJECT_DIR%\apps\backend" --title "Backend" --suppressApplicationTitle cmd /k "npm run dev"
+    "%WT_PATH%" -w 0 new-tab -d "%PROJECT_DIR%\apps\frontend" --title "Frontend" --suppressApplicationTitle cmd /k "npm start"
 ) else (
-    start "Backend" /d "%PROJECT_DIR%\src\backend" cmd /k "npm run dev"
-    start "Frontend" /d "%PROJECT_DIR%\src\frontend" cmd /k "npm start"
+    start "Backend" /d "%PROJECT_DIR%\apps\backend" cmd /k "npm run dev"
+    start "Frontend" /d "%PROJECT_DIR%\apps\frontend" cmd /k "npm start"
 )
 
 echo.
@@ -105,7 +105,7 @@ goto MENU
 :: HELPER: PROMPT E ATUALIZACAO DO .ENV VIA POWERSHELL
 :: ===================================================
 :PROMPT_ENV
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$envPath = Join-Path '%PROJECT_DIR%' 'src\backend\.env'; $exPath = Join-Path '%PROJECT_DIR%' 'src\backend\.env.example'; if (-not (Test-Path $envPath) -and (Test-Path $exPath)) { Copy-Item $exPath $envPath }; Write-Host '===================================================' -ForegroundColor Cyan; Write-Host '       Configuracao de Acesso ao Spotfire' -ForegroundColor Cyan; Write-Host '===================================================' -ForegroundColor Cyan; Write-Host ''; $currentAnalysisUrl = ''; $currentUsername = ''; if (Test-Path $envPath) { Get-Content $envPath | ForEach-Object { if ($_ -match '^SPOTFIRE_ANALYSIS_URL=(.*)') { $currentAnalysisUrl = $matches[1] }; if ($_ -match '^SPOTFIRE_USERNAME=(.*)') { $currentUsername = $matches[1] } } }; Write-Host '1. Link do Spotfire onde estao os dados do Scanner (SPOTFIRE_ANALYSIS_URL):' -ForegroundColor Yellow; if ($currentAnalysisUrl) { Write-Host ('   [Atual: ' + $currentAnalysisUrl + ']') -ForegroundColor Gray; $url = Read-Host '   Digite o novo link (ou pressione ENTER para manter)'; if ([string]::IsNullOrWhiteSpace($url)) { $url = $currentAnalysisUrl } } else { $url = Read-Host '   Cole o link da analise do Spotfire' }; Write-Host ''; Write-Host '2. Matricula / Usuario Spotfire (SPOTFIRE_USERNAME):' -ForegroundColor Yellow; if ($currentUsername) { Write-Host ('   [Atual: ' + $currentUsername + ']') -ForegroundColor Gray; $u = Read-Host '   Digite a matricula / usuario (ou pressione ENTER para manter)'; if ([string]::IsNullOrWhiteSpace($u)) { $u = $currentUsername } } else { $u = Read-Host '   Digite a matricula / usuario' }; Write-Host ''; Write-Host '3. Senha Spotfire (SPOTFIRE_PASSWORD):' -ForegroundColor Yellow; $p = Read-Host '   Digite a senha'; $lines = Get-Content $envPath; $hasUrl = $false; $hasU = $false; $hasP = $false; for ($i=0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^SPOTFIRE_ANALYSIS_URL=') { $lines[$i] = 'SPOTFIRE_ANALYSIS_URL=' + $url; $hasUrl = $true }; if ($lines[$i] -match '^SPOTFIRE_USERNAME=') { $lines[$i] = 'SPOTFIRE_USERNAME=' + $u; $hasU = $true }; if ($lines[$i] -match '^SPOTFIRE_PASSWORD=') { $lines[$i] = 'SPOTFIRE_PASSWORD=' + $p; $hasP = $true } }; if (-not $hasUrl) { $lines += ('SPOTFIRE_ANALYSIS_URL=' + $url) }; if (-not $hasU) { $lines += ('SPOTFIRE_USERNAME=' + $u) }; if (-not $hasP) { $lines += ('SPOTFIRE_PASSWORD=' + $p) }; [System.IO.File]::WriteAllLines($envPath, $lines, (New-Object System.Text.UTF8Encoding $false)); Write-Host ''; Write-Host '[SUCESSO] Configuracoes salvas em src\backend\.env!' -ForegroundColor Green"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$envPath = Join-Path '%PROJECT_DIR%' 'apps\backend\.env'; $exPath = Join-Path '%PROJECT_DIR%' 'apps\backend\.env.example'; if (-not (Test-Path $envPath) -and (Test-Path $exPath)) { Copy-Item $exPath $envPath }; Write-Host '===================================================' -ForegroundColor Cyan; Write-Host '       Configuracao de Acesso ao Spotfire' -ForegroundColor Cyan; Write-Host '===================================================' -ForegroundColor Cyan; Write-Host ''; $currentAnalysisUrl = ''; $currentUsername = ''; if (Test-Path $envPath) { Get-Content $envPath | ForEach-Object { if ($_ -match '^SPOTFIRE_ANALYSIS_URL=(.*)') { $currentAnalysisUrl = $matches[1] }; if ($_ -match '^SPOTFIRE_USERNAME=(.*)') { $currentUsername = $matches[1] } } }; Write-Host '1. Link do Spotfire onde estao os dados do Scanner (SPOTFIRE_ANALYSIS_URL):' -ForegroundColor Yellow; if ($currentAnalysisUrl) { Write-Host ('   [Atual: ' + $currentAnalysisUrl + ']') -ForegroundColor Gray; $url = Read-Host '   Digite o novo link (ou pressione ENTER para manter)'; if ([string]::IsNullOrWhiteSpace($url)) { $url = $currentAnalysisUrl } } else { $url = Read-Host '   Cole o link da analise do Spotfire' }; Write-Host ''; Write-Host '2. Matricula / Usuario Spotfire (SPOTFIRE_USERNAME):' -ForegroundColor Yellow; if ($currentUsername) { Write-Host ('   [Atual: ' + $currentUsername + ']') -ForegroundColor Gray; $u = Read-Host '   Digite a matricula / usuario (ou pressione ENTER para manter)'; if ([string]::IsNullOrWhiteSpace($u)) { $u = $currentUsername } } else { $u = Read-Host '   Digite a matricula / usuario' }; Write-Host ''; Write-Host '3. Senha Spotfire (SPOTFIRE_PASSWORD):' -ForegroundColor Yellow; $p = Read-Host '   Digite a senha'; $lines = Get-Content $envPath; $hasUrl = $false; $hasU = $false; $hasP = $false; for ($i=0; $i -lt $lines.Count; $i++) { if ($lines[$i] -match '^SPOTFIRE_ANALYSIS_URL=') { $lines[$i] = 'SPOTFIRE_ANALYSIS_URL=' + $url; $hasUrl = $true }; if ($lines[$i] -match '^SPOTFIRE_USERNAME=') { $lines[$i] = 'SPOTFIRE_USERNAME=' + $u; $hasU = $true }; if ($lines[$i] -match '^SPOTFIRE_PASSWORD=') { $lines[$i] = 'SPOTFIRE_PASSWORD=' + $p; $hasP = $true } }; if (-not $hasUrl) { $lines += ('SPOTFIRE_ANALYSIS_URL=' + $url) }; if (-not $hasU) { $lines += ('SPOTFIRE_USERNAME=' + $u) }; if (-not $hasP) { $lines += ('SPOTFIRE_PASSWORD=' + $p) }; [System.IO.File]::WriteAllLines($envPath, $lines, (New-Object System.Text.UTF8Encoding $false)); Write-Host ''; Write-Host '[SUCESSO] Configuracoes salvas em apps\backend\.env!' -ForegroundColor Green"
 exit /b
 
 
@@ -150,8 +150,8 @@ for /f "delims=" %%v in ('npm -v 2^>nul') do set NPM_VERSION=%%v
 echo [OK] Node.js %NODE_VERSION% e npm %NPM_VERSION% estao operacionais!
 
 echo.
-echo [2/3] Instalando dependencias do Backend (src\backend)...
-cd /d "%PROJECT_DIR%\src\backend"
+echo [2/3] Instalando dependencias do Backend (apps\backend)...
+cd /d "%PROJECT_DIR%\apps\backend"
 echo [Aguarde] Limpando dependencias antigas do Backend...
 if exist "node_modules" rmdir /s /q "node_modules"
 if exist "package-lock.json" del /q "package-lock.json"
@@ -164,8 +164,8 @@ if %errorlevel% neq 0 (
 )
 
 echo.
-echo [3/3] Instalando dependencias do Frontend (src\frontend)...
-cd /d "%PROJECT_DIR%\src\frontend"
+echo [3/3] Instalando dependencias do Frontend (apps\frontend)...
+cd /d "%PROJECT_DIR%\apps\frontend"
 echo [Aguarde] Limpando dependencias antigas do Frontend...
 if exist "node_modules" rmdir /s /q "node_modules"
 if exist "package-lock.json" del /q "package-lock.json"

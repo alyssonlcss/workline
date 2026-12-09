@@ -27,8 +27,8 @@ node_modules/
 
 # Data files
 *.csv
-!src/data/.gitkeep
-!src/data/*.csv
+!data/.gitkeep
+!data/*.csv
 
 # OS files
 .DS_Store
@@ -57,13 +57,13 @@ bases.json
 *.tmp
 *.temp
 /temp
-/src/data/*.*
-/src/data/*/*.*
-/src/data/sessions/
-/src/data/runtime/
-/src/data/geo/ceara-graph/
-/src/data/geo/ceara-valhalla-tiles/
-/src/data/geo/*.osm.pbf
+/data/*.*
+/data/*/*.*
+/data/sessions/
+/data/runtime/
+/data/geo/ceara-graph/
+/data/geo/ceara-valhalla-tiles/
+/data/geo/*.osm.pbf
 
 # vscode settings.json
 .vscode/settings.json

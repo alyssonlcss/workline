@@ -5,8 +5,8 @@
  * Gera a base 100% offline de localidades do Ceará (municípios + polígonos IBGE +
  * distritos/subdistritos IBGE + bairros/vilas/povoados do OpenStreetMap + cache local).
  *
- * Uso: node src/backend/scripts/build-offline-geo.mjs
- * Saída: src/data/geo/ceara-localities.json
+ * Uso: npm run geo:build (ou node apps/backend/scripts/build-offline-geo.mjs)
+ * Saída: data/geo/ceara-localities.json
  */
 
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const DATA_DIR = join(__dirname, '..', '..', 'data');
+const DATA_DIR = join(__dirname, '..', '..', '..', 'data');
 const OUT_PATH = join(DATA_DIR, 'geo', 'ceara-localities.json');
 const NOMINATIM_CACHE_PATH = join(DATA_DIR, 'nominatim-cache.json');
 

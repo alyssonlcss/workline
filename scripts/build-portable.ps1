@@ -50,17 +50,17 @@ function Download-Cached {
 # 1. Compilação opcional (se -Compile for passado explicitamente)
 if ($Compile) {
     Write-Host '[1/6] Compilando Backend e Frontend...' -ForegroundColor Cyan
-    Push-Location (Join-Path $rootDir 'src\backend')
+    Push-Location (Join-Path $rootDir 'apps\backend')
     try { & npm run build; if ($LASTEXITCODE -ne 0) { throw 'Falha no build do Backend' } } finally { Pop-Location }
 
-    Push-Location (Join-Path $rootDir 'src\frontend')
+    Push-Location (Join-Path $rootDir 'apps\frontend')
     try { & npm run build; if ($LASTEXITCODE -ne 0) { throw 'Falha no build do Frontend' } } finally { Pop-Location }
 } else {
     Write-Host '[1/6] Verificando builds existentes do Backend e Frontend...' -ForegroundColor Cyan
 }
 
-$backendDist = Join-Path $rootDir 'src\backend\dist\main.js'
-$frontendBrowser = Join-Path $rootDir 'src\frontend\dist\workline-frontend\browser'
+$backendDist = Join-Path $rootDir 'apps\backend\dist\main.js'
+$frontendBrowser = Join-Path $rootDir 'apps\frontend\dist\workline-frontend\browser'
 if (-not (Test-Path $backendDist)) {
     throw "Build do Backend não encontrado ($backendDist). Compile o Backend primeiro ou execute com -Compile."
 }
@@ -122,13 +122,13 @@ if ($LASTEXITCODE -ne 0) { throw 'Falha ao instalar pywebview no Python portáve
 # 4. Copiar Backend (produção) + Frontend + Launcher
 Write-Host '[4/6] Copiando Backend, Frontend e Launcher Desktop...' -ForegroundColor Cyan
 $backendDest = Join-Path $bundleDir 'app\backend'
-Copy-Item -Path (Join-Path $rootDir 'src\backend\dist') -Destination (Join-Path $backendDest 'dist') -Recurse -Force
-Copy-Item -Path (Join-Path $rootDir 'src\backend\package.json') -Destination $backendDest -Force
-if (Test-Path (Join-Path $rootDir 'src\backend\package-lock.json')) {
-    Copy-Item -Path (Join-Path $rootDir 'src\backend\package-lock.json') -Destination $backendDest -Force
+Copy-Item -Path (Join-Path $rootDir 'apps\backend\dist') -Destination (Join-Path $backendDest 'dist') -Recurse -Force
+Copy-Item -Path (Join-Path $rootDir 'apps\backend\package.json') -Destination $backendDest -Force
+if (Test-Path (Join-Path $rootDir 'apps\backend\package-lock.json')) {
+    Copy-Item -Path (Join-Path $rootDir 'apps\backend\package-lock.json') -Destination $backendDest -Force
 }
 foreach ($cfg in @('.env', '.env.example', 'polos.json', 'polos.example.json')) {
-    $srcCfg = Join-Path $rootDir "src\backend\$cfg"
+    $srcCfg = Join-Path $rootDir "apps\backend\$cfg"
     if (Test-Path $srcCfg) { Copy-Item -Path $srcCfg -Destination $backendDest -Force }
 }
 
@@ -146,28 +146,28 @@ try {
 }
 
 Copy-Item -Path (Join-Path $frontendBrowser '*') -Destination (Join-Path $bundleDir 'app\frontend') -Recurse -Force
-Copy-Item -Path (Join-Path $rootDir 'desktop\launcher.py') -Destination (Join-Path $bundleDir 'app\launcher.py') -Force
-Copy-Item -Path (Join-Path $rootDir 'desktop\license_guard.py') -Destination (Join-Path $bundleDir 'app\license_guard.py') -Force
-Copy-Item -Path (Join-Path $rootDir 'desktop\embedded_routing.py') -Destination (Join-Path $bundleDir 'app\embedded_routing.py') -Force
+Copy-Item -Path (Join-Path $rootDir 'apps\desktop\launcher.py') -Destination (Join-Path $bundleDir 'app\launcher.py') -Force
+Copy-Item -Path (Join-Path $rootDir 'apps\desktop\license_guard.py') -Destination (Join-Path $bundleDir 'app\license_guard.py') -Force
+Copy-Item -Path (Join-Path $rootDir 'apps\desktop\embedded_routing.py') -Destination (Join-Path $bundleDir 'app\embedded_routing.py') -Force
 
 # 5. Copiar base offline (localidades IBGE/OSM + tiles Valhalla + routing-server.py)
 Write-Host '[5/6] Copiando base offline de localidades e tiles de rotas...' -ForegroundColor Cyan
-$srcData = Join-Path $rootDir 'src\data'
+$srcData = Join-Path $rootDir 'data'
 $localitiesSrc = Join-Path $srcData 'geo\ceara-localities.json'
 if (Test-Path $localitiesSrc) {
     Copy-Item -Path $localitiesSrc -Destination (Join-Path $bundleDir 'data\geo\ceara-localities.json') -Force
 } else {
-    Write-Host '      [AVISO] ceara-localities.json não encontrado. Rode npm --prefix src/backend run geo:build.' -ForegroundColor Yellow
+    Write-Host '      [AVISO] ceara-localities.json não encontrado. Rode npm run geo:build.' -ForegroundColor Yellow
 }
 
 $tilesSrc = Join-Path $srcData 'geo\ceara-valhalla-tiles'
 if (Test-Path $tilesSrc) {
     Copy-Item -Path $tilesSrc -Destination (Join-Path $bundleDir 'data\geo\ceara-valhalla-tiles') -Recurse -Force
 } else {
-    Write-Host '      [AVISO] ceara-valhalla-tiles não encontrado. Rode npm --prefix src/backend run routing:setup.' -ForegroundColor Yellow
+    Write-Host '      [AVISO] ceara-valhalla-tiles não encontrado. Rode npm run routing:setup.' -ForegroundColor Yellow
 }
 
-Copy-Item -Path (Join-Path $rootDir 'src\backend\scripts\routing-server.py') -Destination (Join-Path $bundleDir 'data\runtime\routing-server.py') -Force
+Copy-Item -Path (Join-Path $rootDir 'apps\backend\scripts\routing-server.py') -Destination (Join-Path $bundleDir 'data\runtime\routing-server.py') -Force
 $valhallaCfg = Join-Path $srcData 'runtime\valhalla-config.json'
 if (Test-Path $valhallaCfg) {
     Copy-Item -Path $valhallaCfg -Destination (Join-Path $bundleDir 'data\runtime\valhalla-config.json') -Force

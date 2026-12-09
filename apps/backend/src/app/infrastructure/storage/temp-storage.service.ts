@@ -3,12 +3,13 @@
 import { mkdir, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { resolveDefaultDataDir } from '../config/env.js';
 
 export class TempStorageService {
   private readonly baseDataDir: string;
 
   public constructor(baseDir?: string) {
-    this.baseDataDir = baseDir ?? resolve(process.cwd(), '../data');
+    this.baseDataDir = baseDir ?? resolveDefaultDataDir();
   }
 
   public getSessionDirectory(sessionId: string): string {

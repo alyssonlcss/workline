@@ -38,7 +38,7 @@ async function resolveFrontendDir(): Promise<string | null> {
     process.env.WORKLINE_FRONTEND_DIR,
     resolve(process.cwd(), '..', 'frontend'),
     resolve(process.cwd(), '..', 'frontend', 'dist', 'workline-frontend', 'browser'),
-    resolve(process.cwd(), 'src', 'frontend', 'dist', 'workline-frontend', 'browser'),
+    resolve(process.cwd(), 'apps', 'frontend', 'dist', 'workline-frontend', 'browser'),
   ].filter((p): p is string => Boolean(p && p.trim().length > 0));
 
   for (const dir of candidates) {

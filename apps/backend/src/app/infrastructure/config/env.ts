@@ -36,13 +36,17 @@ export function resolveDefaultDataDir(): string {
   }
   const cwd = process.cwd();
   const normalized = cwd.replace(/\\/g, '/');
-  if (normalized.endsWith('/src/backend') || normalized.endsWith('/src/frontend')) {
+  if (
+    normalized.endsWith('/apps/backend') ||
+    normalized.endsWith('/apps/frontend') ||
+    normalized.endsWith('/apps/desktop')
+  ) {
+    return join(cwd, '..', '..', 'data');
+  }
+  if (normalized.endsWith('/apps')) {
     return join(cwd, '..', 'data');
   }
-  if (normalized.endsWith('/src')) {
-    return join(cwd, 'data');
-  }
-  return join(cwd, 'src', 'data');
+  return join(cwd, 'data');
 }
 
 const environmentSchema = z.object({

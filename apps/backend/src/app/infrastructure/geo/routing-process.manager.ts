@@ -68,7 +68,7 @@ export class RoutingProcessManager {
       join(dataDir, 'runtime', 'routing-server.py'),
       join(currentDir, '..', '..', '..', '..', 'scripts', 'routing-server.py'),
       join(process.cwd(), 'scripts', 'routing-server.py'),
-      join(process.cwd(), 'src', 'backend', 'scripts', 'routing-server.py'),
+      join(process.cwd(), 'apps', 'backend', 'scripts', 'routing-server.py'),
     ];
     for (const candidate of candidates) {
       if (await pathExists(candidate)) return candidate;
@@ -111,7 +111,7 @@ export class RoutingProcessManager {
       this.enabled = false;
       this.ready = false;
       this.reason =
-        'Pacote offline de rotas Python/Valhalla não inicializado. Execute "npm --prefix src/backend run routing:setup" para gerar os tiles do Ceará.';
+        'Pacote offline de rotas Python/Valhalla não inicializado. Execute "npm run routing:setup" para gerar os tiles do Ceará.';
       console.warn(`[OfflineRouting] ${this.reason}`);
       return;
     }
