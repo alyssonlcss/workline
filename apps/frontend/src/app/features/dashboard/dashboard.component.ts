@@ -1747,9 +1747,6 @@ type SavedFilterState = {
                         <!-- Meta line dashed -->
                         <line [attr.x1]="cd.padLeft" [attr.y1]="cd.metaY" [attr.x2]="cd.chartRight" [attr.y2]="cd.metaY" class="ac-meta-line" />
                         <text [attr.x]="cd.chartRight + 6" [attr.y]="cd.metaY + 4" class="ac-meta-label">Meta</text>
-                        <!-- Overall average horizontal line -->
-                        <line [attr.x1]="cd.padLeft" [attr.y1]="cd.avgY" [attr.x2]="cd.chartRight" [attr.y2]="cd.avgY" class="ac-avg-line" />
-                        <text [attr.x]="cd.chartRight + 6" [attr.y]="cd.avgY + 4" class="ac-avg-label">Méd.</text>
 
                         <!-- Area Chart para a Tendência Global (fundo) -->
                         <ng-container *ngIf="cd.trendArea && cd.trendLines.length === 0">
@@ -1758,11 +1755,12 @@ type SavedFilterState = {
 
                         <!-- Linhas de Tendência por Base -->
                         <ng-container *ngFor="let tl of cd.trendLines">
-                          <polyline class="ac-trend-line" [attr.points]="tl.polyline" fill="none" [attr.stroke]="tl.color" stroke-width="2.5"
+                          <polyline class="ac-trend-line" [attr.points]="tl.polyline" fill="none" [attr.stroke]="tl.color" [attr.stroke-width]="tl.dashed ? 1.8 : 2.5" [attr.stroke-dasharray]="tl.dashed ? '3 3' : null"
                                 [style.opacity]="selectedTrendLine() && selectedTrendLine() !== (tl.base + '|' + tl.teamType) ? 0.1 : 1"
                                 [style.transition]="'opacity 0.2s'"
                                 style="cursor:pointer"
                                 (click)="toggleKpiDay(kpi.kpi, null, tl.base, tl.teamType)" />
+                          <text *ngIf="tl.endLabel" [attr.x]="cd.chartRight + 6" [attr.y]="(tl.endLabelY ?? 0) + 3.5" class="ac-avg-label" [style.fill]="tl.color" [style.opacity]="selectedTrendLine() && selectedTrendLine() !== (tl.base + '|' + tl.teamType) ? 0.1 : 1">{{ tl.endLabel }}</text>
                           <ng-container *ngFor="let pt of tl.points">
                             <circle [attr.cx]="pt.cx" [attr.cy]="pt.cy" r="6" fill="transparent" stroke="transparent" class="ac-pt-hit"
                                     style="cursor:pointer"
@@ -5565,7 +5563,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     }
   }
   protected readonly warningModalOpen = signal(false);
-  protected readonly displayOptions = signal<AnalyticDisplayOptions>({ mediaGlobal: false, mediaParceira: false, mediaPropria: false });
+  protected readonly displayOptions = signal<AnalyticDisplayOptions>({ mediaGlobal: true, mediaParceira: false, mediaPropria: false });
   protected readonly warningTeamTypeFilter = signal<'todas' | 'propria' | 'parceira'>('todas');
   protected readonly exportModalOpen = signal(false);
   protected readonly exportModalStep = signal<'mode' | 'bases'>('mode');

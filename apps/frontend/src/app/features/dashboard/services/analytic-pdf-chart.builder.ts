@@ -80,7 +80,7 @@ function renderSvgFromAnalyticData(cd: any, suffix: string): string {
   const labelBaseY = Number.isFinite(cd.labelBaseY) ? cd.labelBaseY : svgH - 30;
   const yTicks: Array<{ y: number; label: string }> = Array.isArray(cd.yTicks) ? cd.yTicks : [];
   const days: Array<{ x: number; label: string }> = Array.isArray(cd.days) ? cd.days : [];
-  const trendLines: Array<{ color: string; polyline: string; points: Array<{ x: number; y: number; cx?: number; cy?: number }> }> =
+  const trendLines: Array<{ color: string; polyline: string; dashed?: boolean; endLabel?: string; endLabelY?: number; points: Array<{ x: number; y: number; cx?: number; cy?: number }> }> =
     Array.isArray(cd.trendLines) ? cd.trendLines : [];
 
   const parts: string[] = [
@@ -119,40 +119,26 @@ function renderSvgFromAnalyticData(cd: any, suffix: string): string {
     );
   });
 
-  // Meta & Global Average reference lines
-  const hasMeta = Number.isFinite(cd.metaY);
-  const hasAvg = Number.isFinite(cd.avgY);
-  let metaTextY = hasMeta ? cd.metaY + 3.5 : 0;
-  let avgTextY = hasAvg ? cd.avgY + 3.5 : 0;
-  if (hasMeta && hasAvg && Math.abs(metaTextY - avgTextY) < 11) {
-    if (metaTextY <= avgTextY) {
-      metaTextY -= 4;
-      avgTextY += 6;
-    } else {
-      avgTextY -= 4;
-      metaTextY += 6;
-    }
-  }
-
-  if (hasMeta) {
+  // Meta reference line
+  if (Number.isFinite(cd.metaY)) {
     parts.push(
       `<line x1="${padLeft}" y1="${cd.metaY}" x2="${chartRight}" y2="${cd.metaY}" stroke="${RED}" stroke-width="1.2" stroke-dasharray="4 3"/>`,
-      `<text x="${chartRight + 5}" y="${metaTextY}" font-family="Roboto" font-size="9" font-weight="bold" fill="${RED}">Meta</text>`
+      `<text x="${chartRight + 5}" y="${cd.metaY + 3.5}" font-family="Roboto" font-size="9" font-weight="bold" fill="${RED}">Meta</text>`
     );
   }
 
-  if (hasAvg) {
-    parts.push(
-      `<line x1="${padLeft}" y1="${cd.avgY}" x2="${chartRight}" y2="${cd.avgY}" stroke="${BLUE}" stroke-width="1" stroke-dasharray="2 2"/>`,
-      `<text x="${chartRight + 5}" y="${avgTextY}" font-family="Roboto" font-size="9" fill="${BLUE}">Méd.</text>`
-    );
-  }
-
-  // Trend lines + point markers
+  // Trend lines + point markers + dynamic reference end labels
   for (const tl of trendLines) {
     if (tl.polyline) {
+      const dashAttr = tl.dashed ? ' stroke-dasharray="3 3"' : '';
+      const strokeW = tl.dashed ? '1.6' : '2.2';
       parts.push(
-        `<polyline points="${escapeXml(tl.polyline)}" fill="none" stroke="${escapeXml(tl.color)}" stroke-width="2.2"/>`
+        `<polyline points="${escapeXml(tl.polyline)}" fill="none" stroke="${escapeXml(tl.color)}" stroke-width="${strokeW}"${dashAttr}/>`
+      );
+    }
+    if (tl.endLabel && Number.isFinite(tl.endLabelY)) {
+      parts.push(
+        `<text x="${chartRight + 5}" y="${tl.endLabelY! + 3.5}" font-family="Roboto" font-size="8.5" font-weight="bold" fill="${escapeXml(tl.color)}">${escapeXml(tl.endLabel)}</text>`
       );
     }
     for (const pt of tl.points || []) {

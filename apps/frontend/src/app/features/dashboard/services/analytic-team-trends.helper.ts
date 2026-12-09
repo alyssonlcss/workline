@@ -9,6 +9,9 @@ export interface AnalyticTrendLine {
   polyline: string;
   points: Array<{ x: number; y: number; cx?: number; cy?: number; label: string; value: number }>;
   averageValue: number;
+  dashed?: boolean;
+  endLabel?: string;
+  endLabelY?: number;
 }
 
 const ALL_SENTINELS = new Set(['All', '(All)', 'Todos', '(Todos)', '']);
@@ -133,6 +136,7 @@ export function buildPerTeamTrendLines(
 const DISPLAY_MEDIA_SPECS: Array<{
   key: keyof AnalyticDisplayOptions;
   label: string;
+  endLabel: string;
   matchType: (teamType: string) => boolean;
   color: string;
   isPartner: boolean;
@@ -140,6 +144,7 @@ const DISPLAY_MEDIA_SPECS: Array<{
   {
     key: 'mediaGlobal',
     label: 'Média Global',
+    endLabel: 'Méd. Global',
     matchType: (t) => t === 'All',
     color: '#1e293b',
     isPartner: false,
@@ -147,6 +152,7 @@ const DISPLAY_MEDIA_SPECS: Array<{
   {
     key: 'mediaParceira',
     label: 'Média Parceira',
+    endLabel: 'Méd. Parceira',
     matchType: (t) => t.toLowerCase() === 'parceira',
     color: '#9333ea',
     isPartner: true,
@@ -154,24 +160,38 @@ const DISPLAY_MEDIA_SPECS: Array<{
   {
     key: 'mediaPropria',
     label: 'Média Própria',
+    endLabel: 'Méd. Própria',
     matchType: (t) => t.toLowerCase() === 'propria' || t.toLowerCase() === 'própria',
     color: '#0284c7',
     isPartner: false,
   },
 ];
 
+function resolveDisplayMediaAvg(
+  spec: (typeof DISPLAY_MEDIA_SPECS)[number],
+  kpi: GeneratedReport['kpis'][number]
+): number | null {
+  if (spec.key === 'mediaGlobal' && Number.isFinite(kpi.average)) {
+    return kpi.average;
+  }
+  const tb = kpi.dailyTrendByBase?.find((entry) => entry.base === 'Média Global' && spec.matchType(entry.teamType));
+  if (!tb || tb.trend.length === 0) return null;
+  const validPts = tb.trend.filter((pt) => Number.isFinite(pt.avgValue) && pt.avgValue > 0);
+  if (validPts.length === 0) return null;
+  return validPts.reduce((sum, pt) => sum + pt.avgValue, 0) / validPts.length;
+}
+
 export function collectDisplayMediaValues(
   displayOptions: AnalyticDisplayOptions | undefined,
   kpi: GeneratedReport['kpis'][number]
 ): number[] {
-  if (!displayOptions || !kpi.dailyTrendByBase?.length) return [];
+  if (!displayOptions) return [];
   const values: number[] = [];
   for (const spec of DISPLAY_MEDIA_SPECS) {
     if (!displayOptions[spec.key]) continue;
-    const tb = kpi.dailyTrendByBase.find((entry) => entry.base === 'Média Global' && spec.matchType(entry.teamType));
-    if (!tb) continue;
-    for (const pt of tb.trend) {
-      values.push(pt.avgValue);
+    const avg = resolveDisplayMediaAvg(spec, kpi);
+    if (avg !== null && Number.isFinite(avg)) {
+      values.push(avg);
     }
   }
   return values;
@@ -180,41 +200,47 @@ export function collectDisplayMediaValues(
 export function buildDisplayMediaLines(
   displayOptions: AnalyticDisplayOptions | undefined,
   kpi: GeneratedReport['kpis'][number],
-  sortedDays: string[],
-  toX: (i: number) => number,
-  toY: (v: number) => number
+  padLeft: number,
+  chartRight: number,
+  toY: (v: number) => number,
+  metaY?: number
 ): AnalyticTrendLine[] {
-  if (!displayOptions || !kpi.dailyTrendByBase?.length) return [];
+  if (!displayOptions) return [];
   const lines: AnalyticTrendLine[] = [];
 
   for (const spec of DISPLAY_MEDIA_SPECS) {
     if (!displayOptions[spec.key]) continue;
-    const tb = kpi.dailyTrendByBase.find((entry) => entry.base === 'Média Global' && spec.matchType(entry.teamType));
-    if (!tb || tb.trend.length === 0) continue;
+    const avgValue = resolveDisplayMediaAvg(spec, kpi);
+    if (avgValue === null || !Number.isFinite(avgValue)) continue;
 
-    const pts = tb.trend.map((pt) => {
-      const di = sortedDays.indexOf(pt.date);
-      const x = Math.round(toX(di >= 0 ? di : 0) * 10) / 10;
-      return {
-        x,
-        y: Math.round(toY(pt.avgValue) * 10) / 10,
-        label: pt.date,
-        value: pt.avgValue,
-      };
-    });
-
-    const validPts = pts.filter((p) => p.value > 0);
-    const avgValue = validPts.length > 0 ? validPts.reduce((sum, p) => sum + p.value, 0) / validPts.length : 0;
+    const y = Math.round(toY(avgValue) * 10) / 10;
 
     lines.push({
       base: spec.label,
       teamType: 'All',
       color: spec.color,
       isPartner: spec.isPartner,
-      polyline: pts.map((p) => `${p.x},${p.y}`).join(' '),
-      points: pts,
+      polyline: `${padLeft},${y} ${chartRight},${y}`,
+      points: [],
       averageValue: Math.round(avgValue * 10) / 10,
+      dashed: true,
+      endLabel: spec.endLabel,
+      endLabelY: y,
     });
+  }
+
+  // Spread right-end labels vertically if any collide with Meta or with each other
+  const occupiedYs: number[] = Number.isFinite(metaY) ? [metaY!] : [];
+  const sortedByY = [...lines].sort((a, b) => (a.endLabelY ?? 0) - (b.endLabelY ?? 0));
+  for (const line of sortedByY) {
+    let ly = line.endLabelY ?? 0;
+    for (let guard = 0; guard < 10; guard++) {
+      const clash = occupiedYs.find((oy) => Math.abs(oy - ly) < 11);
+      if (clash === undefined) break;
+      ly = clash + 11;
+    }
+    line.endLabelY = Math.round(ly * 10) / 10;
+    occupiedYs.push(line.endLabelY);
   }
 
   return lines;

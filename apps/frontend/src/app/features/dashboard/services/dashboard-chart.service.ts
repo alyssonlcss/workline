@@ -428,10 +428,10 @@ export class DashboardChartService {
     chartRight: number;
     labelBaseY: number;
     viewBox: string;
-    trendLines: Array<{ base: string; teamType: string; color: string; isPartner: boolean; polyline: string; points: Array<{ x: number; y: number; cx?: number; cy?: number; label: string; value: number }>; averageValue: number }>;
+    trendLines: Array<{ base: string; teamType: string; color: string; isPartner: boolean; polyline: string; points: Array<{ x: number; y: number; cx?: number; cy?: number; label: string; value: number }>; averageValue: number; dashed?: boolean; endLabel?: string; endLabelY?: number }>;
     trendArea: string | null; isTeamMode?: boolean;
   } {
-    const padLeft = 46, padRight = 52, padTop = 22, padBottom = 44;
+    const padLeft = 46, padRight = 78, padTop = 22, padBottom = 44;
     const svgW = 680, svgH = 230;
     const chartW = svgW - padLeft - padRight;
     const chartH = svgH - padTop - padBottom;
@@ -686,7 +686,7 @@ export class DashboardChartService {
     });
 
     // ── Build daily trend line (global average per day) ───────────────────────
-    const trendLines: Array<{ base: string; teamType: string; color: string; isPartner: boolean; polyline: string; points: Array<{ x: number; y: number; cx?: number; cy?: number; label: string; value: number }>; averageValue: number }> = [];
+    const trendLines: Array<{ base: string; teamType: string; color: string; isPartner: boolean; polyline: string; points: Array<{ x: number; y: number; cx?: number; cy?: number; label: string; value: number }>; averageValue: number; dashed?: boolean; endLabel?: string; endLabelY?: number }> = [];
     let trendArea: string | null = null;
 
     if (hasDailyTrend) {
@@ -759,7 +759,7 @@ export class DashboardChartService {
           });
         }
       }
-      trendLines.push(...buildDisplayMediaLines(displayOptions, kpi, sortedDays, toX, toY));
+      trendLines.push(...buildDisplayMediaLines(displayOptions, kpi, padLeft, chartRight, toY, Math.round(toY(kpi.metaTarget) * 10) / 10));
 
       if (trendLines.length === 0 && trendPoints.length > 0) {
         trendLines.push({
@@ -841,7 +841,7 @@ export class DashboardChartService {
 
     // Recompute polyline to pass through the center of jittered points
     for (const tl of trendLines) {
-      tl.polyline = tl.points.map((p) => `${p.cx ?? p.x},${p.cy ?? p.y}`).join(' ');
+      if (tl.points.length > 0) tl.polyline = tl.points.map((p) => `${p.cx ?? p.x},${p.cy ?? p.y}`).join(' ');
     }
 
     return { lines, days, metaY, avgY, yTicks, padLeft, chartRight, labelBaseY, viewBox: `0 0 ${svgW} ${svgH}`, trendLines, trendArea, isTeamMode: selectedTeams.length > 0 };
