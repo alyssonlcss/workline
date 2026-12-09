@@ -17,6 +17,8 @@ ENV/
 # Distribution / packaging
 build/
 dist/
+dist-portable/
+.portable-cache/
 node_modules/
 .angular/
 

@@ -31,6 +31,9 @@ const booleanFromEnvironment = z
   });
 
 export function resolveDefaultDataDir(): string {
+  if (process.env.WORKLINE_DATA_DIR && process.env.WORKLINE_DATA_DIR.trim().length > 0) {
+    return process.env.WORKLINE_DATA_DIR.trim();
+  }
   const cwd = process.cwd();
   const normalized = cwd.replace(/\\/g, '/');
   if (normalized.endsWith('/src/backend') || normalized.endsWith('/src/frontend')) {
@@ -103,10 +106,10 @@ function parseDownloadTargets(raw: string): Array<{ analysisTab: string; tableTi
 }
 
 const parsedEnvironment = environmentSchema.parse(process.env);
-const resolvedAnalysisUrl = parsedEnvironment.SPOTFIRE_ANALYSIS_URL ?? parsedEnvironment.SPOTFIRE_REPORT_URL;
+const resolvedAnalysisUrl = parsedEnvironment.SPOTFIRE_ANALYSIS_URL ?? parsedEnvironment.SPOTFIRE_REPORT_URL ?? '';
 
 if (!resolvedAnalysisUrl) {
-  throw new Error('Missing Spotfire analysis URL. Define SPOTFIRE_ANALYSIS_URL or SPOTFIRE_REPORT_URL in src/backend/.env.');
+  console.warn('[Config] SPOTFIRE_ANALYSIS_URL não definido no .env — visualização offline funcionará normalmente, mas extração do Spotfire exigirá configuração.');
 }
 
 export type BasesConfig = {

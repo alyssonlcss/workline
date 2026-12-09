@@ -55,8 +55,16 @@ export class RoutingProcessManager {
   }
 
   private async resolveScriptPath(dataDir: string): Promise<string | null> {
-    const currentDir = dirname(fileURLToPath(import.meta.url));
+    let currentDir = process.cwd();
+    try {
+      if (typeof import.meta?.url === 'string' && import.meta.url.startsWith('file:')) {
+        currentDir = dirname(fileURLToPath(import.meta.url));
+      }
+    } catch {
+      // CJS / bytecode bundle fallback
+    }
     const candidates = [
+      join(dataDir, 'runtime', 'routing-server.pyc'),
       join(dataDir, 'runtime', 'routing-server.py'),
       join(currentDir, '..', '..', '..', '..', 'scripts', 'routing-server.py'),
       join(process.cwd(), 'scripts', 'routing-server.py'),
@@ -70,9 +78,11 @@ export class RoutingProcessManager {
 
   private async resolvePythonBin(dataDir: string): Promise<string> {
     const candidates = [
+      process.env.WORKLINE_PYTHON_BIN,
+      join(dataDir, '..', 'runtime', 'python', 'python.exe'),
       join(dataDir, 'runtime', 'python-routing', 'Scripts', 'python.exe'),
       join(dataDir, 'runtime', 'python', 'python.exe'),
-    ];
+    ].filter((p): p is string => Boolean(p && p.trim().length > 0));
     for (const candidate of candidates) {
       if (await pathExists(candidate)) return candidate;
     }
