@@ -674,7 +674,7 @@ export interface TeamRecurrentWarning {
     distinctDaysCount: number;
     avgMin: number;
     globalAvg: number;
-    sumOver15Min: number;
+    sumOver15Min: number; limitMin?: number;
   };
 }
 

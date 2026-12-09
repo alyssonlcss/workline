@@ -10,6 +10,8 @@ o backend Node.js + motor offline Python/Valhalla e encerra toda a
 """
 
 import atexit
+import base64
+import ctypes
 import os
 import socket
 import subprocess
@@ -27,45 +29,58 @@ from embedded_routing import EmbeddedValhallaServer  # noqa: E402
 
 CREATE_NO_WINDOW = 0x08000000
 
-SPLASH_HTML = """<!doctype html>
-<html lang="pt-BR">
-<head>
-<meta charset="utf-8" />
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    height: 100vh; display: flex; align-items: center; justify-content: center;
-    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
-    color: #f8fafc; font-family: "Segoe UI", system-ui, sans-serif;
-  }
-  .card {
-    text-align: center; padding: 40px 48px; border-radius: 16px;
-    background: rgba(30, 41, 59, 0.82); border: 1px solid rgba(148, 163, 184, 0.2);
-    box-shadow: 0 24px 48px rgba(0,0,0,0.4); max-width: 440px; width: 90%;
-  }
-  h1 { font-size: 26px; font-weight: 700; letter-spacing: 0.4px; margin-bottom: 10px; }
-  p { color: #cbd5e1; font-size: 14px; line-height: 1.5; }
-  .spinner {
-    width: 40px; height: 40px; margin: 24px auto 16px;
-    border: 3px solid rgba(56, 189, 248, 0.25);
-    border-top-color: #38bdf8; border-radius: 50%;
-    animation: spin 0.85s linear infinite;
-  }
-  @keyframes spin { to { transform: rotate(360deg); } }
-</style>
-</head>
-<body>
-  <div class="card">
-    <h1>WorkLine</h1>
-    <div class="spinner"></div>
-    <p id="status">Iniciando servidor local e motor offline de rotas...</p>
-  </div>
-</body>
-</html>"""
+def load_logo_data_uri(app_dir: Path) -> str:
+    for candidate in [
+        app_dir / "assets" / "workline-logo.png",
+        app_dir.parent / "app" / "assets" / "workline-logo.png",
+    ]:
+        if candidate.exists():
+            b64 = base64.b64encode(candidate.read_bytes()).decode("ascii")
+            return f"data:image/png;base64,{b64}"
+    return ""
 
 
-def build_activation_html(initial_error: str = "") -> str:
-    safe_err = initial_error.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+def apply_windows_app_id() -> None:
+    if os.name != "nt":
+        return
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("WorkLine.Desktop.App")
+    except Exception:
+        pass
+
+
+def apply_windows_window_icon(ico_path: Path, title: str = "WorkLine") -> None:
+    if os.name != "nt" or not ico_path.exists():
+        return
+    try:
+        user32 = ctypes.windll.user32
+        IMAGE_ICON = 1
+        LR_LOADFROMFILE = 0x0010
+        LR_DEFAULTSIZE = 0x0040
+        WM_SETICON = 0x0080
+        ICON_SMALL = 0
+        ICON_BIG = 1
+
+        hicon_big = user32.LoadImageW(None, str(ico_path), IMAGE_ICON, 48, 48, LR_LOADFROMFILE)
+        hicon_small = user32.LoadImageW(None, str(ico_path), IMAGE_ICON, 16, 16, LR_LOADFROMFILE)
+        if not hicon_big:
+            hicon_big = user32.LoadImageW(None, str(ico_path), IMAGE_ICON, 0, 0, LR_LOADFROMFILE | LR_DEFAULTSIZE)
+
+        for _ in range(30):
+            hwnd = user32.FindWindowW(None, title)
+            if hwnd:
+                if hicon_big:
+                    user32.SendMessageW(hwnd, WM_SETICON, ICON_BIG, hicon_big)
+                if hicon_small:
+                    user32.SendMessageW(hwnd, WM_SETICON, ICON_SMALL, hicon_small)
+                break
+            time.sleep(0.15)
+    except Exception:
+        pass
+
+
+def build_splash_html(logo_uri: str = "") -> str:
+    logo_tag = f'<img src="{logo_uri}" alt="WorkLine" class="logo" />' if logo_uri else ""
     return f"""<!doctype html>
 <html lang="pt-BR">
 <head>
@@ -78,11 +93,55 @@ def build_activation_html(initial_error: str = "") -> str:
     color: #f8fafc; font-family: "Segoe UI", system-ui, sans-serif;
   }}
   .card {{
-    padding: 36px 40px; border-radius: 16px; width: 92%; max-width: 500px;
+    text-align: center; padding: 40px 48px; border-radius: 18px;
+    background: rgba(30, 41, 59, 0.84); border: 1px solid rgba(148, 163, 184, 0.2);
+    box-shadow: 0 24px 48px rgba(0,0,0,0.45); max-width: 440px; width: 90%;
+  }}
+  .logo {{ width: 76px; height: 76px; margin-bottom: 14px; border-radius: 16px; box-shadow: 0 8px 24px rgba(56,189,248,0.28); }}
+  h1 {{ font-size: 26px; font-weight: 700; letter-spacing: 0.4px; margin-bottom: 10px; }}
+  p {{ color: #cbd5e1; font-size: 14px; line-height: 1.5; }}
+  .spinner {{
+    width: 36px; height: 36px; margin: 22px auto 14px;
+    border: 3px solid rgba(56, 189, 248, 0.25);
+    border-top-color: #38bdf8; border-radius: 50%;
+    animation: spin 0.85s linear infinite;
+  }}
+  @keyframes spin {{ to {{ transform: rotate(360deg); }} }}
+</style>
+</head>
+<body>
+  <div class="card">
+    {logo_tag}
+    <h1>WorkLine</h1>
+    <div class="spinner"></div>
+    <p id="status">Iniciando servidor local e motor offline de rotas...</p>
+  </div>
+</body>
+</html>"""
+
+
+def build_activation_html(initial_error: str = "", logo_uri: str = "") -> str:
+    safe_err = initial_error.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    logo_tag = f'<img src="{logo_uri}" alt="WorkLine" class="logo" />' if logo_uri else ""
+    return f"""<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<style>
+  * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+  body {{
+    height: 100vh; display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+    color: #f8fafc; font-family: "Segoe UI", system-ui, sans-serif;
+  }}
+  .card {{
+    padding: 36px 40px; border-radius: 18px; width: 92%; max-width: 500px;
     background: rgba(30, 41, 59, 0.88); border: 1px solid rgba(148, 163, 184, 0.22);
     box-shadow: 0 24px 48px rgba(0,0,0,0.45);
   }}
-  h1 {{ font-size: 24px; font-weight: 700; margin-bottom: 8px; }}
+  .header {{ display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }}
+  .logo {{ width: 52px; height: 52px; border-radius: 12px; }}
+  h1 {{ font-size: 22px; font-weight: 700; }}
   p {{ color: #cbd5e1; font-size: 13.5px; line-height: 1.5; margin-bottom: 18px; }}
   textarea {{
     width: 100%; height: 88px; padding: 12px; border-radius: 8px; resize: none;
@@ -101,7 +160,7 @@ def build_activation_html(initial_error: str = "") -> str:
 </head>
 <body>
   <div class="card">
-    <h1>Ativação — WorkLine</h1>
+    <div class="header">{logo_tag}<h1>Ativação — WorkLine</h1></div>
     <p>Cole abaixo a chave de licença fornecida pelo administrador para liberar o aplicativo:</p>
     <textarea id="key" placeholder="WKLN1...."></textarea>
     <div id="err" class="err">{safe_err}</div>
@@ -240,15 +299,19 @@ class DesktopRuntime:
 
 
 def main() -> None:
+    apply_windows_app_id()
     app_dir = Path(__file__).resolve().parent
     root_dir = app_dir.parent
     data_dir = root_dir / "data"
+    logo_uri = load_logo_data_uri(app_dir)
+    ico_path = app_dir / "assets" / "workline.ico"
+    splash_html = build_splash_html(logo_uri)
 
     runtime = DesktopRuntime(root_dir)
     atexit.register(runtime.stop)
 
     licensed, lic_msg = license_guard.load_saved_license(data_dir)
-    initial_html = SPLASH_HTML if licensed else build_activation_html(lic_msg)
+    initial_html = splash_html if licensed else build_activation_html(lic_msg, logo_uri)
 
     window_holder = {"window": None}
 
@@ -279,7 +342,7 @@ def main() -> None:
                 return {"ok": False, "message": msg}
             license_guard.save_license_key(data_dir, key)
             win = window_holder["window"]
-            win.load_html(SPLASH_HTML)
+            win.load_html(splash_html)
             threading.Thread(target=start_app_background, daemon=True).start()
             return {"ok": True}
 
@@ -295,6 +358,7 @@ def main() -> None:
     window_holder["window"] = window
     window.events.closed += lambda: runtime.stop()
 
+    threading.Thread(target=apply_windows_window_icon, args=(ico_path, "WorkLine"), daemon=True).start()
     if licensed:
         threading.Thread(target=start_app_background, daemon=True).start()
 

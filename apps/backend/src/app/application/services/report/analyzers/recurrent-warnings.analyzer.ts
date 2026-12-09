@@ -49,28 +49,36 @@ export function buildRecurrentWarnings(
         teamDesvios.push({ name: 'Desl. Intervalo', priority: 2, avgMin: avg, count: intervalosOverLimit.length, globalAvg });
       }
 
-      // 3. Sem OS (entre_ordens) -> Apenas para CCI
+      // 3. Sem OS (entre_ordens) -> Apenas para CCI (exige >= 2 ocorrências acima do limite no mesmo dia)
       const entreOsAll = util.flaggedOrders.flatMap(o => o.sem_os_details?.filter(d => d.type === 'entre_ordens' && d.min > 0) || []);
       const CCI_SEM_OS_LIMIT = getCciSemOsLimit(polo);
-      const entreOsOverCCI = entreOsAll.filter(d => d.min > CCI_SEM_OS_LIMIT);
-      
+      const MIN_CCI_OCCURRENCES_PER_DAY = 2;
+
+      const overByDate = new Map<string, typeof entreOsAll>();
+      for (const o of util.flaggedOrders) {
+        const orderOver = o.sem_os_details?.filter(d => d.type === 'entre_ordens' && d.min > CCI_SEM_OS_LIMIT) || [];
+        if (orderOver.length > 0 && o.date_ref) {
+          const existing = overByDate.get(o.date_ref) || [];
+          existing.push(...orderOver);
+          overByDate.set(o.date_ref, existing);
+        }
+      }
+
+      const qualifyingDays = Array.from(overByDate.values()).filter(list => list.length >= MIN_CCI_OCCURRENCES_PER_DAY);
+      const entreOsOverCCI = qualifyingDays.flat();
+
       if (entreOsOverCCI.length > 0) {
         const avg = Math.round(entreOsAll.reduce((acc, val) => acc + val.min, 0) / (entreOsAll.length || 1));
         const globalAvg = Math.round(entreOsAll.reduce((acc, val) => acc + (val.global_avg_min || 0), 0) / (entreOsAll.length || 1));
         const sumOver15Min = entreOsOverCCI.reduce((acc, val) => acc + val.min, 0);
 
-        const entreOsOrders = util.flaggedOrders.filter(o =>
-          o.sem_os_details?.some(d => d.type === 'entre_ordens' && d.min > CCI_SEM_OS_LIMIT)
-        );
-        const distinctDates = new Set(entreOsOrders.map(o => o.date_ref).filter(Boolean));
-        const distinctDaysCount = distinctDates.size > 0 ? distinctDates.size : entreOsOverCCI.length;
-
         entreOsData = {
           count: entreOsOverCCI.length,
-          distinctDaysCount,
+          distinctDaysCount: qualifyingDays.length,
           avgMin: avg,
           globalAvg,
-          sumOver15Min
+          sumOver15Min,
+          limitMin: CCI_SEM_OS_LIMIT
         };
       }
       

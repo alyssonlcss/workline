@@ -173,9 +173,25 @@ foreach ($pair in @(
 Remove-Item -Force (Join-Path $stageDir 'data\runtime\routing-server.py') -ErrorAction SilentlyContinue
 Remove-Item -Force (Join-Path $stageDir 'data\runtime\routing-server.pyc') -ErrorAction SilentlyContinue
 
+# Garantir assets (ícone .ico e logo .png) no staging
+$assetsSrc = Join-Path $rootDir 'apps\desktop\assets'
+if (Test-Path $assetsSrc) {
+    Copy-Item -Path $assetsSrc -Destination (Join-Path $stageDir 'app\assets') -Recurse -Force
+}
+
 # Criar Iniciar-WorkLine.bat (3 linhas limpas, zero .exe customizado!)
 $batContent = "@echo off`r`ncd /d `"%~dp0`"`r`nstart `"`" `"runtime\python\pythonw.exe`" `"app\launcher.pyc`"`r`n"
 Set-Content -Path (Join-Path $stageDir 'Iniciar-WorkLine.bat') -Value $batContent -Encoding ASCII
+
+# Criar Criar-Atalho-WorkLine.bat (cria ícone oficial WorkLine na Área de Trabalho e Menu Iniciar)
+$shortcutBat = @"
+@echo off
+set "APP_DIR=%~dp0"
+set "APP_DIR=%APP_DIR:~0,-1%"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "`$ws = New-Object -ComObject WScript.Shell; foreach (`$dir in @([Environment]::GetFolderPath('Desktop'), (Join-Path [Environment]::GetFolderPath('Programs') ''))) { `$lnk = `$ws.CreateShortcut((Join-Path `$dir 'WorkLine.lnk')); `$lnk.TargetPath = Join-Path '%APP_DIR%' 'runtime\python\pythonw.exe'; `$lnk.Arguments = '\"' + (Join-Path '%APP_DIR%' 'app\launcher.pyc') + '\"'; `$lnk.WorkingDirectory = '%APP_DIR%'; `$lnk.IconLocation = (Join-Path '%APP_DIR%' 'app\assets\workline.ico') + ',0'; `$lnk.Description = 'WorkLine Desktop'; `$lnk.Save() }; Write-Host '[OK] Atalho WorkLine criado na Area de Trabalho e Menu Iniciar!' -ForegroundColor Green"
+pause
+"@
+Set-Content -Path (Join-Path $stageDir 'Criar-Atalho-WorkLine.bat') -Value $shortcutBat -Encoding ASCII
 
 # Remover ferramentas de dev/compilação do Python portável que não são usadas em runtime (~65 MB economizados)
 Write-Host '      Limpando arquivos de dev do runtime Python (pip, setuptools, wheel, binários de build)...' -ForegroundColor DarkGray

@@ -149,6 +149,10 @@ Copy-Item -Path (Join-Path $frontendBrowser '*') -Destination (Join-Path $bundle
 Copy-Item -Path (Join-Path $rootDir 'apps\desktop\launcher.py') -Destination (Join-Path $bundleDir 'app\launcher.py') -Force
 Copy-Item -Path (Join-Path $rootDir 'apps\desktop\license_guard.py') -Destination (Join-Path $bundleDir 'app\license_guard.py') -Force
 Copy-Item -Path (Join-Path $rootDir 'apps\desktop\embedded_routing.py') -Destination (Join-Path $bundleDir 'app\embedded_routing.py') -Force
+$assetsSrc = Join-Path $rootDir 'apps\desktop\assets'
+if (Test-Path $assetsSrc) {
+    Copy-Item -Path $assetsSrc -Destination (Join-Path $bundleDir 'app\assets') -Recurse -Force
+}
 
 # 5. Copiar base offline (localidades IBGE/OSM + tiles Valhalla + routing-server.py)
 Write-Host '[5/6] Copiando base offline de localidades e tiles de rotas...' -ForegroundColor Cyan

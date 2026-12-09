@@ -5995,7 +5995,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
       diasTrab: number;
       avgMin: number;
       globalAvg: number;
-      sumOver15Min: number;
+      sumOver15Min: number; limitMin?: number;
     }>> = {};
 
     for (const rw of report.recurrentWarnings || []) {
@@ -6016,7 +6016,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
           diasTrab: rw.diasTrab,
           avgMin: rw.entreOs.avgMin,
           globalAvg: rw.entreOs.globalAvg,
-          sumOver15Min: rw.entreOs.sumOver15Min
+          sumOver15Min: rw.entreOs.sumOver15Min, limitMin: rw.entreOs.limitMin
         });
       }
 
@@ -6172,7 +6172,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
 
           msg += `🏢 *Base: ${baseName}*\n`;
           for (const t of top3Teams) {
-            const timesStr = `${t.count}x prolongada em ${t.totalOrders} OS | Ocorreu em ${t.distinctDaysCount} de ${t.diasTrab} dias`;
+            const timesStr = `${t.count}x acima de ${t.limitMin ?? 15}m em ${t.distinctDaysCount} de ${t.diasTrab} dias`;
             const aboveAvg = t.globalAvg > 0 ? t.avgMin - t.globalAvg : 0;
             const aboveAvgStr = aboveAvg > 0 ? ` (+${aboveAvg}m base)` : '';
             msg += `${L3}🔄 *Sem OS:* ${t.team} | ${timesStr} | ⏱️ Média: ${t.avgMin}m${aboveAvgStr}\n`;
