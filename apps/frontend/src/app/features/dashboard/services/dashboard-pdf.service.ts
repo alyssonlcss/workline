@@ -1736,13 +1736,7 @@ export class DashboardPdfService {
       const dirUp = kpi.direction === 'higher-is-better';
       const kpiBlock: any[] = [
         { text: kpi.kpi, style: 'sectionHeader', margin: [0, 10, 0, 4] },
-        {
-          columns: [
-            { text: dirUp ? '(+) Maior é melhor' : '(-) Menor é melhor', fontSize: 7.5, bold: true, color: dirUp ? GREEN : RED, width: 'auto' },
-            { text: [{ text: `Meta: ${fmt(kpi.metaTarget, dec)}${suffix}`, color: RED }, { text: '   ' }, { text: `Média Global: ${fmt(kpi.average, dec)}${suffix}`, color: BLUE }], fontSize: 7.5, bold: true, alignment: 'right' as const, width: '*', margin: [0, 0, 20, 0] },
-          ],
-          margin: [0, 0, 0, 10],
-        },
+        { text: dirUp ? '(+) Maior é melhor' : '(-) Menor é melhor', fontSize: 7.5, bold: true, color: dirUp ? GREEN : RED, margin: [0, 0, 0, 10] },
       ];
 
       // Trend Line Chart (SVG vetorial com eixos X/Y, linhas de referência e legenda)
