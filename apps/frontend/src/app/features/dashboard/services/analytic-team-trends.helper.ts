@@ -251,3 +251,63 @@ export function buildDisplayMediaLines(
 
   return lines;
 }
+
+export interface ChartHoverPoint {
+  kpi: string;
+  label: string;
+  series: string;
+  value: number;
+  color: string;
+  x: number;
+  y: number;
+}
+
+export interface ChartTooltipLayout {
+  boxX: number;
+  boxY: number;
+  boxW: number;
+  boxH: number;
+  dotX: number;
+  dotY: number;
+  line1X: number;
+  line1Y: number;
+  line2X: number;
+  line2Y: number;
+  seriesText: string;
+  detailText: string;
+  color: string;
+}
+
+export function computeChartTooltipLayout(tip: ChartHoverPoint, svgW = 680): ChartTooltipLayout {
+  const valStr = Number.isFinite(tip.value)
+    ? (tip.value % 1 === 0 ? String(Math.round(tip.value)) : tip.value.toFixed(1).replace('.', ','))
+    : '–';
+  const seriesText = tip.series;
+  const detailText = `Dia ${tip.label} · ${valStr}`;
+  const maxChars = Math.max(seriesText.length, detailText.length);
+  const boxW = Math.max(108, Math.min(220, maxChars * 5.6 + 24));
+  const boxH = 34;
+
+  let boxX = tip.x - boxW / 2;
+  if (boxX < 8) boxX = 8;
+  if (boxX + boxW > svgW - 8) boxX = svgW - 8 - boxW;
+
+  const placeBelow = tip.y < boxH + 12;
+  const boxY = placeBelow ? tip.y + 10 : tip.y - boxH - 10;
+
+  return {
+    boxX: Math.round(boxX * 10) / 10,
+    boxY: Math.round(boxY * 10) / 10,
+    boxW: Math.round(boxW * 10) / 10,
+    boxH,
+    dotX: Math.round((boxX + 10) * 10) / 10,
+    dotY: Math.round((boxY + 12) * 10) / 10,
+    line1X: Math.round((boxX + 17) * 10) / 10,
+    line1Y: Math.round((boxY + 14.5) * 10) / 10,
+    line2X: Math.round((boxX + 10) * 10) / 10,
+    line2Y: Math.round((boxY + 27) * 10) / 10,
+    seriesText,
+    detailText,
+    color: tip.color,
+  };
+}

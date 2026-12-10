@@ -36,6 +36,7 @@ import { DashboardChartService } from './services/dashboard-chart.service';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { TocNavComponent } from '../../shared/toc/toc-nav.component';
 import { DisplayOptionsDropdownComponent, AnalyticDisplayOptions } from './components/display-options-dropdown.component';
+import { ChartHoverPoint, computeChartTooltipLayout } from './services/analytic-team-trends.helper';
 import { SpotfireFilter } from '../../models/spotfire-catalog.model';
 
 export class IdbStorage {
@@ -1747,26 +1748,22 @@ type SavedFilterState = {
                         </ng-container>
 
                         <!-- Linhas de Tendência por Base -->
-                        <ng-container *ngFor="let tl of cd.trendLines">
+                        <ng-container *ngFor="let tl of cd.trendLines; trackBy: trackTrendLine">
                           <polyline class="ac-trend-line" [attr.points]="tl.polyline" fill="none" [attr.stroke]="tl.color" [attr.stroke-width]="tl.dashed ? 1.8 : 2.5" [attr.stroke-dasharray]="tl.dashed ? '3 3' : null"
                                 [style.opacity]="selectedTrendLine() && selectedTrendLine() !== (tl.base + '|' + tl.teamType) ? 0.1 : 1"
-                                [style.transition]="'opacity 0.2s'"
-                                style="cursor:pointer"
-                                (click)="toggleKpiDay(kpi.kpi, null, tl.base, tl.teamType)" />
+                                [style.transition]="'opacity 0.2s'" style="cursor:pointer" (click)="toggleKpiDay(kpi.kpi, null, tl.base, tl.teamType)" />
                           <text *ngIf="tl.endLabel" [attr.x]="cd.chartRight + 6" [attr.y]="(tl.endLabelY ?? 0) + 3.5" class="ac-avg-label" [style.fill]="tl.color" [style.opacity]="selectedTrendLine() && selectedTrendLine() !== (tl.base + '|' + tl.teamType) ? 0.1 : 1">{{ tl.endLabel }}</text>
-                          <ng-container *ngFor="let pt of tl.points">
-                            <circle [attr.cx]="pt.cx" [attr.cy]="pt.cy" r="6" fill="transparent" stroke="transparent" class="ac-pt-hit"
-                                    style="cursor:pointer"
-                                    (click)="toggleKpiDay(kpi.kpi, pt.label, tl.base, tl.teamType)" />
-                            <circle [attr.cx]="pt.cx" [attr.cy]="pt.cy" r="2.5" class="ac-trend-dot" [attr.fill]="tl.color"
-                                    [style.opacity]="selectedTrendLine() && selectedTrendLine() !== (tl.base + '|' + tl.teamType) ? 0.1 : 1"
-                                    [style.stroke]="selectedDayPerKpi()[kpi.kpi] === pt.label ? 'var(--text)' : 'none'"
-                                    [style.stroke-width]="selectedDayPerKpi()[kpi.kpi] === pt.label ? '2px' : '0'"
-                                    [style.transition]="'all 0.2s'">
-                              <title>{{ tl.base }}{{ tl.teamType && tl.teamType !== 'All' ? ' - ' + tl.teamType : '' }} dia {{ pt.label }}: {{ pt.value | number:'1.0-1' }}</title>
-                            </circle>
+                          <ng-container *ngFor="let pt of tl.points; trackBy: trackTrendPoint">
+                            <circle [attr.cx]="pt.cx ?? pt.x" [attr.cy]="pt.cy ?? pt.y" r="2.8" class="ac-trend-dot" [attr.fill]="tl.color" style="pointer-events: none;" [style.opacity]="selectedTrendLine() && selectedTrendLine() !== (tl.base + '|' + tl.teamType) ? 0.1 : 1" [style.stroke]="selectedDayPerKpi()[kpi.kpi] === pt.label ? 'var(--text)' : 'none'" [style.stroke-width]="selectedDayPerKpi()[kpi.kpi] === pt.label ? '2px' : '0'" />
+                            <circle [attr.cx]="pt.cx ?? pt.x" [attr.cy]="pt.cy ?? pt.y" r="8" fill="transparent" stroke="transparent" class="ac-pt-hit" (mouseenter)="onChartPointEnter(kpi.kpi, tl, pt)" (mouseleave)="onChartPointLeave()" (click)="toggleKpiDay(kpi.kpi, pt.label, tl.base, tl.teamType)" />
                           </ng-container>
                         </ng-container>
+                        <g *ngIf="getChartTooltipLayout(kpi.kpi) as tip" style="pointer-events: none;">
+                          <rect [attr.x]="tip.boxX" [attr.y]="tip.boxY" [attr.width]="tip.boxW" [attr.height]="tip.boxH" rx="6" ry="6" fill="rgba(15, 23, 42, 0.92)" />
+                          <circle [attr.cx]="tip.dotX" [attr.cy]="tip.dotY" r="3" [attr.fill]="tip.color" />
+                          <text [attr.x]="tip.line1X" [attr.y]="tip.line1Y" fill="#ffffff" font-size="9.5" font-weight="600">{{ tip.seriesText }}</text>
+                          <text [attr.x]="tip.line2X" [attr.y]="tip.line2Y" fill="#cbd5e1" font-size="9">{{ tip.detailText }}</text>
+                        </g>
 
                         <text *ngIf="!cd.trendArea" [attr.x]="(cd.padLeft + cd.chartRight) / 2" [attr.y]="(cd.metaY + cd.avgY) / 2" text-anchor="middle" class="ac-no-data-text" fill="#94a3b8" font-size="12px">Sem dados de tendência diária disponíveis</text>
                       </svg>
@@ -5561,6 +5558,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   }
   protected readonly warningModalOpen = signal(false);
   protected readonly displayOptions = signal<AnalyticDisplayOptions>({ mediaGlobal: true, mediaParceira: false, mediaPropria: false });
+  protected readonly hoveredChartPoint = signal<ChartHoverPoint | null>(null);
   protected readonly warningTeamTypeFilter = signal<'todas' | 'propria' | 'parceira'>('todas');
   protected readonly exportModalOpen = signal(false);
   protected readonly exportModalStep = signal<'mode' | 'bases'>('mode');
@@ -7617,6 +7615,14 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   protected analyticChartData(kpi: GeneratedReport['kpis'][number]) {
     return this.chartService.analyticChartData(kpi, this.reportData(), false, (team) => this.parseTeamBase(team)?.teamType ?? null, this.buildReportFiltersPayload().teams, this.displayOptions());
   }
+  protected trackTrendLine(_index: number, tl: { base: string; teamType: string }): string { return `${tl.base}|${tl.teamType}`; }
+  protected trackTrendPoint(_index: number, pt: { label: string }): string { return pt.label; }
+  protected onChartPointEnter(kpi: string, tl: { base: string; teamType: string; color: string }, pt: { x: number; y: number; cx?: number; cy?: number; label: string; value: number }): void {
+    const series = tl.base + (tl.teamType && tl.teamType !== 'All' ? ` - ${tl.teamType}` : '');
+    this.hoveredChartPoint.set({ kpi, label: pt.label, series, value: pt.value, color: tl.color, x: pt.cx ?? pt.x, y: pt.cy ?? pt.y });
+  }
+  protected onChartPointLeave(): void { this.hoveredChartPoint.set(null); }
+  protected getChartTooltipLayout(kpi: string) { const tip = this.hoveredChartPoint(); return tip && tip.kpi === kpi ? computeChartTooltipLayout(tip) : null; }
 
   protected trackByFilterKey(_index: number, filter: SelectFilterState): string {
     return filter.key;
