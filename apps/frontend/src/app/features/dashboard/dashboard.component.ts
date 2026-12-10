@@ -3308,6 +3308,7 @@ type SavedFilterState = {
         display: flex;
         justify-content: space-between;
         align-items: center;
+        gap: 16px;
         padding: 6px 10px;
         font-size: 11px;
       }
@@ -4670,7 +4671,8 @@ type SavedFilterState = {
       }
 
       .ac-macro-chart-wrap {
-        flex: 2;
+        flex: 1 1 auto;
+        min-width: 0;
         background: var(--bg-2);
         border: 1px solid var(--border);
         border-radius: 10px;
@@ -4716,7 +4718,10 @@ type SavedFilterState = {
       }
 
       .ac-macro-highlights {
-        flex: 1;
+        flex: 0 0 auto;
+        width: fit-content;
+        min-width: 205px;
+        max-width: 255px;
         display: flex;
         flex-direction: column;
         gap: 12px;
