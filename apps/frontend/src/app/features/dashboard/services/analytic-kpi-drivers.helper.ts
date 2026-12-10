@@ -355,3 +355,139 @@ export function buildKpiDrivers(
     .slice(0, 3)
     .map(({ emoji, label, detail }) => ({ emoji, label, detail }));
 }
+
+export interface DriverDayStat {
+  count: number;
+  avgMin?: number;
+  summary: string;
+}
+
+export interface DriverHighlightState {
+  driverLabel: string;
+  affectedDays: Set<string>;
+  affectedSeries: Set<string>;
+  bySeriesDay: Map<string, DriverDayStat>;
+}
+
+function toDdMmKey(dateStr: string | undefined): string {
+  if (!dateStr) return '';
+  const trimmed = dateStr.trim();
+  return trimmed.length >= 5 ? trimmed.slice(0, 5) : trimmed;
+}
+
+function matchSeriesKeysForTeam(
+  team: string,
+  trendLines: Array<{ base: string; teamType: string; dashed?: boolean }>,
+  resolveTeamInfo?: (team: string) => { base: string; teamType: 'propria' | 'parceira' | null } | null
+): string[] {
+  const keys: string[] = [];
+  const info = resolveTeamInfo?.(team);
+  for (const tl of trendLines) {
+    if (tl.dashed) continue;
+    const key = `${tl.base}|${tl.teamType}`;
+    if (tl.base === team) {
+      keys.push(key);
+      continue;
+    }
+    if (info && tl.base === info.base) {
+      const lower = (tl.teamType || '').trim().toLowerCase();
+      const norm = lower === 'própria' || lower === 'propria' ? 'propria' : lower === 'parceira' ? 'parceira' : 'All';
+      if (norm === 'All' || norm === info.teamType) {
+        keys.push(key);
+      }
+    }
+  }
+  return keys;
+}
+
+export function buildDriverHighlightState(
+  kpi: ReportKpiInsight,
+  report: GeneratedReport | null,
+  driverLabel: string | null | undefined,
+  trendLines: Array<{ base: string; teamType: string; dashed?: boolean }>,
+  resolveTeamInfo?: (team: string) => { base: string; teamType: 'propria' | 'parceira' | null } | null
+): DriverHighlightState | null {
+  if (!report || !driverLabel || !trendLines.length) return null;
+
+  const affectedDays = new Set<string>();
+  const affectedSeries = new Set<string>();
+  const rawAgg = new Map<string, { count: number; sumMin: number; hasMin: boolean }>();
+
+  const record = (team: string, dateRef: string | undefined, countInc: number, minVal?: number) => {
+    const ddMm = toDdMmKey(dateRef);
+    if (!ddMm || countInc <= 0) return;
+    const seriesKeys = matchSeriesKeysForTeam(team, trendLines, resolveTeamInfo);
+    if (seriesKeys.length === 0) return;
+
+    affectedDays.add(ddMm);
+    for (const sk of seriesKeys) {
+      affectedSeries.add(sk);
+      const mapKey = `${sk}|${ddMm}`;
+      const cur = rawAgg.get(mapKey) ?? { count: 0, sumMin: 0, hasMin: false };
+      cur.count += countInc;
+      if (minVal !== undefined && Number.isFinite(minVal) && minVal > 0) {
+        cur.sumMin += minVal;
+        cur.hasMin = true;
+      }
+      rawAgg.set(mapKey, cur);
+    }
+  };
+
+  if (kpi.kpi === 'Eficiência') {
+    const labels = report.flagMeta?.labels ?? {};
+    for (const teamEntry of kpi.evidenceAnalysis ?? []) {
+      for (const order of teamEntry.flaggedOrders ?? []) {
+        const hit = (order.flags ?? []).some((f) => (labels[f] ?? f) === driverLabel);
+        if (hit) record(teamEntry.team, order.date_ref, 1);
+      }
+    }
+  } else if (driverLabel === 'Partida' || driverLabel === 'Desl. Intervalo' || driverLabel === 'Sem OS' || driverLabel === 'Calendário Errado') {
+    for (const u of report.specialAnalysis?.utilizacaoAnalysis ?? []) {
+      for (const o of u.flaggedOrders ?? []) {
+        if (driverLabel === 'Partida' && o.flags?.includes('temp_prep_alto')) {
+          record(u.team, o.date_ref, 1, o.temp_prep_os_min || 0);
+        } else if (driverLabel === 'Desl. Intervalo' && o.flags?.includes('desloc_intervalo_alto')) {
+          const vals = o.sem_os_details?.filter((d) => d.type === 'intervalo_deslocamento' && d.min > 0) ?? [];
+          const avg = vals.length > 0 ? vals.reduce((s, v) => s + v.min, 0) / vals.length : 0;
+          record(u.team, o.date_ref, 1, avg);
+        } else if (driverLabel === 'Sem OS') {
+          const over = o.sem_os_details?.filter((d) => d.type === 'entre_ordens' && d.min > 15) ?? [];
+          if (over.length > 0) {
+            record(u.team, o.date_ref, over.length, over.reduce((s, v) => s + v.min, 0));
+          }
+        } else if (driverLabel === 'Calendário Errado' && o.flags?.includes('calendario_errado')) {
+          record(u.team, o.date_ref, 1);
+        }
+      }
+    }
+  } else if (driverLabel === 'TME IMP') {
+    for (const a of kpi.tmeImpAnalysis ?? []) {
+      for (const o of a.flaggedOrders ?? []) {
+        record(a.team, o.date_ref, 1, o.tr_ordem_min || o.tme_imp_min || 0);
+      }
+    }
+  } else if (driverLabel === '1º Login' || driverLabel === '1º Desloc.' || driverLabel === 'Retorno a Base') {
+    const source = driverLabel === '1º Login'
+      ? (kpi.primeiroLoginAnalysis ?? [])
+      : driverLabel === '1º Desloc.'
+        ? (kpi.primeiroDeslocAnalysis ?? [])
+        : (kpi.retornoBaseAnalysis ?? []);
+    for (const a of source) {
+      for (const d of a.flaggedDays ?? []) {
+        const minVal = (d as any).login_min ?? (d as any).desloc_min ?? (d as any).retorno_min ?? 0;
+        record(a.team, d.date_ref, 1, minVal);
+      }
+    }
+  }
+
+  const bySeriesDay = new Map<string, DriverDayStat>();
+  for (const [k, v] of rawAgg.entries()) {
+    const avgMin = v.hasMin && v.count > 0 ? Math.round(v.sumMin / v.count) : undefined;
+    const summary = avgMin !== undefined
+      ? `${driverLabel}: ${v.count}x · méd. ${avgMin}m`
+      : `${driverLabel}: ${v.count}x`;
+    bySeriesDay.set(k, { count: v.count, avgMin, summary });
+  }
+
+  return { driverLabel, affectedDays, affectedSeries, bySeriesDay };
+}

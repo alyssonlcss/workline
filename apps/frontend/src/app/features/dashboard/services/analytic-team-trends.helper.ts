@@ -260,6 +260,7 @@ export interface ChartHoverPoint {
   color: string;
   x: number;
   y: number;
+  driverNote?: string;
 }
 
 export interface ChartTooltipLayout {
@@ -273,8 +274,11 @@ export interface ChartTooltipLayout {
   line1Y: number;
   line2X: number;
   line2Y: number;
+  line3X: number;
+  line3Y: number;
   seriesText: string;
   detailText: string;
+  driverNote?: string;
   color: string;
 }
 
@@ -284,9 +288,10 @@ export function computeChartTooltipLayout(tip: ChartHoverPoint, svgW = 680): Cha
     : '–';
   const seriesText = tip.series;
   const detailText = `Dia ${tip.label} · ${valStr}`;
-  const maxChars = Math.max(seriesText.length, detailText.length);
-  const boxW = Math.max(108, Math.min(220, maxChars * 5.6 + 24));
-  const boxH = 34;
+  const driverNote = tip.driverNote;
+  const maxChars = Math.max(seriesText.length, detailText.length, driverNote ? driverNote.length : 0);
+  const boxW = Math.max(108, Math.min(240, maxChars * 5.6 + 24));
+  const boxH = driverNote ? 47 : 34;
 
   let boxX = tip.x - boxW / 2;
   if (boxX < 8) boxX = 8;
@@ -306,8 +311,11 @@ export function computeChartTooltipLayout(tip: ChartHoverPoint, svgW = 680): Cha
     line1Y: Math.round((boxY + 14.5) * 10) / 10,
     line2X: Math.round((boxX + 10) * 10) / 10,
     line2Y: Math.round((boxY + 27) * 10) / 10,
+    line3X: Math.round((boxX + 10) * 10) / 10,
+    line3Y: Math.round((boxY + 40) * 10) / 10,
     seriesText,
     detailText,
+    driverNote,
     color: tip.color,
   };
 }

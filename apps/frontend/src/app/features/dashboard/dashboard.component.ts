@@ -37,7 +37,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { TocNavComponent } from '../../shared/toc/toc-nav.component';
 import { DisplayOptionsDropdownComponent, AnalyticDisplayOptions } from './components/display-options-dropdown.component';
 import { ChartHoverPoint, computeChartTooltipLayout } from './services/analytic-team-trends.helper';
-import { buildKpiDrivers, formatDriversHeading } from './services/analytic-kpi-drivers.helper';
+import { buildKpiDrivers, formatDriversHeading, buildDriverHighlightState, DriverHighlightState, DriverDayStat } from './services/analytic-kpi-drivers.helper';
 import { SpotfireFilter } from '../../models/spotfire-catalog.model';
 
 export class IdbStorage {
@@ -1735,6 +1735,12 @@ type SavedFilterState = {
                           <line [attr.x1]="cd.padLeft" [attr.y1]="tick.y" [attr.x2]="cd.chartRight" [attr.y2]="tick.y" class="ac-grid" />
                           <text [attr.x]="cd.padLeft - 6" [attr.y]="tick.y + 4" class="ac-y-label" text-anchor="end">{{ tick.label }}</text>
                         </ng-container>
+                        <!-- Faixas verticais suaves nos dias afetados pelo ofensor clicado -->
+                        <ng-container *ngIf="getDriverHighlight(kpi, cd) as dh">
+                          <ng-container *ngFor="let day of cd.days">
+                            <rect *ngIf="dh.affectedDays.has(day.label.slice(0, 5))" [attr.x]="day.x - 14" [attr.y]="22" width="28" [attr.height]="cd.labelBaseY - 36" rx="4" fill="rgba(192, 18, 45, 0.08)" style="pointer-events: none;" />
+                          </ng-container>
+                        </ng-container>
                         <!-- X axis day labels -->
                         <ng-container *ngFor="let day of cd.days">
                           <text [attr.x]="day.x" [attr.y]="cd.labelBaseY" class="ac-x-label" text-anchor="middle">{{ day.label }}</text>
@@ -1751,12 +1757,16 @@ type SavedFilterState = {
                         <!-- Linhas de Tendência por Base -->
                         <ng-container *ngFor="let tl of cd.trendLines; trackBy: trackTrendLine">
                           <polyline class="ac-trend-line" [attr.points]="tl.polyline" fill="none" [attr.stroke]="tl.color" [attr.stroke-width]="tl.dashed ? 1.8 : 2.5" [attr.stroke-dasharray]="tl.dashed ? '3 3' : null"
-                                [style.opacity]="selectedTrendLine() && selectedTrendLine() !== (tl.base + '|' + tl.teamType) ? 0.1 : 1"
+                                [style.opacity]="getTrendLineOpacity(kpi, cd, tl)"
                                 [style.transition]="'opacity 0.2s'" style="cursor:pointer" (click)="toggleKpiDay(kpi.kpi, null, tl.base, tl.teamType)" />
-                          <text *ngIf="tl.endLabel" [attr.x]="cd.chartRight + 6" [attr.y]="(tl.endLabelY ?? 0) + 3.5" class="ac-avg-label" [style.fill]="tl.color" [style.opacity]="selectedTrendLine() && selectedTrendLine() !== (tl.base + '|' + tl.teamType) ? 0.1 : 1">{{ tl.endLabel }}</text>
+                          <text *ngIf="tl.endLabel" [attr.x]="cd.chartRight + 6" [attr.y]="(tl.endLabelY ?? 0) + 3.5" class="ac-avg-label" [style.fill]="tl.color" [style.opacity]="getTrendLineOpacity(kpi, cd, tl)">{{ tl.endLabel }}</text>
                           <ng-container *ngFor="let pt of tl.points; trackBy: trackTrendPoint">
-                            <circle [attr.cx]="pt.cx ?? pt.x" [attr.cy]="pt.cy ?? pt.y" r="2.8" class="ac-trend-dot" [attr.fill]="tl.color" style="pointer-events: none;" [style.opacity]="selectedTrendLine() && selectedTrendLine() !== (tl.base + '|' + tl.teamType) ? 0.1 : 1" [style.stroke]="selectedDayPerKpi()[kpi.kpi] === pt.label ? 'var(--text)' : 'none'" [style.stroke-width]="selectedDayPerKpi()[kpi.kpi] === pt.label ? '2px' : '0'" />
-                            <circle [attr.cx]="pt.cx ?? pt.x" [attr.cy]="pt.cy ?? pt.y" r="8" fill="transparent" stroke="transparent" class="ac-pt-hit" (mouseenter)="onChartPointEnter(kpi.kpi, tl, pt)" (mouseleave)="onChartPointLeave()" (click)="toggleKpiDay(kpi.kpi, pt.label, tl.base, tl.teamType)" />
+                            <ng-container *ngIf="getPointDriverStat(kpi, cd, tl, pt) as dStat">
+                              <circle [attr.cx]="pt.cx ?? pt.x" [attr.cy]="pt.cy ?? pt.y" r="6.5" fill="rgba(192, 18, 45, 0.16)" stroke="#c0122d" stroke-width="1.6" style="pointer-events: none;" />
+                              <text [attr.x]="pt.cx ?? pt.x" [attr.y]="(pt.cy ?? pt.y) - 9" text-anchor="middle" fill="#c0122d" font-size="8.5" font-weight="700" style="pointer-events: none;">{{ dStat.count }}x</text>
+                            </ng-container>
+                            <circle [attr.cx]="pt.cx ?? pt.x" [attr.cy]="pt.cy ?? pt.y" r="2.8" class="ac-trend-dot" [attr.fill]="tl.color" style="pointer-events: none;" [style.opacity]="getPointDotOpacity(kpi, cd, tl, pt)" [style.stroke]="selectedDayPerKpi()[kpi.kpi] === pt.label ? 'var(--text)' : 'none'" [style.stroke-width]="selectedDayPerKpi()[kpi.kpi] === pt.label ? '2px' : '0'" />
+                            <circle [attr.cx]="pt.cx ?? pt.x" [attr.cy]="pt.cy ?? pt.y" r="8" fill="transparent" stroke="transparent" class="ac-pt-hit" (mouseenter)="onChartPointEnter(kpi.kpi, tl, pt, getPointDriverStat(kpi, cd, tl, pt)?.summary)" (mouseleave)="onChartPointLeave()" (click)="toggleKpiDay(kpi.kpi, pt.label, tl.base, tl.teamType)" />
                           </ng-container>
                         </ng-container>
                         <g *ngIf="getChartTooltipLayout(kpi.kpi) as tip" style="pointer-events: none;">
@@ -1764,6 +1774,7 @@ type SavedFilterState = {
                           <circle [attr.cx]="tip.dotX" [attr.cy]="tip.dotY" r="3" [attr.fill]="tip.color" />
                           <text [attr.x]="tip.line1X" [attr.y]="tip.line1Y" fill="#ffffff" font-size="9.5" font-weight="600">{{ tip.seriesText }}</text>
                           <text [attr.x]="tip.line2X" [attr.y]="tip.line2Y" fill="#cbd5e1" font-size="9">{{ tip.detailText }}</text>
+                          <text *ngIf="tip.driverNote" [attr.x]="tip.line3X" [attr.y]="tip.line3Y" fill="#fca5a5" font-size="8.5" font-weight="600">{{ tip.driverNote }}</text>
                         </g>
 
                         <text *ngIf="!cd.trendArea" [attr.x]="(cd.padLeft + cd.chartRight) / 2" [attr.y]="(cd.metaY + cd.avgY) / 2" text-anchor="middle" class="ac-no-data-text" fill="#94a3b8" font-size="12px">Sem dados de tendência diária disponíveis</text>
@@ -1785,7 +1796,7 @@ type SavedFilterState = {
                       </div>
                       <div class="ac-kpi-drivers" *ngIf="getKpiDrivers(kpi) as drivers" style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border); font-size:0.74rem; color:var(--muted-strong);" [style.display]="drivers.length > 0 || selectedTrendLine() || selectedDayPerKpi()[kpi.kpi] ? 'flex' : 'none'">
                         <span style="font-weight:700; text-transform:uppercase; letter-spacing:0.06em; font-size:0.65rem;">{{ getKpiDriversHeading(kpi) }}</span>
-                        <span *ngFor="let d of drivers" style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; background:rgba(192,18,45,0.06); border:1px solid rgba(192,18,45,0.18); color:var(--text);">{{ d.emoji }} <b>{{ d.label }}:</b> {{ d.detail }}</span>
+                        <button type="button" *ngFor="let d of drivers" (click)="toggleKpiDriver(kpi.kpi, d.label)" title="Clique para destacar os dias afetados no gráfico" style="display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:999px; font:inherit; cursor:pointer; transition:all 140ms ease;" [style.background]="selectedDriverPerKpi()[kpi.kpi] === d.label ? 'rgba(192,18,45,0.16)' : 'rgba(192,18,45,0.06)'" [style.border]="selectedDriverPerKpi()[kpi.kpi] === d.label ? '1.5px solid #c0122d' : '1px solid rgba(192,18,45,0.18)'" [style.color]="selectedDriverPerKpi()[kpi.kpi] === d.label ? '#c0122d' : 'var(--text)'">{{ d.emoji }} <b>{{ d.label }}:</b> {{ d.detail }}</button>
                         <span *ngIf="drivers.length === 0" style="font-style:italic; opacity:0.75;">Sem ofensores neste recorte.</span>
                       </div>
                     </div>
@@ -5574,6 +5585,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   protected readonly warningModalOpen = signal(false);
   protected readonly displayOptions = signal<AnalyticDisplayOptions>({ mediaGlobal: true, mediaParceira: false, mediaPropria: false });
   protected readonly hoveredChartPoint = signal<ChartHoverPoint | null>(null);
+  protected readonly selectedDriverPerKpi = signal<Record<string, string | null>>({});
   protected readonly warningTeamTypeFilter = signal<'todas' | 'propria' | 'parceira'>('todas');
   protected readonly exportModalOpen = signal(false);
   protected readonly exportModalStep = signal<'mode' | 'bases'>('mode');
@@ -7632,14 +7644,36 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   }
   protected trackTrendLine(_index: number, tl: { base: string; teamType: string }): string { return `${tl.base}|${tl.teamType}`; }
   protected trackTrendPoint(_index: number, pt: { label: string }): string { return pt.label; }
-  protected onChartPointEnter(kpi: string, tl: { base: string; teamType: string; color: string }, pt: { x: number; y: number; cx?: number; cy?: number; label: string; value: number }): void {
+  protected onChartPointEnter(kpi: string, tl: { base: string; teamType: string; color: string }, pt: { x: number; y: number; cx?: number; cy?: number; label: string; value: number }, driverNote?: string): void {
     const series = tl.base + (tl.teamType && tl.teamType !== 'All' ? ` - ${tl.teamType}` : '');
-    this.hoveredChartPoint.set({ kpi, label: pt.label, series, value: pt.value, color: tl.color, x: pt.cx ?? pt.x, y: pt.cy ?? pt.y });
+    this.hoveredChartPoint.set({ kpi, label: pt.label, series, value: pt.value, color: tl.color, x: pt.cx ?? pt.x, y: pt.cy ?? pt.y, driverNote });
   }
   protected onChartPointLeave(): void { this.hoveredChartPoint.set(null); }
   protected getChartTooltipLayout(kpi: string) { const tip = this.hoveredChartPoint(); return tip && tip.kpi === kpi ? computeChartTooltipLayout(tip) : null; }
   protected getKpiDrivers(kpi: GeneratedReport['kpis'][number]) { return buildKpiDrivers(kpi, this.reportData(), { selectedTrendLine: this.selectedTrendLine(), selectedDay: this.selectedDayPerKpi()[kpi.kpi] ?? null, resolveTeamInfo: (t) => this.parseTeamBase(t) }); }
   protected getKpiDriversHeading(kpi: GeneratedReport['kpis'][number]) { return formatDriversHeading({ selectedTrendLine: this.selectedTrendLine(), selectedDay: this.selectedDayPerKpi()[kpi.kpi] ?? null }); }
+  protected toggleKpiDriver(kpiName: string, driverLabel: string): void { const cur = this.selectedDriverPerKpi(); this.selectedDriverPerKpi.set({ ...cur, [kpiName]: cur[kpiName] === driverLabel ? null : driverLabel }); }
+  protected getDriverHighlight(kpi: GeneratedReport['kpis'][number], cd: { trendLines: Array<{ base: string; teamType: string; dashed?: boolean }> }): DriverHighlightState | null {
+    const active = this.selectedDriverPerKpi()[kpi.kpi];
+    return active ? buildDriverHighlightState(kpi, this.reportData(), active, cd.trendLines, (t) => this.parseTeamBase(t)) : null;
+  }
+  protected getPointDriverStat(kpi: GeneratedReport['kpis'][number], cd: { trendLines: Array<{ base: string; teamType: string; dashed?: boolean }> }, tl: { base: string; teamType: string }, pt: { label: string }): DriverDayStat | null {
+    const dh = this.getDriverHighlight(kpi, cd);
+    return dh ? (dh.bySeriesDay.get(`${tl.base}|${tl.teamType}|${pt.label.slice(0, 5)}`) ?? null) : null;
+  }
+  protected getTrendLineOpacity(kpi: GeneratedReport['kpis'][number], cd: { trendLines: Array<{ base: string; teamType: string; dashed?: boolean }> }, tl: { base: string; teamType: string; dashed?: boolean }): number {
+    const sel = this.selectedTrendLine();
+    if (sel && sel !== `${tl.base}|${tl.teamType}`) return 0.1;
+    const dh = this.getDriverHighlight(kpi, cd);
+    if (dh && !tl.dashed && !dh.affectedSeries.has(`${tl.base}|${tl.teamType}`)) return 0.22;
+    return 1;
+  }
+  protected getPointDotOpacity(kpi: GeneratedReport['kpis'][number], cd: { trendLines: Array<{ base: string; teamType: string; dashed?: boolean }> }, tl: { base: string; teamType: string; dashed?: boolean }, pt: { label: string }): number {
+    const baseOp = this.getTrendLineOpacity(kpi, cd, tl);
+    if (baseOp < 1) return baseOp;
+    const dh = this.getDriverHighlight(kpi, cd);
+    return dh && !dh.bySeriesDay.has(`${tl.base}|${tl.teamType}|${pt.label.slice(0, 5)}`) ? 0.25 : 1;
+  }
 
   protected trackByFilterKey(_index: number, filter: SelectFilterState): string {
     return filter.key;
