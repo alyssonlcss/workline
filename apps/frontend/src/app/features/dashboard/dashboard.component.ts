@@ -37,6 +37,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { TocNavComponent } from '../../shared/toc/toc-nav.component';
 import { DisplayOptionsDropdownComponent, AnalyticDisplayOptions } from './components/display-options-dropdown.component';
 import { ChartHoverPoint, computeChartTooltipLayout } from './services/analytic-team-trends.helper';
+import { buildKpiDrivers } from './services/analytic-kpi-drivers.helper';
 import { SpotfireFilter } from '../../models/spotfire-catalog.model';
 
 export class IdbStorage {
@@ -1781,6 +1782,10 @@ type SavedFilterState = {
                             {{ tl.base }}{{ tl.teamType && tl.teamType !== 'All' ? ' - ' + tl.teamType : '' }} · <b>{{ tl.averageValue | number:'1.0-1' }}</b>
                           </span>
                         </div>
+                      </div>
+                      <div class="ac-kpi-drivers" *ngIf="getKpiDrivers(kpi) as drivers" style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border); font-size:0.74rem; color:var(--muted-strong);" [style.display]="drivers.length > 0 ? 'flex' : 'none'">
+                        <span style="font-weight:700; text-transform:uppercase; letter-spacing:0.06em; font-size:0.65rem;">Ofensores:</span>
+                        <span *ngFor="let d of drivers" style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; background:rgba(192,18,45,0.06); border:1px solid rgba(192,18,45,0.18); color:var(--text);">{{ d.emoji }} <b>{{ d.label }}:</b> {{ d.detail }}</span>
                       </div>
                     </div>
 
@@ -7623,6 +7628,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   }
   protected onChartPointLeave(): void { this.hoveredChartPoint.set(null); }
   protected getChartTooltipLayout(kpi: string) { const tip = this.hoveredChartPoint(); return tip && tip.kpi === kpi ? computeChartTooltipLayout(tip) : null; }
+  protected getKpiDrivers(kpi: GeneratedReport['kpis'][number]) { return buildKpiDrivers(kpi, this.reportData()); }
 
   protected trackByFilterKey(_index: number, filter: SelectFilterState): string {
     return filter.key;

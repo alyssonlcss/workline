@@ -1741,7 +1741,7 @@ export class DashboardPdfService {
 
       // Trend Line Chart (SVG vetorial com eixos X/Y, linhas de referência e legenda)
       const cd = helpers.analyticChartData(kpi);
-      const trendChartBlock = buildAnalyticTrendChartPdfBlock(kpi, cd, fmt, dec, suffix);
+      const trendChartBlock = buildAnalyticTrendChartPdfBlock(kpi, cd, fmt, dec, suffix, report);
       if (trendChartBlock) {
         kpiBlock.push(trendChartBlock);
       }

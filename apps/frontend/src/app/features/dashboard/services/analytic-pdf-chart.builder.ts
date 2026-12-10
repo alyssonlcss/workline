@@ -1,4 +1,5 @@
-import type { ReportKpiInsight } from '../../../core/api/scanner-api.service';
+import type { GeneratedReport, ReportKpiInsight } from '../../../core/api/scanner-api.service';
+import { buildKpiDrivers, KpiDriverBadge } from './analytic-kpi-drivers.helper';
 
 const RED = '#c0122d';
 const BLUE = '#2563eb';
@@ -253,13 +254,27 @@ function renderSvgFromDailyTrend(
   return parts.join('');
 }
 
+function buildDriversPdfBlock(drivers: KpiDriverBadge[]): any | null {
+  if (!drivers || drivers.length === 0) return null;
+  const spans: any[] = [{ text: 'Ofensores: ', bold: true, color: '#475569' }];
+  drivers.forEach((d, idx) => {
+    if (idx > 0) spans.push({ text: '  |  ', color: '#cbd5e1' });
+    spans.push({ text: `${d.label}: `, bold: true, color: '#1e1a17' });
+    spans.push({ text: d.detail, color: GRAY });
+  });
+  return { text: spans, fontSize: 6.5, margin: [0, 0, 0, 8] };
+}
+
 export function buildAnalyticTrendChartPdfBlock(
   kpi: ReportKpiInsight,
   cd: any,
   fmt: (v: number | undefined | null, dec?: number) => string,
   dec: number,
-  suffix: string
+  suffix: string,
+  report?: GeneratedReport | null
 ): any | null {
+  const driversBlock = buildDriversPdfBlock(buildKpiDrivers(kpi, report ?? null));
+
   if (cd && Array.isArray(cd.trendLines) && cd.trendLines.length > 0) {
     const svg = renderSvgFromAnalyticData(cd, suffix);
     const legendEntries = [
@@ -271,6 +286,7 @@ export function buildAnalyticTrendChartPdfBlock(
         { text: 'Tendência Diária', fontSize: 7.5, color: GRAY, margin: [0, 0, 0, 4] },
         { svg, width: 535, margin: [0, 0, 0, 4] },
         buildLegendBlock(legendEntries, fmt, dec, suffix),
+        ...(driversBlock ? [driversBlock] : []),
       ],
     };
   }
@@ -280,7 +296,8 @@ export function buildAnalyticTrendChartPdfBlock(
     return {
       stack: [
         { text: 'Tendência Diária Global', fontSize: 7.5, color: GRAY, margin: [0, 0, 0, 4] },
-        { svg, width: 535, margin: [0, 0, 0, 10] },
+        { svg, width: 535, margin: [0, 0, 0, 6] },
+        ...(driversBlock ? [driversBlock] : []),
       ],
     };
   }
