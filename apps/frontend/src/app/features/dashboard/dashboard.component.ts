@@ -4687,9 +4687,13 @@ type SavedFilterState = {
         margin-top: 8px;
       }
 
-      .ac-legend-item {
-        display: flex;
+      .ac-trend-legend .ac-legend-item {
+        display: inline-flex;
         align-items: center;
+        width: auto;
+        height: auto;
+        border-left: none;
+        padding: 2px 6px;
         gap: 6px;
         font-size: 11px;
         color: var(--text-2);
