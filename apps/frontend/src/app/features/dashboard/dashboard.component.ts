@@ -37,7 +37,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { TocNavComponent } from '../../shared/toc/toc-nav.component';
 import { DisplayOptionsDropdownComponent, AnalyticDisplayOptions } from './components/display-options-dropdown.component';
 import { ChartHoverPoint, computeChartTooltipLayout } from './services/analytic-team-trends.helper';
-import { buildKpiDrivers } from './services/analytic-kpi-drivers.helper';
+import { buildKpiDrivers, formatDriversHeading } from './services/analytic-kpi-drivers.helper';
 import { SpotfireFilter } from '../../models/spotfire-catalog.model';
 
 export class IdbStorage {
@@ -1783,9 +1783,10 @@ type SavedFilterState = {
                           </span>
                         </div>
                       </div>
-                      <div class="ac-kpi-drivers" *ngIf="getKpiDrivers(kpi) as drivers" style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border); font-size:0.74rem; color:var(--muted-strong);" [style.display]="drivers.length > 0 ? 'flex' : 'none'">
-                        <span style="font-weight:700; text-transform:uppercase; letter-spacing:0.06em; font-size:0.65rem;">Ofensores:</span>
+                      <div class="ac-kpi-drivers" *ngIf="getKpiDrivers(kpi) as drivers" style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border); font-size:0.74rem; color:var(--muted-strong);" [style.display]="drivers.length > 0 || selectedTrendLine() || selectedDayPerKpi()[kpi.kpi] ? 'flex' : 'none'">
+                        <span style="font-weight:700; text-transform:uppercase; letter-spacing:0.06em; font-size:0.65rem;">{{ getKpiDriversHeading(kpi) }}</span>
                         <span *ngFor="let d of drivers" style="display:inline-flex; align-items:center; gap:4px; padding:2px 8px; border-radius:999px; background:rgba(192,18,45,0.06); border:1px solid rgba(192,18,45,0.18); color:var(--text);">{{ d.emoji }} <b>{{ d.label }}:</b> {{ d.detail }}</span>
+                        <span *ngIf="drivers.length === 0" style="font-style:italic; opacity:0.75;">Sem ofensores neste recorte.</span>
                       </div>
                     </div>
 
@@ -7637,7 +7638,8 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   }
   protected onChartPointLeave(): void { this.hoveredChartPoint.set(null); }
   protected getChartTooltipLayout(kpi: string) { const tip = this.hoveredChartPoint(); return tip && tip.kpi === kpi ? computeChartTooltipLayout(tip) : null; }
-  protected getKpiDrivers(kpi: GeneratedReport['kpis'][number]) { return buildKpiDrivers(kpi, this.reportData()); }
+  protected getKpiDrivers(kpi: GeneratedReport['kpis'][number]) { return buildKpiDrivers(kpi, this.reportData(), { selectedTrendLine: this.selectedTrendLine(), selectedDay: this.selectedDayPerKpi()[kpi.kpi] ?? null, resolveTeamInfo: (t) => this.parseTeamBase(t) }); }
+  protected getKpiDriversHeading(kpi: GeneratedReport['kpis'][number]) { return formatDriversHeading({ selectedTrendLine: this.selectedTrendLine(), selectedDay: this.selectedDayPerKpi()[kpi.kpi] ?? null }); }
 
   protected trackByFilterKey(_index: number, filter: SelectFilterState): string {
     return filter.key;
