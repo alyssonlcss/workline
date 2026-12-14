@@ -1,17 +1,23 @@
 // Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 // Software proprietário e confidencial. Uso não autorizado é proibido.
 import { randomUUID } from 'node:crypto';
-import { existsSync } from 'node:fs';
 import { mkdir, readdir, rename, stat } from 'node:fs/promises';
-import { execSync } from 'node:child_process';
 import { extname, join, resolve } from 'node:path';
 
-import puppeteer, { Browser, Page } from 'puppeteer';
+import type { Browser, Page } from 'puppeteer';
 
 import type { ScannerRunRequest } from '../../domain/entities/scanner-run-request.js';
 import type { SpotfireFilter } from '../../domain/entities/spotfire-filter.js';
 import type { ScannerAutomationPort, ScannerAutomationResult } from '../../domain/ports/scanner-automation.port.js';
 import type { Environment } from '../config/env.js';
+import { computeFilterDiff, waitForSpotfireStable } from './spotfire-filter-diff.js';
+import { SpotfireSessionManager } from './spotfire-session.manager.js';
+import {
+  clearSpotfireMarking,
+  isSpotfireTabActive,
+  triggerDirectTableExport,
+  waitForExportDownloadFast,
+} from './spotfire-table-exporter.js';
 
 const DOWNLOAD_TIMEOUT_MS = 120000;
 const DOWNLOAD_POLL_INTERVAL_MS = 500;
@@ -24,8 +30,7 @@ export class PuppeteerSpotfireAutomation implements ScannerAutomationPort {
   private activeQueue: Promise<void> = Promise.resolve();
   /** AbortController for the currently-running serialized task. Aborted when a newer request arrives. */
   private activeTaskAbort?: AbortController;
-  private persistentBrowser?: Browser;
-  private persistentPage?: Page;
+  private readonly sessionManager: SpotfireSessionManager;
 
   private readonly verbose: boolean;
   private lastAuthenticatedUser?: string;
@@ -33,6 +38,10 @@ export class PuppeteerSpotfireAutomation implements ScannerAutomationPort {
 
   public constructor(private readonly environment: Environment) {
     this.verbose = environment.spotfire.debug;
+    this.sessionManager = new SpotfireSessionManager(environment, {
+      info: (msg) => this.info(msg),
+      log: (msg, details) => this.log(msg, details),
+    });
   }
 
   /** Essential log — always printed. Clean, concise output. */
@@ -253,32 +262,32 @@ export class PuppeteerSpotfireAutomation implements ScannerAutomationPort {
             this.emitProgress(req, 'Lendo estado atual dos filtros...');
             let currentFilters = await this.raceAbort(this.readVisibleFilters(page), req.signal);
             const filtersToApply = this.buildFiltersToApply(currentFilters, req);
-            
-            const identical = this.areFiltersIdentical(currentFilters, filtersToApply);
+            const filterDiff = computeFilterDiff(currentFilters, filtersToApply);
 
             let filters = currentFilters;
 
-            if (identical) {
+            if (filterDiff.isIdentical) {
               this.info('Filtros já configurados. Pulando aplicação.');
               this.emitProgress(req, 'Filtros já configurados. Pulando aplicação.');
             } else {
-              if (!req.skipFilterReset) {
-                this.info('Resetando filtros...');
+              let toApply = filterDiff.changedFilters;
+
+              if (filterDiff.needsFullReset && !req.skipFilterReset) {
+                this.info('Resetando filtros (há filtros extras ativos)...');
                 this.emitProgress(req, 'Resetando filtros...');
                 await this.raceAbort(this.resetVisibleFilters(page), req.signal);
                 await this.raceAbort(this.ensureAllFiltersVisible(page), req.signal);
-                
-                // Read fresh state after reset
+
                 currentFilters = await this.raceAbort(this.readVisibleFilters(page), req.signal);
-              } else {
-                this.log('skipping filter reset because skipFilterReset=true');
+                toApply = this.buildFiltersToApply(currentFilters, req);
+              } else if (toApply.length < filtersToApply.length) {
+                this.info(`Aplicação diferencial: alterando apenas ${toApply.length}/${filtersToApply.length} filtro(s): ${toApply.map((f) => f.title).join(', ')}`);
               }
 
-              if (filtersToApply.length > 0) {
-                const updatedFiltersToApply = this.buildFiltersToApply(currentFilters, req);
-                this.info(`Aplicando ${updatedFiltersToApply.length} filtro(s): ${updatedFiltersToApply.map(f => f.title).join(', ')}`);
-                this.emitProgress(req, `Aplicando ${updatedFiltersToApply.length} filtro(s)...`);
-                await this.raceAbort(this.applySelectedFilters(page, updatedFiltersToApply, req), req.signal);
+              if (toApply.length > 0) {
+                this.info(`Aplicando ${toApply.length} filtro(s): ${toApply.map((f) => f.title).join(', ')}`);
+                this.emitProgress(req, `Aplicando ${toApply.length} filtro(s)...`);
+                await this.raceAbort(this.applySelectedFilters(page, toApply, req), req.signal);
                 await this.raceAbort(this.ensureAllFiltersVisible(page), req.signal);
               }
 
@@ -300,12 +309,10 @@ export class PuppeteerSpotfireAutomation implements ScannerAutomationPort {
           // New multi-table export logic
           if (req.tablesToExport && req.tablesToExport.length > 0) {
             this.logStep('export', 'START', `starting multi-table export for ${req.tablesToExport.length} tables`);
-            
-            // --- INÍCIO TESTE DE SINCRONIA ---
-            this.info('Aguardando Spotfire processar os filtros completamente no backend (5s)...');
-            this.emitProgress(req, 'Aguardando sincronização de dados do Spotfire (5s)...');
-            await new Promise(r => setTimeout(r, 5000));
-            // --- FIM TESTE DE SINCRONIA ---
+
+            // Espera inteligente por estabilidade do Spotfire (substitui sleep fixo de 5s)
+            await this.raceAbort(waitForSpotfireStable(page), req.signal);
+            await this.raceAbort(this.sessionManager.configureDownloadDirectory(page, outputDirectory), req.signal);
 
             const est = this.estimateExtraction(req);
             if (est) {
@@ -404,9 +411,13 @@ export class PuppeteerSpotfireAutomation implements ScannerAutomationPort {
 
           if (this.isSupersededAbort(req.signal)) {
             this.logStep('browser', 'OK', 'keeping browser and page open because job was superseded — next job will reuse this session');
+          } else if (extractionResult !== undefined) {
+            // Sessão persistente (estilo NorthRadarBot): mantém browser/página aquecidos com TTL de inatividade
+            await this.sessionManager.resetDownloadBehaviorIfExternal();
+            this.sessionManager.scheduleIdleCleanup();
+            this.logStep('browser', 'OK', 'keeping persistent Spotfire session warm for fast next extraction');
           } else {
-            const reason = 'closing browser to ensure a clean session (cache clear) for the next extraction';
-            this.logStep('browser', 'OK', reason);
+            this.logStep('browser', 'WARN', 'disposing browser session after failed/aborted extraction');
             await this.disposeAutomationSession().catch(() => undefined);
           }
         }
@@ -649,30 +660,34 @@ export class PuppeteerSpotfireAutomation implements ScannerAutomationPort {
   }
 
   private async applySingleFilter(page: Page, filter: SpotfireFilter): Promise<{ applied: boolean; reason: string }> {
-    const hostInspectionBeforeLocate = await this.inspectFilterHost(page, filter.title);
-    this.log('filter host inspection before locate', {
-      filterTitle: filter.title,
-      filterKind: filter.kind,
-      expectedHost: this.getExpectedFilterHost(filter.title),
-      resolvedHost: hostInspectionBeforeLocate.resolvedHost,
-      matchedTitle: hostInspectionBeforeLocate.matchedTitle,
-      panelMatch: hostInspectionBeforeLocate.panelMatch,
-      leftVisualMatch: hostInspectionBeforeLocate.leftVisualMatch,
-    });
+    if (this.verbose) {
+      const hostInspectionBeforeLocate = await this.inspectFilterHost(page, filter.title);
+      this.log('filter host inspection before locate', {
+        filterTitle: filter.title,
+        filterKind: filter.kind,
+        expectedHost: this.getExpectedFilterHost(filter.title),
+        resolvedHost: hostInspectionBeforeLocate.resolvedHost,
+        matchedTitle: hostInspectionBeforeLocate.matchedTitle,
+        panelMatch: hostInspectionBeforeLocate.panelMatch,
+        leftVisualMatch: hostInspectionBeforeLocate.leftVisualMatch,
+      });
+    }
 
     const found = await this.locateFilterElement(page, filter.title);
 
-    const hostInspectionAfterLocate = await this.inspectFilterHost(page, filter.title);
-    this.log('filter host inspection after locate', {
-      filterTitle: filter.title,
-      filterKind: filter.kind,
-      expectedHost: this.getExpectedFilterHost(filter.title),
-      found,
-      resolvedHost: hostInspectionAfterLocate.resolvedHost,
-      matchedTitle: hostInspectionAfterLocate.matchedTitle,
-      panelMatch: hostInspectionAfterLocate.panelMatch,
-      leftVisualMatch: hostInspectionAfterLocate.leftVisualMatch,
-    });
+    if (this.verbose) {
+      const hostInspectionAfterLocate = await this.inspectFilterHost(page, filter.title);
+      this.log('filter host inspection after locate', {
+        filterTitle: filter.title,
+        filterKind: filter.kind,
+        expectedHost: this.getExpectedFilterHost(filter.title),
+        found,
+        resolvedHost: hostInspectionAfterLocate.resolvedHost,
+        matchedTitle: hostInspectionAfterLocate.matchedTitle,
+        panelMatch: hostInspectionAfterLocate.panelMatch,
+        leftVisualMatch: hostInspectionAfterLocate.leftVisualMatch,
+      });
+    }
 
     if (!found) {
       return { applied: false, reason: 'filter not found in DOM' };
@@ -3707,97 +3722,20 @@ export class PuppeteerSpotfireAutomation implements ScannerAutomationPort {
   }
 
   private async getAutomationSession(clientBrowserType?: 'edge' | 'chrome'): Promise<{ browser: Browser; page: Page; createdNewPage: boolean }> {
-    let browser = this.persistentBrowser;
-
-    if (!browser || !browser.connected) {
-      browser = await this.launchBrowser(clientBrowserType);
-      this.persistentBrowser = browser;
-      this.persistentPage = undefined;
-    }
-
-    let page = this.persistentPage;
-    let createdNewPage = false;
-
-    if (!page || page.isClosed()) {
-      // Try to find an existing tab with the Scanner analysis already open
-      const existingPage = await this.findExistingAnalysisPage(browser);
-
-      if (existingPage) {
-        this.log('reusing existing browser tab with Scanner analysis', {
-          url: existingPage.url(),
-        });
-        page = existingPage;
-        this.persistentPage = page;
-        createdNewPage = false;
-      } else {
-        const pages = await browser.pages();
-        const emptyUrls = ['about:blank', 'edge://newtab/', 'chrome://newtab/', 'edge://new-tab-page/'];
-        const blankPage = pages.find(p => emptyUrls.some(u => p.url().startsWith(u)));
-        
-        if (blankPage) {
-          page = blankPage;
-        } else {
-          page = await browser.newPage();
-        }
-        
-        this.persistentPage = page;
-        createdNewPage = true;
-      }
-    }
-
-    return { browser, page, createdNewPage };
-  }
-
-  private async findExistingAnalysisPage(browser: Browser): Promise<Page | undefined> {
-    const expectedFileMatch = this.environment.spotfire.analysisUrl.match(/[?&]file=([^&]+)/);
-    const expectedFile = expectedFileMatch ? decodeURIComponent(expectedFileMatch[1]) : '';
-
-    if (!expectedFile) {
-      return undefined;
-    }
-
-    const pages = await browser.pages();
-
-    for (const candidate of pages) {
-      try {
-        const url = candidate.url();
-        const fileMatch = url.match(/[?&]file=([^&]+)/);
-        const file = fileMatch ? decodeURIComponent(fileMatch[1]) : '';
-
-        if (url.includes('/analysis') && file === expectedFile) {
-          return candidate;
-        }
-      } catch {
-        // page may have been closed between listing and checking
-      }
-    }
-
-    return undefined;
+    const session = await this.sessionManager.acquireSession(clientBrowserType);
+    return {
+      browser: session.browser,
+      page: session.page,
+      createdNewPage: session.createdNewPage,
+    };
   }
 
   private usesExternalBrowserConnection(): boolean {
-    return !this.environment.spotfire.headless
-      && Boolean(this.environment.spotfire.browserWSEndpoint);
+    return this.sessionManager.usesExternalBrowserConnection();
   }
 
   private async disposeAutomationSession(): Promise<void> {
-    const browser = this.persistentBrowser;
-    const page = this.persistentPage;
-
-    this.persistentPage = undefined;
-    this.persistentBrowser = undefined;
-
-    if (browser && browser.connected) {
-      if (this.usesExternalBrowserConnection()) {
-        if (page && !page.isClosed()) {
-          await page.close().catch(() => undefined);
-        }
-        browser.disconnect();
-        return;
-      }
-
-      await browser.close();
-    }
+    await this.sessionManager.dispose();
   }
 
   private isSupersededAbort(signal?: AbortSignal): boolean {
@@ -3906,82 +3844,6 @@ export class PuppeteerSpotfireAutomation implements ScannerAutomationPort {
     return error;
   }
 
-  private resolveExecutablePath(clientBrowserType?: 'edge' | 'chrome'): string | undefined {
-    if (clientBrowserType === 'edge') {
-      const edgePaths = [
-        'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
-        'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
-      ];
-      for (const p of edgePaths) {
-        if (existsSync(p)) return p;
-      }
-    } else if (clientBrowserType === 'chrome') {
-      const chromePaths = [
-        'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-        'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe'
-      ];
-      for (const p of chromePaths) {
-        if (existsSync(p)) return p;
-      }
-    }
-    return this.environment.spotfire.browserPath || undefined;
-  }
-
-  private async launchBrowser(clientBrowserType?: 'edge' | 'chrome'): Promise<Browser> {
-    this.log('launching browser', {
-      headless: this.environment.spotfire.headless,
-      browserPath: this.environment.spotfire.browserPath || null,
-      browserWSEndpoint: this.environment.spotfire.browserWSEndpoint || null,
-      userDataDir: this.environment.spotfire.userDataDir || null,
-      profileDirectory: this.environment.spotfire.profileDirectory || null,
-    });
-
-    if (!this.environment.spotfire.headless && this.environment.spotfire.browserWSEndpoint) {
-      this.log('connecting to existing browser by websocket endpoint', {
-        browserWSEndpoint: this.environment.spotfire.browserWSEndpoint,
-      });
-
-      try {
-        return await puppeteer.connect({
-          browserWSEndpoint: this.environment.spotfire.browserWSEndpoint,
-          defaultViewport: null,
-        });
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        throw new Error(
-          `Could not connect to the existing Edge browser via websocket endpoint. `
-          + `Start Edge in remote-debugging mode first, then retry. Details: ${message}`,
-        );
-      }
-    }
-
-
-    const launchArgs = [
-      '--no-sandbox', 
-      '--disable-setuid-sandbox', 
-      '--window-size=1600,1000', 
-      '--start-maximized', 
-      '--lang=pt-BR',
-      '--disable-gpu',
-      '--window-position=-32000,-32000'
-    ];
-
-    if (this.environment.spotfire.profileDirectory) {
-      launchArgs.push(`--profile-directory=${this.environment.spotfire.profileDirectory}`);
-    }
-
-    const userDataDir = this.environment.spotfire.userDataDir?.trim();
-    const resolvedUserDataDir = userDataDir && existsSync(userDataDir) ? userDataDir : undefined;
-
-    return puppeteer.launch({
-      headless: this.environment.spotfire.headless,
-      executablePath: this.resolveExecutablePath(clientBrowserType),
-      userDataDir: resolvedUserDataDir,
-      defaultViewport: { width: 1600, height: 1000 },
-      args: launchArgs,
-    });
-  }
-
   private async openAnalysis(page: Page, reportTitle: string, req?: ScannerRunRequest): Promise<void> {
     if (!page.isClosed()) {
       await this.waitForSpotfireIdle(page).catch(function () { return undefined; });
@@ -3998,18 +3860,14 @@ export class PuppeteerSpotfireAutomation implements ScannerAutomationPort {
       const isCorrectReport = currentFile && expectedFile && currentFile === expectedFile;
 
       if (currentUrl.includes('/analysis') && isCorrectReport && await this.isAnalysisReady(page)) {
-        // Em vez de recarregar a aba inteira (o que destrói contextos de execução pendentes e
-        // pode causar ProtocolError / Crash do Node), apenas resetamos os filtros visíveis
-        // conforme solicitado pelo usuário.
-        this.info('Página existente do Spotfire detectada. Limpando filtros visíveis...');
-        this.log('resetting existing Spotfire analysis page filters instead of reloading', {
+        // Reutiliza a página sem resetar filtros aqui — o diff diferencial em runExtraction decide o mínimo a alterar.
+        this.info('Sessão Spotfire reutilizada (sem reload/relogin).');
+        this.log('reusing warm Spotfire analysis page without forced filter reset', {
           reportTitle,
           currentUrl,
           currentFile,
           expectedFile,
         });
-        await this.resetVisibleFilters(page);
-        await this.waitForSpotfireIdle(page);
         return;
       }
 
@@ -4949,8 +4807,11 @@ export class PuppeteerSpotfireAutomation implements ScannerAutomationPort {
   }
 
   /**
-   * Self-contained export of a single table: navigate to tab, maximize, trigger export, wait for download, minimize.
-   * Works independently of what tab/table is currently active.
+   * Self-contained export of a single table:
+   * 1. Pula troca de aba se já estiver ativa;
+   * 2. Tenta exportação direta (ContextButton / clique direito) SEM maximizar/restaurar;
+   * 3. Usa maximização apenas como fallback se o fluxo direto não abrir o menu;
+   * 4. Acompanha download via eventos CDP + fallback `/ToolResult/`.
    */
   private async exportSingleTableFromTab(
     page: Page,
@@ -4960,77 +4821,110 @@ export class PuppeteerSpotfireAutomation implements ScannerAutomationPort {
     tableTitle: string,
     label: string,
   ): Promise<string | undefined> {
-    this.emitProgress(request, `${label} Navegando para aba "${tab}"...`);
+    let capturedToolResultUrl = '';
+    const onRequest = (req: { url: () => string }) => {
+      const u = req.url();
+      if (u && u.includes('/ToolResult/')) {
+        capturedToolResultUrl = u;
+      }
+    };
+    page.on('request', onRequest);
 
-    const { existingFiles } = await this.withSpotfireRecovery(page, async () => {
-      await this.raceAbort(this.ensureNoMaximizedVisualization(page), request.signal);
+    let usedMaximizeFallback = false;
 
-      this.log(`navigating to tab: ${tab}`);
-      await this.raceAbort(this.openAnalysisTab(page, tab), request.signal);
-      await this.raceAbort(this.ensureNoMaximizedVisualization(page), request.signal);
-
-      // Verify the tab actually switched by checking if the target table is visible
-      const MAX_TAB_VERIFY = 2;
-      for (let tabRetry = 0; tabRetry <= MAX_TAB_VERIFY; tabRetry++) {
-        const available = await this.loadAvailableTables(page);
-        if (available.some(function (t) { return t === tableTitle; })) break;
-
-        if (tabRetry === MAX_TAB_VERIFY) {
-          throw new Error(
-            `tab switch to "${tab}" failed: "${tableTitle}" not visible after ${MAX_TAB_VERIFY + 1} attempts. Available: ${available.join(', ')}`,
-          );
+    try {
+      const { existingFiles } = await this.withSpotfireRecovery(page, async () => {
+        const alreadyOnTab = await isSpotfireTabActive(page, tab);
+        if (!alreadyOnTab) {
+          this.emitProgress(request, `${label} Navegando para aba "${tab}"...`);
+          await this.raceAbort(this.ensureNoMaximizedVisualization(page), request.signal);
+          this.log(`navigating to tab: ${tab}`);
+          await this.raceAbort(this.openAnalysisTab(page, tab), request.signal);
+        } else {
+          this.log(`already on tab "${tab}", skipping tab switch`);
         }
 
-        this.info(`Aba "${tab}" — tabela "${tableTitle}" não encontrada, retentando troca (${tabRetry + 1}/${MAX_TAB_VERIFY})...`);
-        await new Promise(function (r) { return setTimeout(r, 1500); });
-        await this.raceAbort(this.openAnalysisTab(page, tab), request.signal);
+        // Verify the target table is visible on the active tab
+        const MAX_TAB_VERIFY = 2;
+        for (let tabRetry = 0; tabRetry <= MAX_TAB_VERIFY; tabRetry++) {
+          const available = await this.loadAvailableTables(page);
+          if (available.some((t) => t === tableTitle)) break;
+
+          if (tabRetry === MAX_TAB_VERIFY) {
+            throw new Error(
+              `tab switch to "${tab}" failed: "${tableTitle}" not visible after ${MAX_TAB_VERIFY + 1} attempts. Available: ${available.join(', ')}`,
+            );
+          }
+
+          this.info(`Aba "${tab}" — tabela "${tableTitle}" não encontrada, retentando troca (${tabRetry + 1}/${MAX_TAB_VERIFY})...`);
+          await new Promise((r) => setTimeout(r, 1000));
+          await this.raceAbort(this.openAnalysisTab(page, tab), request.signal);
+          await this.raceAbort(this.ensureNoMaximizedVisualization(page), request.signal);
+        }
+
+        await this.raceAbort(this.sessionManager.configureDownloadDirectory(page, outputDirectory), request.signal);
+        await clearSpotfireMarking(page);
+
+        const existingFilesSnapshot = new Set(await readdir(outputDirectory));
+        this.emitProgress(request, `${label} Exportando tabela "${tableTitle}"...`);
+
+        // Fast path: exportação direta sem maximizar/restaurar (estilo NorthRadarBot)
+        const direct = await this.raceAbort(triggerDirectTableExport(page, tableTitle), request.signal);
+        if (direct.triggered) {
+          this.log(`${label} direct export triggered without maximize (${direct.step})`);
+          return { existingFiles: existingFilesSnapshot };
+        }
+
+        // Fallback seguro: maximiza e usa fluxo legado
+        usedMaximizeFallback = true;
+        this.info(`${label} Fallback: maximizando tabela "${tableTitle}" (${direct.step})`);
+        await this.raceAbort(this.maximizeTable(page, tableTitle), request.signal);
+
+        const tableRequest = { ...request, analysisTab: tab, tableTitle };
+        const { existingFiles: fallbackExisting } = await this.raceAbort(
+          this.triggerExport(page, outputDirectory, tableRequest),
+          request.signal,
+        );
+        return { existingFiles: fallbackExisting };
+      }, request);
+
+      this.emitProgress(request, `${label} Aguardando download de "${tableTitle}"...`);
+      const tableRequest = { ...request, analysisTab: tab, tableTitle };
+      const downloadedName = await this.raceAbort(
+        waitForExportDownloadFast({
+          page,
+          sessionManager: this.sessionManager,
+          outputDirectory,
+          existingFiles,
+          timeoutMs: DOWNLOAD_TIMEOUT_MS,
+          estimatedTotalBytes: this.estimateDownloadSize(tableRequest, tableTitle),
+          tableTitle,
+          capturedToolResultUrl: () => capturedToolResultUrl,
+          onProgress: (msg) => this.emitProgress(tableRequest, msg),
+        }),
+        request.signal,
+      );
+
+      const exportedFile = await this.finalizeDownloadedFile(outputDirectory, downloadedName, tableRequest);
+
+      if (usedMaximizeFallback) {
+        this.log(`minimizing table "${tableTitle}" after fallback download`);
         await this.raceAbort(this.ensureNoMaximizedVisualization(page), request.signal);
       }
 
-      this.info(`${label} Maximizando tabela: "${tableTitle}"`);
-      this.emitProgress(request, `${label} Maximizando tabela "${tableTitle}"...`);
-      this.log(`maximizing table: ${tableTitle}`);
-      await this.raceAbort(this.maximizeTable(page, tableTitle), request.signal);
+      await clearSpotfireMarking(page);
 
-      this.emitProgress(request, `${label} Exportando tabela "${tableTitle}"...`);
+      if (exportedFile) {
+        this.info(`${label} Download "${tableTitle}" concluído ✓`);
+        this.emitProgress(request, `${label} Tabela "${tableTitle}" baixada ✓`);
+      } else {
+        this.info(`${label} Download "${tableTitle}" — nenhum arquivo gerado`);
+      }
 
-      const tableRequest = { ...request, analysisTab: tab, tableTitle };
-      const { existingFiles } = await this.raceAbort(
-        this.triggerExport(page, outputDirectory, tableRequest),
-        request.signal,
-      );
-      return { existingFiles };
-    }, request);
-
-    this.emitProgress(request, `${label} Aguardando download de "${tableTitle}"...`);
-    const tableRequest = { ...request, analysisTab: tab, tableTitle };
-    const exportedFile = await this.raceAbort(
-      this.awaitExportDownload(outputDirectory, existingFiles, tableRequest),
-      request.signal,
-    );
-
-    // Page.setDownloadBehavior é browser-wide (não por aba) nesta versão do CDP.
-    // Resetar imediatamente após o download evita que outros tabs (ex: frontend Angular)
-    // também salvem arquivos no outputDirectory em vez de ~/Downloads.
-    try {
-      const resetSession = await page.createCDPSession();
-      await resetSession.send('Page.setDownloadBehavior', { behavior: 'default' });
-      await resetSession.detach();
-    } catch {
-      // Não-crítico: session pode já estar encerrada
+      return exportedFile;
+    } finally {
+      page.off('request', onRequest);
     }
-
-    this.log(`minimizing table "${tableTitle}" after download`);
-    await this.raceAbort(this.ensureNoMaximizedVisualization(page), request.signal);
-
-    if (exportedFile) {
-      this.info(`${label} Download "${tableTitle}" concluído ✓`);
-      this.emitProgress(request, `${label} Tabela "${tableTitle}" baixada ✓`);
-    } else {
-      this.info(`${label} Download "${tableTitle}" — nenhum arquivo gerado`);
-    }
-
-    return exportedFile;
   }
 
   private async maximizeTable(page: Page, tableTitle: string): Promise<void> {
