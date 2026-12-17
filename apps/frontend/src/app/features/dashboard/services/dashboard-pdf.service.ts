@@ -868,20 +868,11 @@ export class DashboardPdfService {
 
       const orderHead = (nr_ordem: string, flags: string[], labelFn: (f: string) => string, extra?: string, seqIndex?: number, customFlags: string[] = []): any => {
         const allFlags = [...(flags || []).map(labelFn), ...customFlags];
-        const tags = allFlags.filter(f => f === '5RO' || f.startsWith('NT:'));
-        const regFlags = allFlags.filter(f => f !== '5RO' && !f.startsWith('NT:'));
         return {
           text: [
             { text: `${seqIndex ? seqIndex + 'ª OS ' : 'OS '}${nr_ordem}${extra ? ' | ' + extra : ''}`, bold: true, fontSize: 7.5, color: DARK },
             { text: '    ', fontSize: 7 },
-            ...tags.flatMap((t, i) => [
-              ...(i > 0 ? [{ text: '  |  ', color: MUTED, fontSize: 6.5 }] : []),
-              { text: t, bold: true, color: BLUE, fontSize: 6.5 }
-            ]),
-            ...regFlags.flatMap((f, i) => [
-              ...(i > 0 || tags.length > 0 ? [{ text: '  |  ', color: MUTED, fontSize: 6.5 }] : []),
-              { text: f, bold: true, color: RED, fontSize: 6.5 },
-            ]),
+            ...IncidencePdfFormatter.buildHeaderBadgeRuns(allFlags, { blue: BLUE, orange: '#c2410c', red: RED, muted: MUTED }),
           ],
           margin: [0, 6, 0, 2],
         };
@@ -1399,21 +1390,10 @@ export class DashboardPdfService {
                 text: [
                   { text: ev.date_ref || '\u2014', bold: true, fontSize: 7.5, color: DARK },
                   { text: '    ' },
-                  ...(() => {
-                    const mapped = (ev.flags ?? []).map((f: string) => helpers.loginFlagLabel(f));
-                    const tags = mapped.filter((f: string) => f === '5RO' || f.startsWith('NT:'));
-                    const regFlags = mapped.filter((f: string) => f !== '5RO' && !f.startsWith('NT:'));
-                    return [
-                      ...tags.flatMap((t: string, i: number) => [
-                        ...(i > 0 ? [{ text: '  |  ', color: MUTED, fontSize: 6.5 }] : []),
-                        { text: t, bold: true, color: BLUE, fontSize: 6.5 }
-                      ]),
-                      ...regFlags.flatMap((f: string, i: number) => [
-                        ...(i > 0 || tags.length > 0 ? [{ text: '  |  ', color: MUTED, fontSize: 6.5 }] : []),
-                        { text: f, bold: true, color: RED, fontSize: 6.5 }
-                      ])
-                    ];
-                  })(),
+                  ...IncidencePdfFormatter.buildHeaderBadgeRuns(
+                    (ev.flags ?? []).map((f: string) => helpers.loginFlagLabel(f)),
+                    { blue: BLUE, orange: '#c2410c', red: RED, muted: MUTED },
+                  ),
                 ],
                 margin: [0, 6, 0, 2],
               },

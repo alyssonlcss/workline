@@ -33,6 +33,7 @@ import { analyzeTmeImp } from './report/analyzers/tme-imp.analyzer.js';
 import { analyzePrimeiroLogin } from './report/analyzers/primeiro-login.analyzer.js';
 import { analyzePrimeiroDesloc } from './report/analyzers/primeiro-desloc.analyzer.js';
 import { analyzeRetornoBase } from './report/analyzers/retorno-base.analyzer.js';
+import { tagImprodutivaOrders } from './report/analyzers/improdutiva-tagger.js';
 import { analyzeDespacho } from './report/analyzers/despacho.analyzer.js';
 import { buildRecurrentWarnings } from './report/analyzers/recurrent-warnings.analyzer.js';
 import { analyzeExcessiveImp } from './report/analyzers/excessive-imp.analyzer.js';
@@ -196,14 +197,13 @@ export class PostDownloadReportService {
     // Analyze Utilização KPI — jornada-level evidence for top/bottom teams
     const utilizacaoAnalysis = analyzeUtilizacao(filtered.deslocamentos, kpis, globalAverages);
     console.log('[Generate Report] Utilização analysis results:', utilizacaoAnalysis.length);
-
     // Analyze remaining KPIs — must be computed before buildActionPlans to enable per-flag recommendations
     const tmeImpAnalysis      = analyzeTmeImp(filtered.deslocamentos, kpis, globalAverages);
     const primeiroLoginAnalysis = analyzePrimeiroLogin(filtered.deslocamentos, kpis, globalAverages);
     const primeiroDeslocAnalysis = analyzePrimeiroDesloc(filtered.deslocamentos, kpis, globalAverages);
     const retornoBaseAnalysis  = analyzeRetornoBase(filtered.deslocamentos, kpis, globalAverages);
     const despachoAnalysis = analyzeDespacho(filtered.deslocamentos, filtered.resolvedTeams);
-
+    tagImprodutivaOrders(filtered.deslocamentos, [osDiaAnalysis, eficienciaAnalysis, utilizacaoAnalysis, tmeImpAnalysis, primeiroDeslocAnalysis, retornoBaseAnalysis]);
     const actionPlan = buildActionPlans(
       teamMetrics, kpis, deviationInsights.teamBreakdown,
       osDiaAnalysis, utilizacaoAnalysis, eficienciaAnalysis,

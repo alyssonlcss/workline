@@ -3,6 +3,7 @@
 import { CommonModule } from '@angular/common';
 import { buildTimelineSegments, getEvidenceColor } from '../../shared/utils/timeline-segment.utils';
 import { haversineDistance } from '../../shared/utils/dashboard-presentation.utils';
+import { IncidencePdfFormatter } from './utils/incidence-pdf-formatter.util';
 import { TimelineVisualComponent } from '../../shared/components/timeline-visual/timeline-visual.component';
 import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import type { Subscription } from 'rxjs';
@@ -849,7 +850,7 @@ type SavedFilterState = {
                         <span class="rpt-osdia-team">{{ analysis.team }}</span>
                           
                         
-                        <span class="rpt-osdia-badge rpt-osdia-badge--gap">Gap {{ analysis.gap | number:'1.1-1' }} OS/dia</span>
+                        <span class="rpt-badge rpt-badge--danger">Gap {{ analysis.gap | number:'1.1-1' }} OS/dia</span>
                         <button class="export-png-btn" (click)="exportTeamCardToPng($event, analysis.team)" title="Copiar imagem">
                           <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline>
@@ -898,7 +899,7 @@ type SavedFilterState = {
                               <div class="osdia-ev-header">
     <span class="osdia-ev-ordem">{{ ev.seq_index ? ev.seq_index + 'ª OS ' + ev.nr_ordem : 'OS ' + ev.nr_ordem }}</span>
                                 <ng-container *ngIf="getDynamicIncidenceForOrder(kpi.kpi, analysis.team, ev) as inc">
-      <span class="rpt-osdia-badge rpt-osdia-badge--first" *ngFor="let t of inc.tags">{{ t.label }}</span>
+      <span class="rpt-badge" [class.rpt-badge--warn]="t.color === 'orange'" [class.rpt-badge--info]="t.color !== 'orange'" *ngFor="let t of inc.tags">{{ t.label }}</span>
     </ng-container>
                                 <!-- Removido tag 1ª OS pois agora está no título -->
                                 <span class="rpt-osdia-flag" *ngFor="let f of ev.flags">{{ osDiaFlagLabel(f) }}</span>
@@ -974,9 +975,9 @@ type SavedFilterState = {
                         <span class="rpt-osdia-team">{{ analysis.team }}</span>
                           
                         
-                        <span class="rpt-osdia-badge"
-                              [class.rpt-osdia-badge--gap]="analysis.analysisType === 'underperformer'"
-                              [class.rpt-osdia-badge--good]="analysis.analysisType === 'top_performer'">
+                        <span class="rpt-badge"
+                              [class.rpt-badge--danger]="analysis.analysisType === 'underperformer'"
+                              [class.rpt-badge--good]="analysis.analysisType === 'top_performer'">
                           {{ analysis.eficienciaValue }}% efic.
                         </span>
                         <button class="export-png-btn" (click)="exportTeamCardToPng($event, analysis.team)" title="Copiar imagem">
@@ -1017,7 +1018,7 @@ type SavedFilterState = {
                               <div class="osdia-ev-header">
     <span class="osdia-ev-ordem">{{ ev.seq_index ? ev.seq_index + 'ª OS ' + ev.nr_ordem : 'OS ' + ev.nr_ordem }}</span>
                                 <ng-container *ngIf="getDynamicIncidenceForOrder(kpi.kpi, analysis.team, ev) as inc">
-      <span class="rpt-osdia-badge rpt-osdia-badge--first" *ngFor="let t of inc.tags">{{ t.label }}</span>
+      <span class="rpt-badge" [class.rpt-badge--warn]="t.color === 'orange'" [class.rpt-badge--info]="t.color !== 'orange'" *ngFor="let t of inc.tags">{{ t.label }}</span>
     </ng-container>
                                 <!-- Removido tag 1ª OS pois agora está no título -->
                                 <span class="rpt-osdia-flag" *ngFor="let f of ev.flags">{{ eficienciaFlagLabel(f) }}</span>
@@ -1117,7 +1118,7 @@ type SavedFilterState = {
                         <div class="rpt-osdia-card-head">
                           <span class="rpt-osdia-team">{{ analysis.team }}<ng-container *ngIf="isTeamInBottomKpi(analysis.team, 'Utilização')"> *</ng-container></span>
                         
-                          <span class="rpt-osdia-badge rpt-osdia-badge--gap">Gap {{ analysis.gap | number:'1.1-1' }}%</span>
+                          <span class="rpt-badge rpt-badge--danger">Gap {{ analysis.gap | number:'1.1-1' }}%</span>
                           <button class="export-png-btn" (click)="exportTeamCardToPng($event, analysis.team)" title="Copiar imagem">
                             <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>
                           </button>
@@ -1150,7 +1151,7 @@ type SavedFilterState = {
                                 <div class="osdia-ev-header">
     <span class="osdia-ev-ordem">{{ ev.seq_index ? ev.seq_index + 'ª OS ' + ev.nr_ordem : 'OS ' + ev.nr_ordem }}</span>
                                 <ng-container *ngIf="getDynamicIncidenceForOrder(kpi.kpi, analysis.team, ev) as inc">
-      <span class="rpt-osdia-badge rpt-osdia-badge--first" *ngFor="let t of inc.tags">{{ t.label }}</span>
+      <span class="rpt-badge" [class.rpt-badge--warn]="t.color === 'orange'" [class.rpt-badge--info]="t.color !== 'orange'" *ngFor="let t of inc.tags">{{ t.label }}</span>
     </ng-container>
                                   <!-- Removido tag 1ª OS pois agora está no título -->
                                   <span class="rpt-osdia-flag" *ngFor="let f of ev.flags">{{ osDiaFlagLabel(f) }}</span>
@@ -1228,7 +1229,7 @@ type SavedFilterState = {
                         <span class="rpt-osdia-team">{{ analysis.team }}</span>
                           
                         
-                        <span class="rpt-osdia-badge rpt-osdia-badge--gap">
+                        <span class="rpt-badge rpt-badge--danger">
                           {{ analysis.gap > 0 ? '+' : '' }}{{ analysis.gap | number:'1.1-1' }} min s/meta
                         </span>
                         <button class="export-png-btn" (click)="exportTeamCardToPng($event, analysis.team)" title="Copiar imagem">
@@ -1247,7 +1248,7 @@ type SavedFilterState = {
                           <div class="osdia-ev-header">
     <span class="osdia-ev-ordem">{{ ev.seq_index ? ev.seq_index + 'ª OS ' + ev.nr_ordem : 'OS ' + ev.nr_ordem }}</span>
                                 <ng-container *ngIf="getDynamicIncidenceForOrder(kpi.kpi, analysis.team, ev) as inc">
-      <span class="rpt-osdia-badge rpt-osdia-badge--first" *ngFor="let t of inc.tags">{{ t.label }}</span>
+      <span class="rpt-badge" [class.rpt-badge--warn]="t.color === 'orange'" [class.rpt-badge--info]="t.color !== 'orange'" *ngFor="let t of inc.tags">{{ t.label }}</span>
     </ng-container>
                             <span class="rpt-osdia-flag" *ngFor="let f of ev.flags">{{ tmeImpFlagLabel(f) }}</span>
                           </div>
@@ -1353,7 +1354,7 @@ type SavedFilterState = {
                         <span class="rpt-osdia-team">{{ analysis.team }}</span>
                           
                         
-                        <span class="rpt-osdia-badge rpt-osdia-badge--gap">
+                        <span class="rpt-badge rpt-badge--danger">
                           {{ analysis.gap > 0 ? '+' : '' }}{{ analysis.gap | number:'1.1-1' }} min s/meta
                         </span>
                         <button class="export-png-btn" (click)="exportTeamCardToPng($event, analysis.team)" title="Copiar imagem">
@@ -1372,7 +1373,7 @@ type SavedFilterState = {
                           <div class="osdia-ev-header">
     <span class="osdia-ev-ordem">{{ ev.date_ref || '—' }}</span>
                                 <ng-container *ngIf="getDynamicIncidenceForOrder(kpi.kpi, analysis.team, ev) as inc">
-      <span class="rpt-osdia-badge rpt-osdia-badge--first" *ngFor="let t of inc.tags">{{ t.label }}</span>
+      <span class="rpt-badge" [class.rpt-badge--warn]="t.color === 'orange'" [class.rpt-badge--info]="t.color !== 'orange'" *ngFor="let t of inc.tags">{{ t.label }}</span>
     </ng-container>
                             <span class="rpt-osdia-flag" *ngFor="let f of ev.flags">{{ loginFlagLabel(f) }}</span>
                           </div>
@@ -1443,7 +1444,7 @@ type SavedFilterState = {
                         <span class="rpt-osdia-team">{{ analysis.team }}</span>
                           
                         
-                        <span class="rpt-osdia-badge rpt-osdia-badge--gap">
+                        <span class="rpt-badge rpt-badge--danger">
                           {{ analysis.gap > 0 ? '+' : '' }}{{ analysis.gap | number:'1.1-1' }} min s/meta
                         </span>
                         <button class="export-png-btn" (click)="exportTeamCardToPng($event, analysis.team)" title="Copiar imagem">
@@ -1462,9 +1463,9 @@ type SavedFilterState = {
                           <div class="osdia-ev-header">
     <span class="osdia-ev-ordem">{{ ev.date_ref || '—' }}{{ ev.nr_ordem ? ' · OS ' + ev.nr_ordem : '' }}</span>
                                 <ng-container *ngIf="getDynamicIncidenceForOrder(kpi.kpi, analysis.team, ev) as inc">
-      <span class="rpt-osdia-badge rpt-osdia-badge--first" *ngFor="let t of inc.tags">{{ t.label }}</span>
+      <span class="rpt-badge" [class.rpt-badge--warn]="t.color === 'orange'" [class.rpt-badge--info]="t.color !== 'orange'" *ngFor="let t of inc.tags">{{ t.label }}</span>
     </ng-container>
-                            <span class="rpt-osdia-badge rpt-osdia-badge--first" *ngIf="ev.is_primeira_os_jornada" title="Primeira OS da jornada">1ª OS</span>
+                            <span class="rpt-badge rpt-badge--info" *ngIf="ev.is_primeira_os_jornada" title="Primeira OS da jornada">1ª OS</span>
                             <span class="rpt-osdia-flag" *ngFor="let f of ev.flags">{{ deslocFlagLabel(f) }}</span>
                           </div>
                           <app-timeline-visual [ev]="ev"></app-timeline-visual>
@@ -1524,7 +1525,7 @@ type SavedFilterState = {
                         <span class="rpt-osdia-team">{{ analysis.team }}</span>
                           
                         
-                        <span class="rpt-osdia-badge rpt-osdia-badge--gap">
+                        <span class="rpt-badge rpt-badge--danger">
                           {{ analysis.gap > 0 ? '+' : '' }}{{ analysis.gap | number:'1.1-1' }} min s/meta
                         </span>
                         <button class="export-png-btn" (click)="exportTeamCardToPng($event, analysis.team)" title="Copiar imagem">
@@ -1543,7 +1544,7 @@ type SavedFilterState = {
                           <div class="osdia-ev-header">
     <span class="osdia-ev-ordem">{{ ev.date_ref || '—' }}</span>
                                 <ng-container *ngIf="getDynamicIncidenceForOrder(kpi.kpi, analysis.team, ev) as inc">
-      <span class="rpt-osdia-badge rpt-osdia-badge--first" *ngFor="let t of inc.tags">{{ t.label }}</span>
+      <span class="rpt-badge" [class.rpt-badge--warn]="t.color === 'orange'" [class.rpt-badge--info]="t.color !== 'orange'" *ngFor="let t of inc.tags">{{ t.label }}</span>
     </ng-container>
                             <span class="rpt-osdia-flag" *ngFor="let f of ev.flags">{{ retornoFlagLabel(f) }}</span>
                           </div>
@@ -4035,7 +4036,7 @@ type SavedFilterState = {
         color: var(--text);
       }
 
-      .rpt-osdia-badge {
+      .rpt-badge {
         display: inline-flex;
         align-items: center;
         padding: 2px 9px;
@@ -4044,23 +4045,16 @@ type SavedFilterState = {
         font-weight: 700;
       }
 
-      .rpt-osdia-badge--gap {
+      .rpt-badge--danger {
         background: rgba(192, 18, 45, 0.1);
         color: #b91c3a;
         border: 1px solid rgba(192, 18, 45, 0.25);
       }
 
-      .rpt-osdia-badge--first {
-        background: rgba(37, 99, 235, 0.1);
-        color: #1d4ed8;
-        border: 1px solid rgba(37, 99, 235, 0.3);
-        font-size: 0.7rem;
-        font-weight: 700;
-        padding: 1px 6px;
-        border-radius: 4px;
-      }
+      .rpt-badge--info { background: rgba(37, 99, 235, 0.1); color: #1d4ed8; border: 1px solid rgba(37, 99, 235, 0.3); font-size: 0.7rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
+      .rpt-badge--warn { background: rgba(234, 88, 12, 0.12); color: #c2410c; border: 1px solid rgba(234, 88, 12, 0.35); font-size: 0.7rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
 
-      .rpt-osdia-badge--good {
+      .rpt-badge--good {
         background: rgba(22, 163, 74, 0.1);
         color: #16a34a;
         border: 1px solid rgba(22, 163, 74, 0.25);
@@ -9074,7 +9068,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
         if (payload.amplaChip === 'SIM') tags.push({ label: 'Chip', color: 'blue' });
         if (payload.energiaSolar === 'SIM') tags.push({ label: 'Solar', color: 'orange' });
         if (payload.reincidente === 'SIM') tags.push({ label: 'Reincid.', color: 'red' });
-        if (payload.improdutiva === 'SIM') tags.push({ label: 'Improdut.', color: 'yellow' });
+        if (payload.improdutiva === 'SIM') tags.push({ type: 'improdutiva', label: 'IMP', color: 'orange' });
 
         if (payload.afetacaoMaxima && typeof payload.afetacaoMaxima === 'string') {
           const parts = payload.afetacaoMaxima.split(',').map((p: string) => p.trim());
@@ -9514,7 +9508,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
 
 
   protected getDynamicIncidenceForOrder(kpiKey: string, teamName: string, ev: any): import('../../core/api/scanner-api.service').EnrichedIncidence | undefined {
-    const inc = this.getIncidenceForOrder(teamName, ev.nr_ordem);
+    const inc = IncidencePdfFormatter.ensureImprodutivaTag(this.getIncidenceForOrder(teamName, ev.nr_ordem), ev);
     if (!inc) return undefined;
 
     const locFlagIndex = inc.flags.findIndex((f: any) => f.type === 'localizacao');
