@@ -1,4 +1,4 @@
-﻿# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
+# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 # Software proprietário e confidencial. Uso não autorizado é proibido.
 #
 # Empacota o WorkLine em um App Desktop 100% Portável para Windows:
@@ -38,12 +38,14 @@ function Download-Cached {
     }
     Write-Host "      Baixando $Url ..." -ForegroundColor Cyan
     if (Get-Command curl.exe -ErrorAction SilentlyContinue) {
-        & curl.exe -fL --retry 3 --progress-bar -o $target $Url
-        if ($LASTEXITCODE -ne 0) { throw "Falha ao baixar $Url (curl $LASTEXITCODE)" }
-    } else {
-        $ProgressPreference = 'SilentlyContinue'
-        Invoke-WebRequest -Uri $Url -OutFile $target -UseBasicParsing
+        & curl.exe -fL --retry 3 --ssl-no-revoke --progress-bar -o $target $Url
+        if ($LASTEXITCODE -eq 0) {
+            return $target
+        }
+        Write-Host "      curl falhou (exit $LASTEXITCODE); tentando via WebClient..." -ForegroundColor Yellow
     }
+    $wc = New-Object System.Net.WebClient
+    $wc.DownloadFile($Url, $target)
     return $target
 }
 

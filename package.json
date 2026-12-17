@@ -4,17 +4,10 @@
   "private": true,
   "description": "WorkLine — Plataforma Operacional Desktop Portável",
   "scripts": {
-    "dev:backend": "npm --prefix apps/backend run dev",
-    "dev:frontend": "npm --prefix apps/frontend start",
-    "build:backend": "npm --prefix apps/backend run build",
-    "build:frontend": "npm --prefix apps/frontend run build",
-    "build": "npm run build:backend && npm run build:frontend",
-    "geo:build": "npm --prefix apps/backend run geo:build",
-    "routing:setup": "npm --prefix apps/backend run routing:setup",
+    "start": "powershell -ExecutionPolicy Bypass -File ./scripts/start-portable.ps1",
+    "dev": "node ./scripts/dev.mjs",
+    "build": "powershell -ExecutionPolicy Bypass -File ./scripts/build-portable-zip.ps1 -Compile -IncludeEnv",
     "routing:rebuild-ceara": "powershell -ExecutionPolicy Bypass -File ./apps/backend/scripts/setup-portable-routing.ps1 -ForceRebuild",
-    "package:portable": "powershell -ExecutionPolicy Bypass -File ./scripts/build-portable.ps1",
-    "package:zip": "powershell -ExecutionPolicy Bypass -File ./scripts/build-portable-zip.ps1",
-    "package:release": "powershell -ExecutionPolicy Bypass -File ./scripts/build-portable-zip.ps1 -Compile",
     "license:create": "powershell -ExecutionPolicy Bypass -File ./scripts/generate-license.ps1"
   }
 }
