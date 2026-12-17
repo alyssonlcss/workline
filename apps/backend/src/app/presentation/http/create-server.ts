@@ -268,8 +268,7 @@ export async function createServer() {
               ? { username: session.username, password: session.spotfirePassword }
               : undefined;
 
-          const localAutomation = new PuppeteerSpotfireAutomation(environment);
-          const result = await localAutomation.runExtraction({
+          const result = await automation.runExtraction({
             reportTitle,
             analysisTab: downloadTargets[0].analysisTab,
             tableTitle: downloadTargets[0].tableTitle,

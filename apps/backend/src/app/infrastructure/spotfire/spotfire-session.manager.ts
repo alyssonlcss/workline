@@ -26,7 +26,7 @@ export interface SessionLogger {
   log(message: string, details?: Record<string, unknown>): void;
 }
 
-const DEFAULT_IDLE_TTL_MS = 12 * 60 * 1000; // 12 minutos sem uso
+const DEFAULT_IDLE_TTL_MS = 12 * 60 * 60 * 1000; // Mantém a sessão ativa enquanto o app estiver aberto
 
 export class SpotfireSessionManager {
   private browser?: Browser;
