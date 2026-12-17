@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -6,22 +6,10 @@ const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const isWin = process.platform === 'win32';
 const binExt = isWin ? '.cmd' : '';
 
-const services = [
-  {
-    name: 'backend',
-    color: '\x1b[36m',
-    cmd: path.join(rootDir, 'apps', 'backend', 'node_modules', '.bin', `tsx${binExt}`),
-    args: ['watch', 'src/main.ts'],
-    cwd: path.join(rootDir, 'apps', 'backend'),
-  },
-  {
-    name: 'frontend',
-    color: '\x1b[35m',
-    cmd: path.join(rootDir, 'apps', 'frontend', 'node_modules', '.bin', `ng${binExt}`),
-    args: ['serve', '--host', '0.0.0.0', '--port', '4200'],
-    cwd: path.join(rootDir, 'apps', 'frontend'),
-  },
-];
+const backendDir = path.join(rootDir, 'apps', 'backend');
+const frontendDir = path.join(rootDir, 'apps', 'frontend');
+const tscBin = path.join(backendDir, 'node_modules', '.bin', `tsc${binExt}`);
+const ngBin = path.join(frontendDir, 'node_modules', '.bin', `ng${binExt}`);
 
 const reset = '\x1b[0m';
 const children = [];
@@ -73,10 +61,45 @@ process.on('SIGTERM', () => shutdown(0));
 
 console.log('\x1b[32m[WorkLine]\x1b[0m Iniciando ambiente de desenvolvimento unificado (Ctrl+C encerra tudo)...');
 
+// Compilação incremental rápida do backend via tsc (evita __name do tsx/esbuild dentro de page.evaluate do Puppeteer)
+const initialCompile = spawnSync(tscBin, ['-p', 'tsconfig.json'], {
+  cwd: backendDir,
+  shell: isWin,
+  stdio: 'inherit',
+});
+if (initialCompile.status !== 0) {
+  console.error('\x1b[31m[backend]\x1b[0m Falha na compilação TypeScript inicial.');
+  process.exit(initialCompile.status ?? 1);
+}
+
+const services = [
+  {
+    name: 'backend:tsc',
+    color: '\x1b[90m',
+    cmd: tscBin,
+    args: ['-p', 'tsconfig.json', '--watch', '--preserveWatchOutput'],
+    cwd: backendDir,
+  },
+  {
+    name: 'backend',
+    color: '\x1b[36m',
+    cmd: process.execPath,
+    args: ['--watch', 'dist/main.js'],
+    cwd: backendDir,
+  },
+  {
+    name: 'frontend',
+    color: '\x1b[35m',
+    cmd: ngBin,
+    args: ['serve', '--host', '0.0.0.0', '--port', '4200'],
+    cwd: frontendDir,
+  },
+];
+
 for (const svc of services) {
   const child = spawn(svc.cmd, svc.args, {
     cwd: svc.cwd,
-    shell: isWin,
+    shell: isWin && svc.cmd !== process.execPath,
     env: { ...process.env, FORCE_COLOR: '1' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
