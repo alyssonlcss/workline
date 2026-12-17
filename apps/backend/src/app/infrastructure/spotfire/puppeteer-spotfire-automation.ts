@@ -265,29 +265,35 @@ export class PuppeteerSpotfireAutomation implements ScannerAutomationPort {
             const filterDiff = computeFilterDiff(currentFilters, filtersToApply);
 
             let filters = currentFilters;
-            let toApply = filtersToApply;
 
-            if (!req.skipFilterReset) {
-              this.info('Resetando filtros para evitar cache residual...');
-              this.emitProgress(req, 'Resetando filtros...');
-              await this.raceAbort(this.resetVisibleFilters(page), req.signal);
-              await this.raceAbort(this.ensureAllFiltersVisible(page), req.signal);
+            if (filterDiff.isIdentical) {
+              this.info('Filtros já configurados. Pulando aplicação.');
+              this.emitProgress(req, 'Filtros já configurados. Pulando aplicação.');
+            } else {
+              let toApply = filterDiff.changedFilters;
 
-              currentFilters = await this.raceAbort(this.readVisibleFilters(page), req.signal);
-              toApply = this.buildFiltersToApply(currentFilters, req);
-            } else if (filterDiff.isIdentical) {
-              toApply = [];
+              if (filterDiff.needsFullReset && !req.skipFilterReset) {
+                this.info('Resetando filtros (há filtros extras ativos)...');
+                this.emitProgress(req, 'Resetando filtros...');
+                await this.raceAbort(this.resetVisibleFilters(page), req.signal);
+                await this.raceAbort(this.ensureAllFiltersVisible(page), req.signal);
+
+                currentFilters = await this.raceAbort(this.readVisibleFilters(page), req.signal);
+                toApply = this.buildFiltersToApply(currentFilters, req);
+              } else if (toApply.length < filtersToApply.length) {
+                this.info(`Aplicação diferencial: alterando apenas ${toApply.length}/${filtersToApply.length} filtro(s): ${toApply.map((f) => f.title).join(', ')}`);
+              }
+
+              if (toApply.length > 0) {
+                this.info(`Aplicando ${toApply.length} filtro(s): ${toApply.map((f) => f.title).join(', ')}`);
+                this.emitProgress(req, `Aplicando ${toApply.length} filtro(s)...`);
+                await this.raceAbort(this.applySelectedFilters(page, toApply, req), req.signal);
+                await this.raceAbort(this.ensureAllFiltersVisible(page), req.signal);
+              }
+
+              filters = await this.raceAbort(this.readVisibleFilters(page), req.signal);
+              this.logFiltersSummary(filters);
             }
-
-            if (toApply.length > 0) {
-              this.info(`Aplicando ${toApply.length} filtro(s): ${toApply.map((f) => f.title).join(', ')}`);
-              this.emitProgress(req, `Aplicando ${toApply.length} filtro(s)...`);
-              await this.raceAbort(this.applySelectedFilters(page, toApply, req), req.signal);
-              await this.raceAbort(this.ensureAllFiltersVisible(page), req.signal);
-            }
-
-            filters = await this.raceAbort(this.readVisibleFilters(page), req.signal);
-            this.logFiltersSummary(filters);
 
             const availableTabs = await this.raceAbort(this.loadAvailableTabs(page), req.signal);
             this.emitProgress(req, 'Lendo tabelas disponíveis...');
