@@ -26,6 +26,7 @@ import webview
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import license_guard  # noqa: E402
 from embedded_routing import EmbeddedValhallaServer  # noqa: E402
+from windows_shortcut import ensure_portable_shortcuts  # noqa: E402
 
 CREATE_NO_WINDOW = 0x08000000
 
@@ -306,6 +307,12 @@ def main() -> None:
     logo_uri = load_logo_data_uri(app_dir)
     ico_path = app_dir / "assets" / "workline.ico"
     splash_html = build_splash_html(logo_uri)
+
+    threading.Thread(
+        target=ensure_portable_shortcuts,
+        args=(root_dir, Path(__file__).resolve(), ico_path, data_dir),
+        daemon=True,
+    ).start()
 
     runtime = DesktopRuntime(root_dir)
     atexit.register(runtime.stop)

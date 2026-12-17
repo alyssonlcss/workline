@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
+﻿# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 # Software proprietário e confidencial. Uso não autorizado é proibido.
 #
 # Empacota o WorkLine em um App Desktop 100% Portável para Windows:
@@ -149,6 +149,7 @@ Copy-Item -Path (Join-Path $frontendBrowser '*') -Destination (Join-Path $bundle
 Copy-Item -Path (Join-Path $rootDir 'apps\desktop\launcher.py') -Destination (Join-Path $bundleDir 'app\launcher.py') -Force
 Copy-Item -Path (Join-Path $rootDir 'apps\desktop\license_guard.py') -Destination (Join-Path $bundleDir 'app\license_guard.py') -Force
 Copy-Item -Path (Join-Path $rootDir 'apps\desktop\embedded_routing.py') -Destination (Join-Path $bundleDir 'app\embedded_routing.py') -Force
+Copy-Item -Path (Join-Path $rootDir 'apps\desktop\windows_shortcut.py') -Destination (Join-Path $bundleDir 'app\windows_shortcut.py') -Force
 $assetsSrc = Join-Path $rootDir 'apps\desktop\assets'
 if (Test-Path $assetsSrc) {
     Copy-Item -Path $assetsSrc -Destination (Join-Path $bundleDir 'app\assets') -Recurse -Force

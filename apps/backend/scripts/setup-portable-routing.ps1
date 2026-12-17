@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
+﻿# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 # Software proprietário e confidencial. Uso não autorizado é proibido.
 #
 # Prepara o motor de rotas 100% offline e portável em Python (Valhalla C++ via pyvalhalla + mapa do Ceará).
@@ -26,14 +26,14 @@ New-Item -ItemType Directory -Force -Path $geoDir | Out-Null
 function Download-File {
     param([string]$Url, [string]$OutFile)
     if (Get-Command curl.exe -ErrorAction SilentlyContinue) {
-        & curl.exe -fL --retry 3 --progress-bar -o $OutFile $Url
-        if ($LASTEXITCODE -ne 0) {
-            throw "Falha ao baixar $Url (curl exit $LASTEXITCODE)"
+        & curl.exe -fL --retry 3 --ssl-no-revoke --progress-bar -o $OutFile $Url
+        if ($LASTEXITCODE -eq 0) {
+            return
         }
-    } else {
-        $ProgressPreference = 'SilentlyContinue'
-        Invoke-WebRequest -Uri $Url -OutFile $OutFile -UseBasicParsing
+        Write-Host "      curl falhou (exit $LASTEXITCODE); tentando via WebClient..." -ForegroundColor Yellow
     }
+    $wc = New-Object System.Net.WebClient
+    $wc.DownloadFile($Url, $OutFile)
 }
 
 # 1. Criar ambiente Python dedicado e instalar pyvalhalla (wheel binário C++ para Windows)

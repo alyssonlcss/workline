@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
+﻿# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 # Software proprietário e confidencial. Uso não autorizado é proibido.
 #
 # Gera 1 ÚNICO ARQUIVO ZIP portável, protegido e amigável a EDR corporativo:
@@ -156,11 +156,13 @@ $guardSrc = $guardSrc.Replace('__WORKLINE_VERSION_TAG__', $versionTag)
 $stageGuardPy = Join-Path $stageDir 'app\license_guard.py'
 Set-Content -Path $stageGuardPy -Value $guardSrc -Encoding UTF8
 Copy-Item -Path (Join-Path $rootDir 'apps\desktop\embedded_routing.py') -Destination (Join-Path $stageDir 'app\embedded_routing.py') -Force
+Copy-Item -Path (Join-Path $rootDir 'apps\desktop\windows_shortcut.py') -Destination (Join-Path $stageDir 'app\windows_shortcut.py') -Force
 Copy-Item -Path (Join-Path $rootDir 'apps\desktop\launcher.py') -Destination (Join-Path $stageDir 'app\launcher.py') -Force
 
 foreach ($pair in @(
     @((Join-Path $stageDir 'app\license_guard.py'), (Join-Path $stageDir 'app\license_guard.pyc')),
     @((Join-Path $stageDir 'app\embedded_routing.py'), (Join-Path $stageDir 'app\embedded_routing.pyc')),
+    @((Join-Path $stageDir 'app\windows_shortcut.py'), (Join-Path $stageDir 'app\windows_shortcut.pyc')),
     @((Join-Path $stageDir 'app\launcher.py'), (Join-Path $stageDir 'app\launcher.pyc'))
 )) {
     $srcPy = $pair[0]
@@ -180,18 +182,9 @@ if (Test-Path $assetsSrc) {
 }
 
 # Criar Iniciar-WorkLine.bat (3 linhas limpas, zero .exe customizado!)
+# O atalho na Área de Trabalho e Menu Iniciar é criado automaticamente na 1ª execução pelo launcher.
 $batContent = "@echo off`r`ncd /d `"%~dp0`"`r`nstart `"`" `"runtime\python\pythonw.exe`" `"app\launcher.pyc`"`r`n"
 Set-Content -Path (Join-Path $stageDir 'Iniciar-WorkLine.bat') -Value $batContent -Encoding ASCII
-
-# Criar Criar-Atalho-WorkLine.bat (cria ícone oficial WorkLine na Área de Trabalho e Menu Iniciar)
-$shortcutBat = @"
-@echo off
-set "APP_DIR=%~dp0"
-set "APP_DIR=%APP_DIR:~0,-1%"
-powershell -NoProfile -ExecutionPolicy Bypass -Command "`$ws = New-Object -ComObject WScript.Shell; foreach (`$dir in @([Environment]::GetFolderPath('Desktop'), (Join-Path [Environment]::GetFolderPath('Programs') ''))) { `$lnk = `$ws.CreateShortcut((Join-Path `$dir 'WorkLine.lnk')); `$lnk.TargetPath = Join-Path '%APP_DIR%' 'runtime\python\pythonw.exe'; `$lnk.Arguments = '\"' + (Join-Path '%APP_DIR%' 'app\launcher.pyc') + '\"'; `$lnk.WorkingDirectory = '%APP_DIR%'; `$lnk.IconLocation = (Join-Path '%APP_DIR%' 'app\assets\workline.ico') + ',0'; `$lnk.Description = 'WorkLine Desktop'; `$lnk.Save() }; Write-Host '[OK] Atalho WorkLine criado na Area de Trabalho e Menu Iniciar!' -ForegroundColor Green"
-pause
-"@
-Set-Content -Path (Join-Path $stageDir 'Criar-Atalho-WorkLine.bat') -Value $shortcutBat -Encoding ASCII
 
 # Remover ferramentas de dev/compilação do Python portável que não são usadas em runtime (~65 MB economizados)
 Write-Host '      Limpando arquivos de dev do runtime Python (pip, setuptools, wheel, binários de build)...' -ForegroundColor DarkGray
