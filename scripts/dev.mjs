@@ -4,11 +4,23 @@ import { fileURLToPath } from 'node:url';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const isWin = process.platform === 'win32';
-const npmCmd = isWin ? 'npm.cmd' : 'npm';
+const binExt = isWin ? '.cmd' : '';
 
 const services = [
-  { name: 'backend', color: '\x1b[36m', args: ['--prefix', 'apps/backend', 'run', 'dev'] },
-  { name: 'frontend', color: '\x1b[35m', args: ['--prefix', 'apps/frontend', 'start'] },
+  {
+    name: 'backend',
+    color: '\x1b[36m',
+    cmd: path.join(rootDir, 'apps', 'backend', 'node_modules', '.bin', `tsx${binExt}`),
+    args: ['watch', 'src/main.ts'],
+    cwd: path.join(rootDir, 'apps', 'backend'),
+  },
+  {
+    name: 'frontend',
+    color: '\x1b[35m',
+    cmd: path.join(rootDir, 'apps', 'frontend', 'node_modules', '.bin', `ng${binExt}`),
+    args: ['serve', '--host', '0.0.0.0', '--port', '4200'],
+    cwd: path.join(rootDir, 'apps', 'frontend'),
+  },
 ];
 
 const reset = '\x1b[0m';
@@ -22,11 +34,13 @@ function pipePrefixed(stream, prefix, target) {
     const lines = buffer.split(/\r?\n/);
     buffer = lines.pop() ?? '';
     for (const line of lines) {
-      target.write(`${prefix} ${line}\n`);
+      if (line.trim().length > 0) {
+        target.write(`${prefix} ${line}\n`);
+      }
     }
   });
   stream.on('end', () => {
-    if (buffer.length > 0) {
+    if (buffer.trim().length > 0) {
       target.write(`${prefix} ${buffer}\n`);
     }
   });
@@ -60,9 +74,10 @@ process.on('SIGTERM', () => shutdown(0));
 console.log('\x1b[32m[WorkLine]\x1b[0m Iniciando ambiente de desenvolvimento unificado (Ctrl+C encerra tudo)...');
 
 for (const svc of services) {
-  const child = spawn(npmCmd, svc.args, {
-    cwd: rootDir,
+  const child = spawn(svc.cmd, svc.args, {
+    cwd: svc.cwd,
     shell: isWin,
+    env: { ...process.env, FORCE_COLOR: '1' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 

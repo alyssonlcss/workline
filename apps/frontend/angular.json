@@ -23,12 +23,24 @@
               "pdfmake/build/pdfmake",
               "pdfmake/build/vfs_fonts"
             ]
-          }
+          },
+          "configurations": {
+            "production": {
+              "optimization": true,
+              "outputHashing": "all"
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
         },
         "serve": {
           "builder": "@angular/build:dev-server",
           "options": {
-            "buildTarget": "workline-frontend:build"
+            "buildTarget": "workline-frontend:build:development"
           }
         }
       }

@@ -14,6 +14,7 @@ O sistema utiliza automação de navegação (RPA) para baixar bases de dados op
 
 - `apps/backend/`: API em Node.js e orquestrador de automação. Responsável por iniciar a raspagem de dados em fontes externas, filtrar arquivos baixados (CSV), tratar regras e cálculos complexos de negócio e devolver os dados agregados prontos para consumo.
 - `apps/frontend/`: SPA (Single Page Application) em Angular. Consome a API, renderiza o dashboard dinâmico (gráficos e alertas) e fornece a interface para a geração e compartilhamento automático de PDFs em lote para Windows.
+- `apps/desktop/`: Launcher nativo em Python (`pywebview` + `pyvalhalla`) que abre o WorkLine em janela desktop WebView2, cria automaticamente o atalho na Área de Trabalho/Menu Iniciar e hospeda o motor offline de rotas do Ceará.
 
 ## 📊 Métricas e Cálculos
 
@@ -66,42 +67,32 @@ Desenhado para o analista e para a reunião de feedback com a equipe. É um apro
 - **NPM** (Node Package Manager)
 - Um navegador baseado em Chromium (Edge ou Google Chrome) para a execução do Puppeteer.
 
-## 🛠️ Instalação e Execução
+## 🛠️ Execução e Compilação (Fluxo Unificado)
 
-### Opção 1: Utilizando o script automatizado (Recomendado para Windows)
-Na raiz do projeto, execute o script `setup.bat`:
-```bat
-setup.bat
-```
+Todos os comandos são executados diretamente na **raiz do projeto**:
 
-#### O que o `setup.bat` faz automaticamente:
-1. **Verificação do Ambiente (Node.js)**: Verifica no sistema (em todas as variáveis de ambiente `PATH`) se o Node.js está instalado. Caso não encontre o Node.js, realiza o download automático e a instalação portátil da versão `v24.16.0` em `Documents/NodeJS`, configurando o `PATH` do usuário e da sessão de forma autônoma.
-2. **Instalação das Dependências**: Navega até as pastas `apps/backend` e `apps/frontend` e executa o `npm install` em cada uma, caso as dependências ainda não estejam instaladas.
-3. **Inicialização dos Servidores**: Utiliza o Windows Terminal (`wt.exe`) para abrir automaticamente duas abas separadas e iniciar os serviços simultaneamente:
-   - **Aba 1 (Backend)**: Executa `npm run dev` na porta `3000`.
-   - **Aba 2 (Frontend)**: Executa `npm start` na porta `4200`.
-
----
-
-### Opção 2: Execução Manual
-Se preferir executar e inspecionar manualmente, siga os passos em dois terminais distintos:
-
-#### Backend
-```bash
-cd apps/backend
-npm install
-# Preencha as variáveis de ambiente necessárias no arquivo .env
+### Desenvolvimento (hot-reload em 1 único terminal)
+```powershell
 npm run dev
 ```
+Inicia o backend e o frontend juntos com recarregamento automático e encerra ambos de forma limpa ao pressionar `Ctrl+C`.
 
-#### Frontend
-Em um novo terminal:
-```bash
-cd apps/frontend
-npm install
+### Compilação da Aplicação Portável
+```powershell
+npm run build
+```
+Compila o backend (bundle + bytecode `.jsc`), o frontend Angular e o launcher desktop (`.pyc`), gerando:
+- `dist-portable\WorkLine\` — aplicativo desktop pronto para execução local;
+- `dist-portable\WorkLine-Portable.zip` — pacote único portável para distribuição (na 1ª abertura, cria automaticamente o atalho **WorkLine** na Área de Trabalho e no Menu Iniciar).
+
+### Abrir o Aplicativo Desktop Portável
+```powershell
 npm start
 ```
-Após o build inicial, o aplicativo frontend estará acessível em `http://localhost:4200`.
+
+### Utilitários
+- **Reconstruir tiles rodoviários offline (somente Ceará):** `npm run routing:rebuild-ceara`
+- **Gerar chave de licença RSA-2048:** `npm run license:create`
 
 ---
 

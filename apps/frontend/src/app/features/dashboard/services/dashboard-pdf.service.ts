@@ -6,11 +6,10 @@ import type { GeneratedReport, ReportKpiInsight } from '../../../core/api/scanne
 import { TimelineSegment, buildTimelineSegments, extractTime, parseDt, tlFlexGrow, getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
 import { buildAnalyticTrendChartPdfBlock } from './analytic-pdf-chart.builder';
 
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const pdfMake = require('pdfmake/build/pdfmake');
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const pdfFonts = require('pdfmake/build/vfs_fonts');
-pdfMake.vfs = pdfFonts.pdfMake?.vfs ?? pdfFonts.vfs;
+import * as pdfMakeModule from 'pdfmake/build/pdfmake';
+import * as pdfFontsModule from 'pdfmake/build/vfs_fonts';
+const pdfMake: any = (pdfMakeModule as any).default ?? pdfMakeModule;
+pdfMake.vfs = (pdfFontsModule as any)?.pdfMake?.vfs ?? (pdfFontsModule as any)?.vfs ?? (pdfFontsModule as any)?.default?.vfs ?? pdfFontsModule;
 
 export interface PdfSection {
   report: GeneratedReport;

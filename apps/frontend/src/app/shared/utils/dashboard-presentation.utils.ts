@@ -1,4 +1,4 @@
-import { parseDt } from './timeline-segment.utils';
+import { buildTimelineSegments, parseDt } from './timeline-segment.utils';
 
 export interface DashboardChip {
   label: string;
@@ -133,7 +133,7 @@ export function getDashboardAlerts(kpi: string, ev: any): DashboardAlert[] {
     }
   };
 
-  const segments = require('./timeline-segment.utils').buildTimelineSegments(ev, false, false);
+  const segments = buildTimelineSegments(ev, false, false);
   const anomalySegments = segments.filter((s: any) => s.isAnomaly).map((s: any) => s.label);
   if (anomalySegments.length > 0) {
     const labelsStr = anomalySegments.join(', ');
