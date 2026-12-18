@@ -214,7 +214,7 @@ export function buildExecutionAndStatusCandidate(ctx: TeamPlanContext): Candidat
   const parts: string[] = [];
   if (tmrSecBelow && sc?.kpis.tmrSecundario != null) {
     const profileTag = tmrSec
-      ? ` — perfil ${tmrSec.profile === 'outlier' ? 'Outliers Pontuais' : 'Ritmo Crônico'} (mediana ${fmtBr(tmrSec.medianMin)} min; ${tmrSec.ordersAboveMeta}/${tmrSec.totalSecondaryOrders} OS >50m)`
+      ? ` — perfil ${tmrSec.profile === 'outlier' ? 'Picos Isolados' : 'Execução Lenta Contínua'} (mediana ${fmtBr(tmrSec.medianMin)} min; ${tmrSec.ordersAboveMeta}/${tmrSec.totalSecondaryOrders} OS >50m)`
       : '';
     const topCause = tmrSec?.topCauses[0]
       ? `; principal causa: ${tmrSec.topCauses[0].causa} (${tmrSec.topCauses[0].count} OS, méd. ${fmtBr(tmrSec.topCauses[0].avgTrMin)} min)`
@@ -242,7 +242,7 @@ export function buildExecutionAndStatusCandidate(ctx: TeamPlanContext): Candidat
   if (eficBelow || trExcede.length > 0 || trBaixo.length > 0 || tlCurto.length > 0) impactKpis.push('Eficiência');
   if (trExcede.length > 0 && sc?.kpiStatus.osDia === 'below') impactKpis.push('OS Dia');
 
-  const profileSuffix = tmrSec ? ` · ${tmrSec.profile === 'outlier' ? 'Outliers' : 'Crônico'}` : '';
+  const profileSuffix = tmrSec ? ` · ${tmrSec.profile === 'outlier' ? 'Picos Isolados' : 'Execução Lenta'}` : '';
   const title = tmrSecBelow && eficBelow
     ? `Tempo de Reparo Elevado (TMR Sec. ${fmtBr(sc?.kpis.tmrSecundario ?? 0)} min · Efic. ${fmtBr(sc?.kpis.eficiencia ?? 0)}%)`
     : tmrSecBelow

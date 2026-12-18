@@ -37,7 +37,7 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
   ];
 
   for (const a of analyses) {
-    const profileLabel = a.profile === 'outlier' ? 'Outliers Pontuais' : 'Ritmo Cronico';
+    const profileLabel = a.profile === 'outlier' ? 'Picos Isolados' : 'Execucao Lenta Continua';
     const outliersSuffix = a.outliersCount && a.outliersCount > 0
       ? ` (${a.outliersCount}/${a.totalSecondaryOrders} OS >2x med. · ${fmt(a.outliersPct ?? 0, 0)}%)`
       : '';
