@@ -26,7 +26,7 @@ import type { EnrichedIncidence, IncidenceTag, TmrSecundarioFlag, TmrSecundarioO
           <div class="tmr-sec-causes" *ngIf="a.topCauses && a.topCauses.length > 0">
             <span class="tmr-sec-causes-title">📌 Principais Causas Ofensoras (BT):</span>
             <span class="tmr-sec-cause-chip" *ngFor="let c of a.topCauses">
-              <strong>{{ c.causa }}</strong> · {{ c.count }} OS · méd. {{ c.avgTrMin | number:'1.1-1' }}m<ng-container *ngIf="c.avgTempoPadraoMin"> (padrão {{ c.avgTempoPadraoMin | number:'1.0-0' }}m)</ng-container>
+              <strong>{{ c.causa }}</strong> · {{ c.count }} OS · méd. {{ c.avgTrMin | number:'1.1-1' }}m
             </span>
           </div>
 
@@ -36,7 +36,7 @@ import type { EnrichedIncidence, IncidenceTag, TmrSecundarioFlag, TmrSecundarioO
                 <span class="tmr-sec-os">OS {{ o.nr_ordem }}</span>
                 <span class="tmr-sec-date">{{ o.date_ref }}</span>
                 <span class="tmr-sec-causa">{{ o.causa }}</span>
-                <span class="tmr-badge tmr-badge--danger">TR {{ o.tr_sec_min | number:'1.0-0' }} min<ng-container *ngIf="o.tempo_padrao_min"> / padrão {{ o.tempo_padrao_min | number:'1.0-0' }}m</ng-container></span>
+                <span class="tmr-badge tmr-badge--danger">TR {{ o.tr_sec_min | number:'1.0-0' }} min</span>
                 <span class="tmr-badge tmr-badge--info" *ngIf="o.no_local && o.liberada">🕒 {{ o.no_local }}→{{ o.liberada }}</span>
                 <ng-container *ngFor="let t of openviewTags(a.team, o)">
                   <span class="tmr-badge" [ngClass]="tagClass(t)">{{ t.label }}</span>
@@ -109,7 +109,7 @@ export class TmrSecundarioDetailComponent {
 
   flagLabel(flag: TmrSecundarioFlag, order: TmrSecundarioOrderEvidence): string {
     switch (flag) {
-      case 'estouro_padrao': return 'Estouro vs Padrão';
+      case 'estouro_padrao': return 'Acima da Ref.';
       case 'tr_critico': return 'TR > 2× Meta';
       case 'possivel_apontamento': return 'Possível Apontamento';
       case 'improdutiva_bt': return 'IMP';

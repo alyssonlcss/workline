@@ -1723,7 +1723,8 @@ type SavedFilterState = {
                       <span class="rpt-action-score" *ngIf="plan.currentScore != null">{{ plan.currentScore | number:'1.1-1' }} / {{ plan.targetScore ?? 100 }} pts</span>
                       <span class="rpt-action-gain" *ngIf="plan.potentialGainPts && plan.potentialGainPts > 0">+{{ plan.potentialGainPts | number:'1.1-1' }} pts recuperáveis</span>
                     </div>
-                    <div class="rpt-action-focus" *ngIf="plan.primaryBottleneck">🎯 Foco nº 1: <strong>{{ plan.primaryBottleneck }}</strong></div>
+                    <div class="rpt-action-focus" *ngIf="plan.primaryBottleneck">🎯 Foco nº 1: <strong>{{ plan.primaryBottleneck }}</strong><span class="rpt-badge" *ngIf="plan.trendLabel" [class.rpt-badge--good]="plan.trendStatus === 'improving'" [class.rpt-badge--danger]="plan.trendStatus === 'worsening'" style="margin-left:6px">{{ plan.trendLabel }}</span></div>
+                    <div class="rpt-action-meta-intel" *ngIf="plan.quickWinSummary || plan.peerBenchmark || plan.weekdayPattern" style="display:flex;flex-direction:column;gap:3px;margin-top:5px;padding:6px 8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;font-size:11px;color:#334155"><div *ngIf="plan.quickWinSummary"><strong style="color:#15803d">🎯 Atalho:</strong> {{ plan.quickWinSummary }}</div><div *ngIf="plan.peerBenchmark"><strong style="color:#1d4ed8">📊 Referência:</strong> {{ plan.peerBenchmark }}</div><div *ngIf="plan.weekdayPattern"><strong style="color:#c2410c">📅 Padrão:</strong> {{ plan.weekdayPattern }}</div></div>
                   </div>
                   <div class="rpt-action-items" *ngIf="plan.items && plan.items.length > 0; else legacyActionPlan">
                     <div class="rpt-action-item" *ngFor="let it of plan.items" [class.rpt-action-item--crit]="it.severity === 'critico'">

@@ -141,7 +141,7 @@ export function enrichOsDiaEvidence(orders: OsDiaOrderEvidence[], team?: string,
             const hdPct = ev.hd_total_min > 0
               ? Math.round(trEfetivo / ev.hd_total_min * 10000) / 100
               : ev.hd_pct_tr;
-            alertTexts[flag] = `esta OS apresentou TR Ordem: ${ev.tr_ordem_min} min${intervalNote} — ${hdPct}% da jornada de ${ev.hd_total_min} min, acima do limite de 20%. Tempo previsto no M300: ${ev.tempo_padrao_min !== undefined ? ev.tempo_padrao_min + ' min' : 'não cadastrado'}. Uma OS com atendimento muito longo reduz a capacidade de realizar outros chamados no dia.${getAvgText(team, globalAverages, 'tr_ordem')}`;
+            alertTexts[flag] = `esta OS registrou TR Ordem: ${ev.tr_ordem_min} min${intervalNote} — ${hdPct}% da jornada de ${ev.hd_total_min} min, acima do limite de 20%. Avaliar se houve espera por material/apoio ou demora para liberar no E-order após a conclusão segura.${getAvgText(team, globalAverages, 'tr_ordem')}`;
             break;
           }
           case 'tr_alto': {
@@ -162,7 +162,7 @@ export function enrichOsDiaEvidence(orders: OsDiaOrderEvidence[], team?: string,
             const hdPct = ev.hd_total_min > 0
               ? Math.round(trEfetivo / ev.hd_total_min * 10000) / 100
               : ev.hd_pct_tr;
-            alertTexts[flag] = `esta OS apresentou TR Ordem: ${ev.tr_ordem_min} min${intervalNote} — ${hdPct}% da jornada de ${ev.hd_total_min} min, acima do limite de 20%. Tempo previsto no M300: ${ev.tempo_padrao_min !== undefined ? ev.tempo_padrao_min + ' min' : 'não cadastrado'}. Uma OS com atendimento muito longo reduz a capacidade de realizar outros chamados no dia.${getAvgText(team, globalAverages, 'tr_ordem')}`;
+            alertTexts[flag] = `esta OS registrou TR Ordem: ${ev.tr_ordem_min} min${intervalNote} — ${hdPct}% da jornada de ${ev.hd_total_min} min, acima do limite de 20%. Avaliar se houve espera por material/apoio ou demora para liberar no E-order após a conclusão segura.${getAvgText(team, globalAverages, 'tr_ordem')}`;
             break;
           }
           case 'tl_excede_hd':
@@ -336,7 +336,7 @@ export function enrichEficienciaEvidence(
             const hdPct = ev.hd_total_min > 0
               ? Math.round(trEfetivo / ev.hd_total_min * 10000) / 100
               : ev.hd_pct_tr;
-            alertTexts[flag] = `esta OS apresentou TR Ordem: ${ev.tr_ordem_min} min${intervalNote} — ${hdPct}% da jornada de ${ev.hd_total_min} min, acima do limite de 20%. Tempo previsto no M300: ${ev.tempo_padrao_min !== undefined ? ev.tempo_padrao_min + ' min' : 'não cadastrado'}. Uma OS com atendimento muito longo reduz a capacidade de realizar outros chamados no dia.`;
+            alertTexts[flag] = `esta OS registrou TR Ordem: ${ev.tr_ordem_min} min${intervalNote} — ${hdPct}% da jornada de ${ev.hd_total_min} min, acima do limite de 20%. Avaliar se houve espera por material/apoio ou demora para liberar no E-order após a conclusão segura.`;
             break;
           }
           case 'tempo_padrao_vazio':
@@ -400,7 +400,7 @@ export function enrichUtilizacaoEvidence(orders: UtilizacaoOrderEvidence[], team
             const hdPct = ev.hd_total_min > 0
               ? Math.round(trEfetivo / ev.hd_total_min * 10000) / 100
               : ev.hd_pct_tr;
-            alertTexts[flag] = `esta OS apresentou TR Ordem: ${ev.tr_ordem_min} min${intervalNote} — ${hdPct}% da jornada de ${ev.hd_total_min} min, acima do limite de 20%. Tempo previsto no M300: ${ev.tempo_padrao_min !== undefined ? ev.tempo_padrao_min + ' min' : 'não cadastrado'}. Uma OS com atendimento muito longo reduz a capacidade de realizar outros chamados no dia.${getAvgText(team, globalAverages, 'tr_ordem')}`;
+            alertTexts[flag] = `esta OS registrou TR Ordem: ${ev.tr_ordem_min} min${intervalNote} — ${hdPct}% da jornada de ${ev.hd_total_min} min, acima do limite de 20%. Avaliar se houve espera por material/apoio ou demora para liberar no E-order após a conclusão segura.${getAvgText(team, globalAverages, 'tr_ordem')}`;
             break;
           }
           case 'temp_prep_alto': {

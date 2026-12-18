@@ -261,7 +261,7 @@ export class PostDownloadReportService {
     const teamScorecard = buildTeamScorecard(filtered.deslocamentos, kpis);
     const actionPlan = buildActionPlans(
       teamMetrics, kpis, deviationInsights.teamBreakdown, osDiaAnalysis, utilizacaoAnalysis, eficienciaAnalysis,
-      tmeImpAnalysis, primeiroLoginAnalysis, primeiroDeslocAnalysis, retornoBaseAnalysis, teamScorecard, taskTimeAnalytics.byTeam, tmrSecAnalysis,
+      tmeImpAnalysis, primeiroLoginAnalysis, primeiroDeslocAnalysis, retornoBaseAnalysis, teamScorecard, taskTimeAnalytics.byTeam, tmrSecAnalysis, filtered.resolvedTeams,
     );
     const executiveSummary = buildExecutiveSummary(
       kpis, teamScorecard, osDiaAnalysis, utilizacaoAnalysis, actionPlan,

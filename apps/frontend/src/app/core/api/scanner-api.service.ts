@@ -104,6 +104,7 @@ export interface ReportActionPlanItem {
 export interface ReportActionPlan {
   team: string; issues: string[]; recommendations: string[]; currentScore?: number; targetScore?: number;
   potentialGainPts?: number; rankPosition?: number; totalTeams?: number; primaryBottleneck?: string; items?: ReportActionPlanItem[];
+  quickWinSummary?: string; peerBenchmark?: string; trendStatus?: 'improving' | 'worsening' | 'stable'; trendLabel?: string; weekdayPattern?: string;
 }
 
 export interface DespachoIncidence {

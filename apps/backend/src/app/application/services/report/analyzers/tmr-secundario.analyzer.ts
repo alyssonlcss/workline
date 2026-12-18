@@ -178,7 +178,7 @@ export function analyzeTmrSecundario(deslocRows: CsvRow[], kpis: KpiInsight[], l
       if (tpVal !== null && Number.isFinite(tpVal) && tpVal > 0 && trSec > tpVal) {
         flags.push('estouro_padrao');
         countEstouroPadrao += 1;
-        alertTexts.estouro_padrao = `Reparo de ${round1(trSec)} min superou o Tempo Padrão M300 (${round1(tpVal)} min) em +${round1(trSec - tpVal)} min.`;
+        alertTexts.estouro_padrao = `Tempo registrado (${round1(trSec)} min) acima da referência histórica da atividade — verificar logística/material, apoio ou demora na liberação no E-order (preservando sempre a execução segura).`;
       }
       if (trSec > TMR_SEC_CRITICO) {
         flags.push('tr_critico');

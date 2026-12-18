@@ -8,6 +8,7 @@ import {
   formatRecurrence,
   lostPts,
 } from './action-plan-intelligence.helper.js';
+import { classifyGapTier } from './action-plan-enrichment.helper.js';
 
 function hasFlag(flags: readonly string[] | undefined, flag: string): boolean {
   return Array.isArray(flags) && flags.includes(flag);
@@ -230,7 +231,7 @@ export function buildExecutionAndStatusCandidate(ctx: TeamPlanContext): Candidat
   if (trExcede.length > 0) {
     const worst = [...trExcede].sort((a, b) => (b.tr_ordem_min ?? 0) - (a.tr_ordem_min ?? 0))[0];
     parts.push(
-      `${trExcede.length} OS com reparo acima de 20% da jornada (crítica OS ${worst.nr_ordem ?? '—'}: ${round2(worst.tr_ordem_min ?? 0)} min${worst.tempo_padrao_min ? ` vs padrão ${round2(worst.tempo_padrao_min)} min` : ''})`,
+      `${trExcede.length} OS com atendimento acima de 20% da jornada (crítica OS ${worst.nr_ordem ?? '—'}: ${round2(worst.tr_ordem_min ?? 0)} min)`,
     );
   }
   if (trBaixo.length > 0 || tlCurto.length > 0) {
@@ -243,30 +244,35 @@ export function buildExecutionAndStatusCandidate(ctx: TeamPlanContext): Candidat
   if (trExcede.length > 0 && sc?.kpiStatus.osDia === 'below') impactKpis.push('OS Dia');
 
   const profileSuffix = tmrSec ? ` · ${tmrSec.profile === 'outlier' ? 'Picos Isolados' : 'Execução Lenta'}` : '';
+  const gapTier = tmrSecBelow && sc?.kpis.tmrSecundario != null
+    ? classifyGapTier(sc.kpis.tmrSecundario, 50, 'lower-is-better')
+    : 'direcionado';
   const title = tmrSecBelow && eficBelow
-    ? `Tempo de Reparo Elevado (TMR Sec. ${fmtBr(sc?.kpis.tmrSecundario ?? 0)} min · Efic. ${fmtBr(sc?.kpis.eficiencia ?? 0)}%)`
+    ? `Gestão de Atendimento em Campo (TMR Sec. ${fmtBr(sc?.kpis.tmrSecundario ?? 0)} min · Efic. ${fmtBr(sc?.kpis.eficiencia ?? 0)}%)`
     : tmrSecBelow
-      ? `TMR Secundário Acima da Meta (${fmtBr(sc?.kpis.tmrSecundario ?? 0)} vs ≤50 min${profileSuffix})`
+      ? `${gapTier === 'ajuste_fino' ? 'Ajuste Fino no TMR Secundário' : 'TMR Secundário Acima da Meta'} (${fmtBr(sc?.kpis.tmrSecundario ?? 0)} vs ≤50 min${profileSuffix})`
       : eficBelow
-        ? `Baixa Eficiência de Execução (${fmtBr(sc?.kpis.eficiencia ?? 0)}% vs 100%)`
-        : 'Distorção de Apontamento em Tempos de Reparo (TR/TL)';
+        ? `Eficiência Operacional Abaixo da Meta (${fmtBr(sc?.kpis.eficiencia ?? 0)}% vs 100%)`
+        : 'Distorção de Apontamento de Status (TR/TL)';
 
   const gapMin = sc?.kpis.tmrSecundario != null ? round1(Math.max(0.1, sc.kpis.tmrSecundario - 50)) : 0;
-  const tmrActionLead = tmrSec?.profile === 'outlier'
-    ? `Auditar os ${tmrSec.outliersCount > 0 ? `${tmrSec.outliersCount} picos acima de 2× a mediana` : 'picos acima de 50 min'} (em especial OS ${tmrSec.flaggedOrders[0]?.nr_ordem ?? 'críticas'}${tmrSec.summary.countIntervaloNoReparo > 0 ? ' e intervalos abertos durante reparo' : ''}) para cortar ${fmtBr(gapMin)} min/OS na média`
-    : `Reduzir em ${fmtBr(gapMin)} min/OS o tempo médio de reparo nas ordens secundárias (foco em ${tmrSec?.topCauses[0]?.causa ?? 'causas recorrentes'} para atingir ≤50 min)`;
+  const tmrActionLead = gapTier === 'ajuste_fino'
+    ? `Ajuste fino de processo (falta apenas ${fmtBr(gapMin)} min/OS): eliminar demoras pós-reparo na liberação do E-order e revisar preparação de material na viatura, mantendo 100% da execução segura`
+    : tmrSec?.profile === 'outlier'
+      ? `Auditar os ${tmrSec.outliersCount > 0 ? `${tmrSec.outliersCount} picos acima de 2× a mediana` : 'picos acima de 50 min'} (em especial OS ${tmrSec.flaggedOrders[0]?.nr_ordem ?? 'críticas'}${tmrSec.summary.countIntervaloNoReparo > 0 ? ' e intervalos abertos durante atendimento' : ''}) para identificar gargalos de logística, material ou apoio (sem apressar a execução segura)`
+      : `Atacar gargalos de logística, preparação de material, apoio em campo e liberação imediata no E-order nas causas recorrentes (${tmrSec?.topCauses[0]?.causa ?? 'serviços BT'}) para reduzir ${fmtBr(gapMin)} min/OS preservando integralmente a segurança`;
 
   return {
     title,
     owner: 'Supervisor / Equipe',
-    severity: pts >= 10 ? 'critico' : pts >= 5 ? 'alto' : 'moderado',
+    severity: gapTier === 'ajuste_fino' && pts < 5 ? 'moderado' : pts >= 10 ? 'critico' : pts >= 5 ? 'alto' : 'moderado',
     recurrence: tmrSec ? `${tmrSec.ordersAboveMeta}/${tmrSec.totalSecondaryOrders} OS >50m` : trExcede.length + trBaixo.length + tlCurto.length > 0 ? `${trExcede.length + trBaixo.length + tlCurto.length} OS flagadas` : `${ctx.workedDays} dia(s)`,
     pointsLost: pts,
     impactKpis,
     diagnosis: `${parts.join('; ')}.`,
-    action: `${tmrSecBelow ? tmrActionLead : 'Auditar OS com estouro frente ao Tempo Padrão'} e exigir marcação em tempo real de "A Caminho" → "No Local" → "Liberada"${pts > 0 ? ` (+${fmtBr(pts)} pts no Score)` : ''}.`,
+    action: `${tmrSecBelow ? tmrActionLead : 'Auditar gargalos de material/apoio nas OS mais longas'} e garantir marcação em tempo real de "A Caminho" → "No Local" → "Liberada" assim que concluir o serviço com segurança${pts > 0 ? ` (+${fmtBr(pts)} pts no Score)` : ''}.`,
     weightScore: pts * 12 + trExcede.length * 6,
-    bottleneckLabel: tmrSecBelow ? 'Tempo de Reparo (TMR Secundário)' : 'Eficiência & Apontamento de Reparo',
+    bottleneckLabel: tmrSecBelow ? 'Logística & Liberação (TMR Secundário)' : 'Eficiência & Apontamento de Status',
   };
 }
 

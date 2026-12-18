@@ -33,6 +33,7 @@ import {
   buildImprodutivaCandidate,
   buildM300ConfigCandidate,
 } from './action-plan-candidates.helper.js';
+import { computeActionPlanEnrichment } from './action-plan-enrichment.helper.js';
 
 export function buildActionPlans(
   teamMetrics: TeamMetricSummary[],
@@ -48,6 +49,7 @@ export function buildActionPlans(
   teamScorecard: TeamKpiScorecard[] = [],
   taskTimeByTeam: Map<string, TeamTaskTimeBreakdown> = new Map(),
   tmrSecAnalysis: TmrSecundarioTeamAnalysis[] = [],
+  resolvedTeams?: Map<string, { base: string; teamType: 'propria' | 'parceira' }>,
 ): TeamActionPlan[] {
   const deviationMap = new Map(teamDeviations.map((item) => [item.team, item.deviations]));
   const osDiaMap = new Map(osDiaAnalysis.map((a) => [a.team, a]));
@@ -187,6 +189,18 @@ export function buildActionPlans(
         )
       : round1(items.reduce((s, it) => s + it.pointsLost, 0));
 
+    const offendingDates: string[] = [
+      ...(ctx.osDia?.flaggedOrders ?? []).map((o) => o.date_ref),
+      ...(ctx.util?.flaggedOrders ?? []).map((o) => o.date_ref),
+      ...(ctx.tme?.flaggedOrders ?? []).map((o) => o.date_ref),
+      ...(ctx.tmrSec?.flaggedOrders ?? []).map((o) => o.date_ref),
+      ...(ctx.login?.flaggedDays ?? []).map((d) => d.date_ref),
+      ...(ctx.desloc?.flaggedDays ?? []).map((d) => d.date_ref),
+      ...(ctx.retorno?.flaggedDays ?? []).map((d) => d.date_ref),
+    ].filter(Boolean);
+
+    const enrichment = computeActionPlanEnrichment(team, sc, teamScorecard, kpis, offendingDates, resolvedTeams);
+
     plans.push({
       team,
       currentScore: sc?.score,
@@ -195,6 +209,7 @@ export function buildActionPlans(
       rankPosition: sc?.classificacao,
       totalTeams,
       primaryBottleneck: topCandidates[0].bottleneckLabel,
+      ...enrichment,
       items,
       issues: items.map((it) => `${it.title}: ${it.diagnosis}`),
       recommendations: items.map((it) => `[${it.owner}] ${it.action}`),

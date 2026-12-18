@@ -110,8 +110,8 @@ export interface TeamActionPlan {
   potentialGainPts?: number;
   rankPosition?: number;
   totalTeams?: number;
-  primaryBottleneck?: string;
-  items?: ActionPlanItem[];
+  primaryBottleneck?: string; items?: ActionPlanItem[];
+  quickWinSummary?: string; peerBenchmark?: string; trendStatus?: 'improving' | 'worsening' | 'stable'; trendLabel?: string; weekdayPattern?: string;
 }
 
 export interface DespachoIncidence {

@@ -231,8 +231,30 @@ export function buildActionPlansPdfBlocks(
         text: [
           { text: 'Foco Principal: ', bold: true, fontSize: 7, color: c.gray },
           { text: plan.primaryBottleneck, bold: true, fontSize: 7, color: c.dark },
+          ...(plan.trendLabel ? [{ text: `   •   ${plan.trendLabel.replace(/^[📈📉]\s*/, '')}`, bold: true, fontSize: 6.8, color: plan.trendStatus === 'improving' ? '#15803d' : c.red }] : []),
         ],
-        margin: [0, 0, 0, 5],
+        margin: [0, 0, 0, 3],
+      });
+    }
+    if (plan.quickWinSummary) {
+      cardStack.push({
+        text: [{ text: 'Atalho 100 pts: ', bold: true, color: '#15803d' }, { text: plan.quickWinSummary, color: c.dark }],
+        fontSize: 6.7,
+        margin: [0, 0, 0, 1.5],
+      });
+    }
+    if (plan.peerBenchmark) {
+      cardStack.push({
+        text: [{ text: 'Referencia da Base: ', bold: true, color: c.blue }, { text: plan.peerBenchmark, color: c.dark }],
+        fontSize: 6.7,
+        margin: [0, 0, 0, 1.5],
+      });
+    }
+    if (plan.weekdayPattern) {
+      cardStack.push({
+        text: [{ text: 'Padrao Semanal: ', bold: true, color: '#c2410c' }, { text: plan.weekdayPattern, color: c.dark }],
+        fontSize: 6.7,
+        margin: [0, 0, 0, 4],
       });
     }
 

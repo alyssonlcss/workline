@@ -17,7 +17,7 @@ function flagBadgeStyle(flag: TmrSecundarioFlag, o: TmrSecundarioOrderEvidence):
     case 'possivel_apontamento':
       return { label: 'Possivel Apontamento', color: '#b91c1c', bg: '#fef2f2' };
     case 'estouro_padrao':
-      return { label: 'Estouro vs Padrao', color: '#b91c1c', bg: '#fef2f2' };
+      return { label: 'Acima da Ref.', color: '#b91c1c', bg: '#fef2f2' };
   }
 }
 
@@ -61,7 +61,7 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
           { text: 'Principais Causas Ofensoras (BT): ', bold: true, color: c.dark },
           {
             text: a.topCauses
-              .map((cs) => `${cs.causa} (${cs.count} OS · med. ${fmt(cs.avgTrMin, 1)}m${cs.avgTempoPadraoMin ? ` / padrao ${fmt(cs.avgTempoPadraoMin, 0)}m` : ''})`)
+              .map((cs) => `${cs.causa} (${cs.count} OS · med. ${fmt(cs.avgTrMin, 1)}m)`)
               .join('  ·  '),
             color: c.gray,
           },
@@ -76,7 +76,7 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
         { text: `OS ${o.nr_ordem}`, bold: true, color: c.dark },
         { text: ` (${o.date_ref})`, color: c.gray },
         { text: ` — ${o.causa}`, bold: true, color: c.dark },
-        { text: `   [TR ${fmt(o.tr_sec_min, 0)} min${o.tempo_padrao_min ? ` / padrao ${fmt(o.tempo_padrao_min, 0)}m` : ''}]`, bold: true, color: c.red },
+        { text: `   [TR ${fmt(o.tr_sec_min, 0)} min]`, bold: true, color: c.red },
       ];
       if (o.no_local && o.liberada) {
         headerRuns.push({ text: `   ${o.no_local}->${o.liberada}`, color: c.blue });
