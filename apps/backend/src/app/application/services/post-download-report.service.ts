@@ -108,7 +108,8 @@ export class PostDownloadReportService {
     const globalAverages = buildGlobalAverages(filtered.teamFilteredDeslocamentos, filtered.resolvedTeams, config);
     const kpis = buildKpiInsightsFromDesloc(filtered.deslocamentos);
     const allTeamsFiltered = this.applyTeamFilters({ deslocamentos, desvios: [] }, { dates: params.reportFilters?.dates, includeExtraTags: params.reportFilters?.includeExtraTags });
-    const globalAvgByKpi = new Map(buildKpiInsightsFromDesloc(allTeamsFiltered.deslocamentos).map((g) => [normalizeToken(g.kpi), g.average]));
+    const allEligibleDesloc = applyEligibilityFilter(allTeamsFiltered.deslocamentos, [], false, 30).deslocamentos;
+    const globalAvgByKpi = new Map(buildKpiInsightsFromDesloc(allEligibleDesloc).map((g) => [normalizeToken(g.kpi), g.average]));
     for (const kpi of kpis) { const gAvg = globalAvgByKpi.get(normalizeToken(kpi.kpi)); if (gAvg !== undefined) kpi.average = gAvg; }
 
     // Attach per-day trend (computed from desloc rows) to each KPI insight
