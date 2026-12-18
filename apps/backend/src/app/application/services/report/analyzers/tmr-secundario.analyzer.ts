@@ -47,6 +47,8 @@ export interface TmrSecundarioTeamAnalysis {
   totalSecondaryOrders: number;
   ordersAboveMeta: number;
   pctAboveMeta: number;
+  outliersCount: number;
+  outliersPct: number;
   topCauses: TmrSecundarioCauseSummary[];
   flaggedOrders: TmrSecundarioOrderEvidence[];
   summary: {
@@ -224,6 +226,8 @@ export function analyzeTmrSecundario(deslocRows: CsvRow[], kpis: KpiInsight[]): 
     if (allTrValues.length === 0) continue;
 
     const medianMin = round1(computeMedian(allTrValues));
+    const outlierCutoff = Math.max(meta, medianMin * 2);
+    const outliersCount = allTrValues.filter((v) => v > outlierCutoff).length;
     const topCauses: TmrSecundarioCauseSummary[] = [...causeMap.entries()]
       .sort((a, b) => b[1].excessMin - a[1].excessMin)
       .slice(0, 3)
@@ -247,6 +251,8 @@ export function analyzeTmrSecundario(deslocRows: CsvRow[], kpis: KpiInsight[]): 
       totalSecondaryOrders: allTrValues.length,
       ordersAboveMeta,
       pctAboveMeta: round1((ordersAboveMeta / allTrValues.length) * 100),
+      outliersCount,
+      outliersPct: round1((outliersCount / allTrValues.length) * 100),
       topCauses,
       flaggedOrders: flagged.slice(0, 8),
       summary: {

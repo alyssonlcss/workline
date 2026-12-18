@@ -38,6 +38,9 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
 
   for (const a of analyses) {
     const profileLabel = a.profile === 'outlier' ? 'Outliers Pontuais' : 'Ritmo Cronico';
+    const outliersSuffix = a.outliersCount && a.outliersCount > 0
+      ? ` (${a.outliersCount}/${a.totalSecondaryOrders} OS >2x med. · ${fmt(a.outliersPct ?? 0, 0)}%)`
+      : '';
     const profileColor = a.profile === 'outlier' ? '#c2410c' : c.red;
 
     const stack: any[] = [
@@ -45,7 +48,7 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
         text: [
           { text: a.team, bold: true, fontSize: 8.5, color: c.dark },
           { text: `   TMR Sec. ${fmt(a.tmrSecundarioValue, 1)} min (+${fmt(a.gap, 1)}m)`, bold: true, fontSize: 7.5, color: c.red },
-          { text: `   •   ${profileLabel} (Mediana ${fmt(a.medianMin, 1)}m)`, bold: true, fontSize: 7.2, color: profileColor },
+          { text: `   •   ${profileLabel}${outliersSuffix} · Mediana ${fmt(a.medianMin, 1)}m`, bold: true, fontSize: 7.2, color: profileColor },
           { text: `   •   ${a.workedDays}d · ${a.ordersAboveMeta}/${a.totalSecondaryOrders} OS >50m (${fmt(a.pctAboveMeta, 0)}%)`, fontSize: 7, color: c.blue },
         ],
         margin: [0, 0, 0, 4],

@@ -72,7 +72,7 @@ export interface TmrSecundarioOrderEvidence {
 export interface TmrSecundarioTeamAnalysis {
   team: string; tmrSecundarioValue: number; medianMin: number; metaTarget: number; gap: number;
   profile: 'outlier' | 'cronico'; workedDays: number;
-  totalSecondaryOrders: number; ordersAboveMeta: number; pctAboveMeta: number;
+  totalSecondaryOrders: number; ordersAboveMeta: number; pctAboveMeta: number; outliersCount?: number; outliersPct?: number;
   topCauses: TmrSecundarioCauseSummary[]; flaggedOrders: TmrSecundarioOrderEvidence[];
   summary: { countEstouroPadrao: number; countTrCritico: number; countPossivelApontamento: number; countImprodutivaBt: number; countIntervaloNoReparo: number; countMultiEquipe: number };
 }

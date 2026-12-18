@@ -16,8 +16,9 @@ import type { EnrichedIncidence, IncidenceTag, TmrSecundarioFlag, TmrSecundarioO
           <div class="tmr-sec-head">
             <span class="tmr-sec-team">{{ a.team }}</span>
             <span class="tmr-badge tmr-badge--danger">TMR Sec. {{ a.tmrSecundarioValue | number:'1.1-1' }} min (+{{ a.gap | number:'1.1-1' }}m)</span>
-            <span class="tmr-badge" [class.tmr-badge--warn]="a.profile === 'outlier'" [class.tmr-badge--danger]="a.profile === 'cronico'">
-              {{ a.profile === 'outlier' ? '⚡ Outliers Pontuais' : '🔁 Ritmo Crônico' }} · Mediana {{ a.medianMin | number:'1.1-1' }}m
+            <span class="tmr-badge" [class.tmr-badge--warn]="a.profile === 'outlier'" [class.tmr-badge--danger]="a.profile === 'cronico'"
+                  title="OS acima do dobro da mediana da equipe (picos fora da curva que distorcem a média)">
+              {{ a.profile === 'outlier' ? '⚡ Outliers Pontuais' : '🔁 Ritmo Crônico' }}<ng-container *ngIf="a.outliersCount != null && a.outliersCount > 0"> ({{ a.outliersCount }}/{{ a.totalSecondaryOrders }} OS &gt;2× med. · {{ a.outliersPct ?? 0 | number:'1.0-0' }}%)</ng-container> · Mediana {{ a.medianMin | number:'1.1-1' }}m
             </span>
             <span class="tmr-badge tmr-badge--info">📅 {{ a.workedDays }}d · {{ a.ordersAboveMeta }}/{{ a.totalSecondaryOrders }} OS &gt;50m ({{ a.pctAboveMeta | number:'1.0-0' }}%)</span>
           </div>
