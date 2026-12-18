@@ -197,7 +197,7 @@ export function buildActionPlans(
       ...(ctx.login?.flaggedDays ?? []).map((d) => d.date_ref),
       ...(ctx.desloc?.flaggedDays ?? []).map((d) => d.date_ref),
       ...(ctx.retorno?.flaggedDays ?? []).map((d) => d.date_ref),
-    ].filter(Boolean);
+    ].filter((d): d is string => Boolean(d));
 
     const enrichment = computeActionPlanEnrichment(team, sc, teamScorecard, kpis, offendingDates, resolvedTeams);
 
