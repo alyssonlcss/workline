@@ -3,7 +3,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { Buffer } from 'node:buffer';
 import { join } from 'node:path';
-
 import { parse as parseCsv } from 'csv-parse/sync';
 
 import type { Environment } from '../../infrastructure/config/env.js';
@@ -25,6 +24,7 @@ import { buildCrossedInsights } from './report/builders/crossed-insights.builder
 import { buildActionPlans } from './report/builders/action-plans.builder.js';
 import { buildTeamScorecard } from './report/builders/team-scorecard.builder.js';
 import { buildTaskTimeAnalysis, computeTaskTimeAnalytics } from './report/builders/tasktime.helper.js';
+import { attachTmrSecundarioTrends } from './report/builders/tmr-secundario.helper.js';
 import { applyEligibilityFilter } from './report/builders/eligibility-filter.helper.js';
 import { buildExecutiveSummary } from './report/builders/executive-summary.builder.js';
 import { buildMarkdownReport } from './report/builders/markdown.builder.js';
@@ -41,8 +41,7 @@ import { buildRecurrentWarnings } from './report/analyzers/recurrent-warnings.an
 import { analyzeExcessiveImp } from './report/analyzers/excessive-imp.analyzer.js';
 
 type CsvRow = Record<string, string>;
-type TeamType = 
-'propria' | 'parceira';
+type TeamType = 'propria' | 'parceira';
 
 export class PostDownloadReportService {
   public constructor(private readonly environment: Environment) {}
@@ -157,6 +156,7 @@ export class PostDownloadReportService {
       if (taskTimeAnalytics.trendByBase.length > 0) taskTimeKpi.dailyTrendByBase = taskTimeAnalytics.trendByBase;
       if (taskTimeAnalytics.perTeamDailyData.length > 0) taskTimeKpi.perTeamDailyData = taskTimeAnalytics.perTeamDailyData;
     }
+    attachTmrSecundarioTrends(kpis, filtered.deslocamentos, filtered.resolvedTeams);
 
     const retornoBaseAvg = kpis.find((k) => normalizeToken(k.kpi) === normalizeToken('Retorno Base'))?.average ?? 0;
     const tempSemOs = calculateTempPrepSemOs(filtered.deslocamentos, retornoBaseAvg);

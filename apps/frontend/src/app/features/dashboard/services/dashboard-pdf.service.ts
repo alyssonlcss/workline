@@ -634,7 +634,7 @@ export class DashboardPdfService {
 
     // KPI sections
     report.kpis.filter((kpi) => kpi.topTeams.length > 0 || kpi.opportunityTeams.length > 0).forEach((kpi) => {
-      const dec = ['OS Dia', 'Eficiência', 'Utilização', 'TaskTime'].includes(kpi.kpi) ? 1 : 0;
+      const dec = ['OS Dia', 'Eficiência', 'Utilização', 'TaskTime', 'TMR Secundário'].includes(kpi.kpi) ? 1 : 0;
       const dirUp = kpi.direction === 'higher-is-better';
       const suffix = kpi.kpi === 'Eficiência' || kpi.kpi === 'Utilização' || kpi.kpi === 'TaskTime' ? '%' : '';
 
@@ -1683,7 +1683,7 @@ export class DashboardPdfService {
     // Macro KPIs
     const totalTeamsCount = es?.totalTeams ?? report.teamScorecard?.length ?? 0;
     report.kpis.forEach((kpi) => {
-      const dec = ['OS Dia', 'Eficiência', 'Utilização', 'TaskTime'].includes(kpi.kpi) ? 1 : 0;
+      const dec = ['OS Dia', 'Eficiência', 'Utilização', 'TaskTime', 'TMR Secundário'].includes(kpi.kpi) ? 1 : 0;
       const suffix = kpi.kpi === 'Eficiência' || kpi.kpi === 'Utilização' || kpi.kpi === 'TaskTime' ? '%' : '';
       const dirUp = kpi.direction === 'higher-is-better';
       const kpiDesc = getKpiDescription(kpi.kpi);
@@ -1762,7 +1762,7 @@ export class DashboardPdfService {
             td(`${t.classificacao ?? index + 1}º`),
             td(t.team, { bold: true, alignment: 'left' as const }),
             td(`${t.diasTrabalhados ?? '-'}`, { alignment: 'center' as const }),
-            td(`${fmt(t.score, 1)} pts`, { bold: true, color: t.score >= 75 ? BLUE : t.score >= 55 ? '#d97706' : RED, alignment: 'center' as const }),
+            td(`${fmt(t.score, 1)} pts`, { bold: true, color: t.score >= 85 ? BLUE : t.score >= 65 ? '#d97706' : RED, alignment: 'center' as const }),
             td(`${t.kpisBelowMeta}`, { color: t.kpisBelowMeta > 0 ? RED : GREEN, alignment: 'center' as const }),
             td(t.kpisBelowMeta >= 4 ? 'Crítico' : t.kpisBelowMeta >= 2 ? 'Atenção' : 'Excelente', {
                 bold: true,

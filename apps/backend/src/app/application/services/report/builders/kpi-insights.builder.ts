@@ -4,6 +4,7 @@ import { createAccessor, parseNumber, normalizeToken, round2, round1, roundScore
 import { KPI_DEDUP_BY_DATE, KPI_DIRECTIONS, KPI_ALIASES, KPI_THRESHOLDS, KPI_DESLOC_DAILY_CONFIG } from '../constants.js';
 import { aggregateDailyTrends, TrendInput } from './trend-aggregator.js';
 import { computeTaskTimeAnalytics } from './tasktime.helper.js';
+import { computeTmrSecundarioAnalytics } from './tmr-secundario.helper.js';
 export function buildKpiInsights(rows: CsvRow[]): KpiInsight[] {
     if (rows.length === 0) return [];
 
@@ -62,7 +63,7 @@ export function buildKpiInsights(rows: CsvRow[]): KpiInsight[] {
       const threshold = KPI_THRESHOLDS.find((t) => normalizeToken(t.kpi) === normalizeToken(kpi));
       const sorted = [...values].sort((a, b) => direction === 'higher-is-better' ? b.value - a.value : a.value - b.value);
 
-      const isDecimalKpi = ['OS Dia', 'Eficiência', 'Utilização', 'TaskTime'].includes(kpi);
+      const isDecimalKpi = ['OS Dia', 'Eficiência', 'Utilização', 'TaskTime', 'TMR Secundário'].includes(kpi);
       const roundKpi = (v: number) => (isDecimalKpi ? round1(v) : round2(v));
       const scores: KpiTeamScore[] = values.map((item) => ({
         team: item.team,
@@ -132,19 +133,7 @@ export function buildKpiInsightsFromDesloc(deslocRows: CsvRow[]): KpiInsight[] {
     const date = String(row[dateCol] ?? '').trim();
     if (!team || !date) continue;
 
-    const current = teamData.get(team) ?? {
-      osSet: new Set<string>(),
-      dateSet: new Set<string>(),
-      sumTp: 0,
-      sumTr: 0,
-      eficMap: new Map(),
-      utilMap: new Map(),
-      sumTme: 0,
-      countTme: 0,
-      loginMap: new Map(),
-      deslocMap: new Map(),
-      retornoMap: new Map(),
-    };
+    const current = teamData.get(team) ?? { osSet: new Set<string>(), dateSet: new Set<string>(), eficMap: new Map(), utilMap: new Map(), sumTme: 0, countTme: 0, loginMap: new Map(), deslocMap: new Map(), retornoMap: new Map() };
 
     current.dateSet.add(date);
 
@@ -219,7 +208,7 @@ export function buildKpiInsightsFromDesloc(deslocRows: CsvRow[]): KpiInsight[] {
     const threshold = KPI_THRESHOLDS.find((t) => normalizeToken(t.kpi) === normalizeToken(kpiName));
     const sorted = [...values].sort((a, b) => direction === 'higher-is-better' ? b.value - a.value : a.value - b.value);
 
-    const isDecimalKpi = ['OS Dia', 'Eficiência', 'Utilização', 'TaskTime'].includes(kpiName);
+    const isDecimalKpi = ['OS Dia', 'Eficiência', 'Utilização', 'TaskTime', 'TMR Secundário'].includes(kpiName);
     const roundKpi = (v: number) => (isDecimalKpi ? round1(v) : round2(v));
     const scores: KpiTeamScore[] = values.map((item) => ({
       team: item.team,
@@ -271,6 +260,8 @@ export function buildKpiInsightsFromDesloc(deslocRows: CsvRow[]): KpiInsight[] {
   }));
   const taskTimeMap = computeTaskTimeAnalytics(deslocRows).byTeam;
   addInsight(buildInsight('TaskTime', (_data, team) => taskTimeMap.get(team)?.taskTimePct ?? null));
+  const tmrSec = computeTmrSecundarioAnalytics(deslocRows);
+  addInsight(buildInsight('TMR Secundário', (_data, team) => tmrSec.byTeam.get(team)?.avg ?? null, tmrSec.globalAvg));
   const tmeTotals = Array.from(teamData.values()).reduce((acc, d) => ({ sum: acc.sum + d.sumTme, count: acc.count + d.countTme }), { sum: 0, count: 0 });
   addInsight(buildInsight('TME IMP', (data) => data.countTme > 0 ? data.sumTme / data.countTme : null, tmeTotals.count > 0 ? tmeTotals.sum / tmeTotals.count : undefined));
   addInsight(buildInsight('1º Login', (data) => {

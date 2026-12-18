@@ -42,6 +42,7 @@ const META_BY_KEY: Record<keyof TeamKpiScorecard['kpis'], number> = {
   eficiencia: KPI_THRESHOLDS.find((t) => t.kpi === 'Eficiência')?.metaScore ?? 10,
   utilizacao: KPI_THRESHOLDS.find((t) => t.kpi === 'Utilização')?.metaScore ?? 10,
   taskTime: KPI_THRESHOLDS.find((t) => t.kpi === 'TaskTime')?.metaScore ?? 15,
+  tmrSecundario: KPI_THRESHOLDS.find((t) => t.kpi === 'TMR Secundário')?.metaScore ?? 15,
   tmeImp: KPI_THRESHOLDS.find((t) => t.kpi === 'TME IMP')?.metaScore ?? 10,
   primeiroLogin: KPI_THRESHOLDS.find((t) => t.kpi === '1º Login')?.metaScore ?? 10,
   primeiroDesloc: KPI_THRESHOLDS.find((t) => t.kpi === '1º Desloc.')?.metaScore ?? 10,

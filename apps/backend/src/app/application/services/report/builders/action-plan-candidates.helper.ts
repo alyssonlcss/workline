@@ -195,6 +195,7 @@ export function buildImprodutivaCandidate(ctx: TeamPlanContext): CandidatePlanIt
 export function buildExecutionAndStatusCandidate(ctx: TeamPlanContext): CandidatePlanItem | null {
   const { scorecard: sc, osDia, efic, eficAny } = ctx;
   const eficBelow = sc?.kpiStatus.eficiencia === 'below';
+  const tmrSecBelow = sc?.kpiStatus.tmrSecundario === 'below';
 
   const trExcedeMap = new Map<string, { nr_ordem?: string; tr_ordem_min?: number; tempo_padrao_min?: number; tl_ordem_min?: number }>();
   for (const o of osDia?.flaggedOrders ?? []) {
@@ -207,10 +208,13 @@ export function buildExecutionAndStatusCandidate(ctx: TeamPlanContext): Candidat
   const trBaixo = eficAny?.flaggedOrders.filter((o) => o.flags.includes('tr_muito_baixo')) ?? [];
   const tlCurto = efic?.flaggedOrders.filter((o) => o.flags.includes('deslocamento_curto')) ?? [];
 
-  if (!eficBelow && trExcede.length === 0 && trBaixo.length === 0 && tlCurto.length === 0) return null;
+  if (!eficBelow && !tmrSecBelow && trExcede.length === 0 && trBaixo.length === 0 && tlCurto.length === 0) return null;
 
-  const pts = lostPts(sc, 'eficiencia');
+  const pts = round1(lostPts(sc, 'eficiencia') + lostPts(sc, 'tmrSecundario'));
   const parts: string[] = [];
+  if (tmrSecBelow && sc?.kpis.tmrSecundario != null) {
+    parts.push(`TMR Secundário em ${fmtBr(sc.kpis.tmrSecundario)} min (meta ≤50 min)`);
+  }
   if (eficBelow && sc?.kpis.eficiencia != null) {
     parts.push(`Eficiência em ${fmtBr(sc.kpis.eficiencia)}% (meta ≥100%)`);
   }
@@ -224,19 +228,30 @@ export function buildExecutionAndStatusCandidate(ctx: TeamPlanContext): Candidat
     parts.push(`${trBaixo.length + tlCurto.length} OS com compressão artificial de TR/TL (apontamento tardio de "A Caminho"/"No Local")`);
   }
 
+  const impactKpis: string[] = [];
+  if (tmrSecBelow) impactKpis.push('TMR Secundário');
+  if (eficBelow || trExcede.length > 0 || trBaixo.length > 0 || tlCurto.length > 0) impactKpis.push('Eficiência');
+  if (trExcede.length > 0 && sc?.kpiStatus.osDia === 'below') impactKpis.push('OS Dia');
+
+  const title = tmrSecBelow && eficBelow
+    ? `Tempo de Reparo Elevado (TMR Sec. ${fmtBr(sc?.kpis.tmrSecundario ?? 0)} min · Efic. ${fmtBr(sc?.kpis.eficiencia ?? 0)}%)`
+    : tmrSecBelow
+      ? `TMR Secundário Acima da Meta (${fmtBr(sc?.kpis.tmrSecundario ?? 0)} vs ≤50 min)`
+      : eficBelow
+        ? `Baixa Eficiência de Execução (${fmtBr(sc?.kpis.eficiencia ?? 0)}% vs 100%)`
+        : 'Distorção de Apontamento em Tempos de Reparo (TR/TL)';
+
   return {
-    title: eficBelow
-      ? `Baixa Eficiência de Execução (${fmtBr(sc?.kpis.eficiencia ?? 0)}% vs 100%)`
-      : 'Distorção de Apontamento em Tempos de Reparo (TR/TL)',
+    title,
     owner: 'Supervisor / Equipe',
-    severity: pts >= 7 ? 'critico' : 'moderado',
-    recurrence: `${trExcede.length + trBaixo.length + tlCurto.length} OS flagadas`,
+    severity: pts >= 10 ? 'critico' : pts >= 5 ? 'alto' : 'moderado',
+    recurrence: trExcede.length + trBaixo.length + tlCurto.length > 0 ? `${trExcede.length + trBaixo.length + tlCurto.length} OS flagadas` : `${ctx.workedDays} dia(s)`,
     pointsLost: pts,
-    impactKpis: ['Eficiência', ...(trExcede.length > 0 && sc?.kpiStatus.osDia === 'below' ? ['OS Dia'] : [])],
+    impactKpis,
     diagnosis: `${parts.join('; ')}.`,
-    action: `Auditar as OS com maior estouro frente ao Tempo Padrão (falta de material, apoio ou demora para liberar) e exigir marcação em tempo real de "A Caminho" → "No Local" → "Liberada"${pts > 0 ? ` (+${fmtBr(pts)} pts no Score)` : ''}.`,
+    action: `Reduzir o tempo de reparo nas ordens secundárias (meta ≤50 min) auditando OS com estouro de TR (falta de material, apoio ou demora para liberar) e exigindo marcação em tempo real de "A Caminho" → "No Local" → "Liberada"${pts > 0 ? ` (+${fmtBr(pts)} pts no Score)` : ''}.`,
     weightScore: pts * 12 + trExcede.length * 6,
-    bottleneckLabel: 'Eficiência & Apontamento de Reparo',
+    bottleneckLabel: tmrSecBelow ? 'Tempo de Reparo (TMR Secundário)' : 'Eficiência & Apontamento de Reparo',
   };
 }
 

@@ -125,7 +125,7 @@ export function buildOperationalScorecardPdfTable(
   return {
     table: {
       headerRows: 1,
-      widths: ['*', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto'],
+      widths: ['*', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto'],
       body: [
         [
           th('Equipe'),
@@ -135,11 +135,12 @@ export function buildOperationalScorecardPdfTable(
           th('Efic.\n100% · 10pt'),
           th('Util.\n85% · 10pt'),
           th('TaskT.\n50% · 15pt'),
+          th('TMR Sec.\n50 · 15pt'),
           th('TME\n20 · 10pt'),
           th('Login\n8 · 10pt'),
           th('Desloc\n25 · 10pt'),
           th('Ret.\n40 · 5pt'),
-          th('Score\n(pts)'),
+          th('Score\n(100pt)'),
         ],
         ...scorecard.map((row) => [
           td(row.team, {
@@ -153,13 +154,14 @@ export function buildOperationalScorecardPdfTable(
           kpiCell(row.kpis.eficiencia != null ? `${fmt(row.kpis.eficiencia, 0)}%` : '–', row.kpiStatus.eficiencia, row.kpiPoints?.eficiencia),
           kpiCell(row.kpis.utilizacao != null ? `${fmt(row.kpis.utilizacao, 0)}%` : '–', row.kpiStatus.utilizacao, row.kpiPoints?.utilizacao),
           kpiCell(row.kpis.taskTime != null ? `${fmt(row.kpis.taskTime, 1)}%` : '–', row.kpiStatus.taskTime, row.kpiPoints?.taskTime),
+          kpiCell(fmt(row.kpis.tmrSecundario, 1), row.kpiStatus.tmrSecundario, row.kpiPoints?.tmrSecundario),
           kpiCell(fmt(row.kpis.tmeImp, 0), row.kpiStatus.tmeImp, row.kpiPoints?.tmeImp),
           kpiCell(fmt(row.kpis.primeiroLogin, 0), row.kpiStatus.primeiroLogin, row.kpiPoints?.primeiroLogin),
           kpiCell(fmt(row.kpis.primeiroDesloc, 0), row.kpiStatus.primeiroDesloc, row.kpiPoints?.primeiroDesloc),
           kpiCell(fmt(row.kpis.retornoBase, 0), row.kpiStatus.retornoBase, row.kpiPoints?.retornoBase),
           td(`${fmt(row.score, 1)}`, {
             bold: true,
-            color: row.score >= 75 ? c.blue : row.score >= 55 ? '#d97706' : c.red,
+            color: row.score >= 85 ? c.blue : row.score >= 65 ? '#d97706' : c.red,
           }),
         ]),
       ],
@@ -216,7 +218,7 @@ export function buildActionPlansPdfBlocks(
       headerBadges.push({ text: `   #${plan.rankPosition}${plan.totalTeams ? '/' + plan.totalTeams : ''}`, bold: true, fontSize: 7.5, color: c.gray });
     }
     if (plan.currentScore != null) {
-      headerBadges.push({ text: `   •   Score: ${fmt(plan.currentScore, 1)} / ${fmt(plan.targetScore ?? 85, 0)} pts`, bold: true, fontSize: 7.5, color: c.dark });
+      headerBadges.push({ text: `   •   Score: ${fmt(plan.currentScore, 1)} / ${fmt(plan.targetScore ?? 100, 0)} pts`, bold: true, fontSize: 7.5, color: c.dark });
     }
     if (plan.potentialGainPts && plan.potentialGainPts > 0) {
       headerBadges.push({ text: `   (+${fmt(plan.potentialGainPts, 1)} pts até a meta)`, bold: true, fontSize: 7.5, color: '#15803d' });

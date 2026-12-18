@@ -121,6 +121,7 @@ export function buildActionPlans(
       let fallbackPts = 0;
       const labels: Array<[keyof TeamKpiScorecard['kpis'], string]> = [
         ['taskTime', 'TaskTime'],
+        ['tmrSecundario', 'TMR Secundário'],
         ['osDia', 'OS Dia'],
         ['eficiencia', 'Eficiência'],
         ['utilizacao', 'Utilização'],
@@ -174,6 +175,7 @@ export function buildActionPlans(
           lostPts(sc, 'eficiencia') +
           lostPts(sc, 'utilizacao') +
           lostPts(sc, 'taskTime') +
+          lostPts(sc, 'tmrSecundario') +
           lostPts(sc, 'tmeImp') +
           lostPts(sc, 'primeiroLogin') +
           lostPts(sc, 'primeiroDesloc') +

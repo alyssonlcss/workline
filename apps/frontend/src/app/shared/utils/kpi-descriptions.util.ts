@@ -38,6 +38,20 @@ const KPI_META: Record<string, KpiVisualMeta> = {
     unit: '%',
     dec: 1,
   },
+  tmrsecundario: {
+    description: 'Representa o TME, corresponde ao tempo médio de reparo das ordens secundárias (BT).',
+    metaPts: 15,
+    maxPts: 18.41,
+    unit: ' min',
+    dec: 1,
+  },
+  tmrsecund: {
+    description: 'Representa o TME, corresponde ao tempo médio de reparo das ordens secundárias (BT).',
+    metaPts: 15,
+    maxPts: 18.41,
+    unit: ' min',
+    dec: 1,
+  },
   tmeimp: {
     description: 'Corresponde ao tempo do reparo das ordens improdutivas.',
     metaPts: 10,

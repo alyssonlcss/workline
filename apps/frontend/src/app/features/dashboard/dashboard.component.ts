@@ -1652,12 +1652,12 @@ type SavedFilterState = {
                       <th class="sc-th">OS/Dia<br><span class="sc-meta">meta 4,4 · 15pt</span></th>
                       <th class="sc-th">Eficiência<br><span class="sc-meta">meta 100% · 10pt</span></th>
                       <th class="sc-th">Utilização<br><span class="sc-meta">meta 85% · 10pt</span></th>
-                      <th class="sc-th">TaskTime<br><span class="sc-meta">meta 50% · 15pt</span></th>
+                      <th class="sc-th">TaskTime<br><span class="sc-meta">meta 50% · 15pt</span></th><th class="sc-th">TMR Sec.<br><span class="sc-meta">meta 50m · 15pt</span></th>
                       <th class="sc-th">TME IMP<br><span class="sc-meta">meta 20 · 10pt</span></th>
                       <th class="sc-th">1º Login<br><span class="sc-meta">meta 8min · 10pt</span></th>
                       <th class="sc-th">1º Desloc.<br><span class="sc-meta">meta 25min · 10pt</span></th>
                       <th class="sc-th">Ret. Base<br><span class="sc-meta">meta 40min · 5pt</span></th>
-                      <th class="sc-th">Score<br><span class="sc-meta">meta 85pt</span></th>
+                      <th class="sc-th">Score<br><span class="sc-meta">meta 100pt</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1668,12 +1668,12 @@ type SavedFilterState = {
                       <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.osDia === 'above'" [class.sc-kpi--below]="row.kpiStatus.osDia === 'below'" [title]="(row.kpiPoints?.osDia ?? 0) + ' / 15 pts'">{{ row.kpis.osDia != null ? (row.kpis.osDia | number:'1.1-1') : '—' }}<span class="sc-pts" *ngIf="row.kpiPoints?.osDia != null">{{ row.kpiPoints!.osDia | number:'1.1-1' }} pt</span></td>
                       <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.eficiencia === 'above'" [class.sc-kpi--below]="row.kpiStatus.eficiencia === 'below'" [title]="(row.kpiPoints?.eficiencia ?? 0) + ' / 10 pts'">{{ row.kpis.eficiencia != null ? (row.kpis.eficiencia | number:'1.0-0') + '%' : '—' }}<span class="sc-pts" *ngIf="row.kpiPoints?.eficiencia != null">{{ row.kpiPoints!.eficiencia | number:'1.1-1' }} pt</span></td>
                       <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.utilizacao === 'above'" [class.sc-kpi--below]="row.kpiStatus.utilizacao === 'below'" [title]="(row.kpiPoints?.utilizacao ?? 0) + ' / 10 pts'">{{ row.kpis.utilizacao != null ? (row.kpis.utilizacao | number:'1.0-0') + '%' : '—' }}<span class="sc-pts" *ngIf="row.kpiPoints?.utilizacao != null">{{ row.kpiPoints!.utilizacao | number:'1.1-1' }} pt</span></td>
-                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.taskTime === 'above'" [class.sc-kpi--below]="row.kpiStatus.taskTime === 'below'" [title]="(row.kpiPoints?.taskTime ?? 0) + ' / 15 pts'">{{ row.kpis.taskTime != null ? (row.kpis.taskTime | number:'1.1-1') + '%' : '—' }}<span class="sc-pts" *ngIf="row.kpiPoints?.taskTime != null">{{ row.kpiPoints!.taskTime | number:'1.1-1' }} pt</span></td>
+                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.taskTime === 'above'" [class.sc-kpi--below]="row.kpiStatus.taskTime === 'below'" [title]="(row.kpiPoints?.taskTime ?? 0) + ' / 15 pts'">{{ row.kpis.taskTime != null ? (row.kpis.taskTime | number:'1.1-1') + '%' : '—' }}<span class="sc-pts" *ngIf="row.kpiPoints?.taskTime != null">{{ row.kpiPoints!.taskTime | number:'1.1-1' }} pt</span></td><td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.tmrSecundario === 'above'" [class.sc-kpi--below]="row.kpiStatus.tmrSecundario === 'below'" [title]="(row.kpiPoints?.tmrSecundario ?? 0) + ' / 15 pts'">{{ row.kpis.tmrSecundario != null ? (row.kpis.tmrSecundario | number:'1.1-1') : '—' }}<span class="sc-pts" *ngIf="row.kpiPoints?.tmrSecundario != null">{{ row.kpiPoints!.tmrSecundario | number:'1.1-1' }} pt</span></td>
                       <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.tmeImp === 'above'" [class.sc-kpi--below]="row.kpiStatus.tmeImp === 'below'" [title]="(row.kpiPoints?.tmeImp ?? 0) + ' / 10 pts'">{{ row.kpis.tmeImp != null ? (row.kpis.tmeImp | number:'1.0-0') : '—' }}<span class="sc-pts" *ngIf="row.kpiPoints?.tmeImp != null">{{ row.kpiPoints!.tmeImp | number:'1.1-1' }} pt</span></td>
                       <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.primeiroLogin === 'above'" [class.sc-kpi--below]="row.kpiStatus.primeiroLogin === 'below'" [title]="(row.kpiPoints?.primeiroLogin ?? 0) + ' / 10 pts'">{{ row.kpis.primeiroLogin != null ? (row.kpis.primeiroLogin | number:'1.0-0') : '—' }}<span class="sc-pts" *ngIf="row.kpiPoints?.primeiroLogin != null">{{ row.kpiPoints!.primeiroLogin | number:'1.1-1' }} pt</span></td>
                       <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.primeiroDesloc === 'above'" [class.sc-kpi--below]="row.kpiStatus.primeiroDesloc === 'below'" [title]="(row.kpiPoints?.primeiroDesloc ?? 0) + ' / 10 pts'">{{ row.kpis.primeiroDesloc != null ? (row.kpis.primeiroDesloc | number:'1.0-0') : '—' }}<span class="sc-pts" *ngIf="row.kpiPoints?.primeiroDesloc != null">{{ row.kpiPoints!.primeiroDesloc | number:'1.1-1' }} pt</span></td>
                       <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.retornoBase === 'above'" [class.sc-kpi--below]="row.kpiStatus.retornoBase === 'below'" [title]="(row.kpiPoints?.retornoBase ?? 0) + ' / 5 pts'">{{ row.kpis.retornoBase != null ? (row.kpis.retornoBase | number:'1.0-0') : '—' }}<span class="sc-pts" *ngIf="row.kpiPoints?.retornoBase != null">{{ row.kpiPoints!.retornoBase | number:'1.1-1' }} pt</span></td>
-                      <td class="sc-td sc-td-score" [class.sc-score--good]="row.score >= 75" [class.sc-score--mid]="row.score >= 55 && row.score < 75" [class.sc-score--bad]="row.score < 55" [title]="(row.kpisHit ?? 0) + '/' + (row.totalKpis ?? 8) + ' metas batidas'">{{ row.score | number:'1.1-1' }} pts</td>
+                      <td class="sc-td sc-td-score" [class.sc-score--good]="row.score >= 85" [class.sc-score--mid]="row.score >= 65 && row.score < 85" [class.sc-score--bad]="row.score < 65" [title]="(row.kpisHit ?? 0) + '/' + (row.totalKpis ?? 9) + ' metas batidas'">{{ row.score | number:'1.1-1' }} pts</td>
                     </tr>
                   </tbody>
                 </table>
@@ -1718,7 +1718,7 @@ type SavedFilterState = {
                     <div class="rpt-action-title-row">
                       <h3 class="rpt-action-team">{{ plan.team }}</h3>
                       <span class="rpt-action-rank" *ngIf="plan.rankPosition">#{{ plan.rankPosition }}{{ plan.totalTeams ? '/' + plan.totalTeams : '' }}</span>
-                      <span class="rpt-action-score" *ngIf="plan.currentScore != null">{{ plan.currentScore | number:'1.1-1' }} / {{ plan.targetScore ?? 85 }} pts</span>
+                      <span class="rpt-action-score" *ngIf="plan.currentScore != null">{{ plan.currentScore | number:'1.1-1' }} / {{ plan.targetScore ?? 100 }} pts</span>
                       <span class="rpt-action-gain" *ngIf="plan.potentialGainPts && plan.potentialGainPts > 0">+{{ plan.potentialGainPts | number:'1.1-1' }} pts recuperáveis</span>
                     </div>
                     <div class="rpt-action-focus" *ngIf="plan.primaryBottleneck">🎯 Foco nº 1: <strong>{{ plan.primaryBottleneck }}</strong></div>
@@ -1917,12 +1917,7 @@ type SavedFilterState = {
                         <td class="an-td an-td-center"><strong>{{ row.classificacao ? row.classificacao + 'º' : '—' }}</strong></td>
                         <td class="an-td an-td-team">{{ row.team }}</td>
                         <td class="an-td an-td-center">{{ row.diasTrabalhados ?? '—' }}</td>
-                        <td class="an-td an-td-center an-td-score"
-                            [class.an-score--good]="row.score >= 75"
-                            [class.an-score--mid]="row.score >= 55 && row.score < 75"
-                            [class.an-score--bad]="row.score < 55">
-                          {{ row.score | number:'1.1-1' }} pts
-                        </td>
+                        <td class="an-td an-td-center an-td-score" [class.an-score--good]="row.score >= 85" [class.an-score--mid]="row.score >= 65 && row.score < 85" [class.an-score--bad]="row.score < 65">{{ row.score | number:'1.1-1' }} pts</td>
                         <td class="an-td an-td-center">{{ row.kpisBelowMeta }}</td>
                         <td class="an-td">
                           <span class="an-status"
@@ -6531,6 +6526,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
           { key: 'eficiencia', statusKey: 'eficiencia', label: 'Eficiência', fmt: v => `${v?.toFixed(1)}%` },
           { key: 'utilizacao', statusKey: 'utilizacao', label: 'Utilização', fmt: v => `${v?.toFixed(1)}%` },
           { key: 'taskTime', statusKey: 'taskTime', label: 'TaskTime', fmt: v => `${v?.toFixed(1)}%` },
+          { key: 'tmrSecundario', statusKey: 'tmrSecundario', label: 'TMR Secundário', fmt: v => `${v?.toFixed(1)}m` },
           { key: 'tmeImp', statusKey: 'tmeImp', label: 'TME IMP', fmt: v => `${v?.toFixed(0)}m` },
           { key: 'primeiroLogin', statusKey: 'primeiroLogin', label: '1º Login', fmt: v => `${v?.toFixed(0)}m` },
           { key: 'primeiroDesloc', statusKey: 'primeiroDesloc', label: '1º Desloc. da Base', fmt: v => `${v?.toFixed(0)}m` },

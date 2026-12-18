@@ -32,14 +32,15 @@ export function buildTeamScorecard(deslocRows: CsvRow[], kpis: KpiInsight[]): Te
   }
 
   const KPI_KEY_MAP: Array<{ key: keyof TeamKpiScorecard['kpis']; kpiName: string }> = [
-    { key: 'osDia',          kpiName: 'OS Dia'       },
-    { key: 'eficiencia',     kpiName: 'Eficiência'   },
-    { key: 'utilizacao',     kpiName: 'Utilização'   },
-    { key: 'taskTime',       kpiName: 'TaskTime'     },
-    { key: 'tmeImp',         kpiName: 'TME IMP'      },
-    { key: 'primeiroLogin',  kpiName: '1º Login'     },
-    { key: 'primeiroDesloc', kpiName: '1º Desloc.'   },
-    { key: 'retornoBase',    kpiName: 'Retorno Base' },
+    { key: 'osDia',          kpiName: 'OS Dia'         },
+    { key: 'eficiencia',     kpiName: 'Eficiência'     },
+    { key: 'utilizacao',     kpiName: 'Utilização'     },
+    { key: 'taskTime',       kpiName: 'TaskTime'       },
+    { key: 'tmrSecundario',  kpiName: 'TMR Secundário' },
+    { key: 'tmeImp',         kpiName: 'TME IMP'        },
+    { key: 'primeiroLogin',  kpiName: '1º Login'       },
+    { key: 'primeiroDesloc', kpiName: '1º Desloc.'     },
+    { key: 'retornoBase',    kpiName: 'Retorno Base'   },
   ];
 
   const allTeams = new Set<string>(teamDates.keys());

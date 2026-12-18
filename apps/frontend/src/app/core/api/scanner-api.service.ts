@@ -508,9 +508,9 @@ export interface TeamKpiScorecard {
   team: string;
   classificacao?: number;
   diasTrabalhados?: number;
-  kpis: { osDia?: number; eficiencia?: number; utilizacao?: number; taskTime?: number; tmeImp?: number; primeiroLogin?: number; primeiroDesloc?: number; retornoBase?: number };
-  kpiStatus: { osDia?: 'above' | 'below'; eficiencia?: 'above' | 'below'; utilizacao?: 'above' | 'below'; taskTime?: 'above' | 'below'; tmeImp?: 'above' | 'below'; primeiroLogin?: 'above' | 'below'; primeiroDesloc?: 'above' | 'below'; retornoBase?: 'above' | 'below' };
-  kpiPoints?: { osDia?: number; eficiencia?: number; utilizacao?: number; taskTime?: number; tmeImp?: number; primeiroLogin?: number; primeiroDesloc?: number; retornoBase?: number };
+  kpis: { osDia?: number; eficiencia?: number; utilizacao?: number; taskTime?: number; tmrSecundario?: number; tmeImp?: number; primeiroLogin?: number; primeiroDesloc?: number; retornoBase?: number };
+  kpiStatus: { osDia?: 'above' | 'below'; eficiencia?: 'above' | 'below'; utilizacao?: 'above' | 'below'; taskTime?: 'above' | 'below'; tmrSecundario?: 'above' | 'below'; tmeImp?: 'above' | 'below'; primeiroLogin?: 'above' | 'below'; primeiroDesloc?: 'above' | 'below'; retornoBase?: 'above' | 'below' };
+  kpiPoints?: { osDia?: number; eficiencia?: number; utilizacao?: number; taskTime?: number; tmrSecundario?: number; tmeImp?: number; primeiroLogin?: number; primeiroDesloc?: number; retornoBase?: number };
   score: number;
   targetScore?: number;
   maxScore?: number;

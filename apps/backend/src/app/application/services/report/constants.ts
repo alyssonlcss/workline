@@ -5,6 +5,7 @@ export const KPI_DIRECTIONS: Record<string, 'higher-is-better' | 'lower-is-bette
   'Eficiência': 'higher-is-better',
   'Utilização': 'higher-is-better',
   'TaskTime': 'higher-is-better',
+  'TMR Secundário': 'lower-is-better',
   'TME IMP': 'lower-is-better',
   '1º Login': 'lower-is-better',
   '1º Desloc.': 'lower-is-better',
@@ -16,6 +17,7 @@ export const KPI_ALIASES: Record<string, string[]> = {
   'Eficiência': ['Eficiencia', 'Eficiência'],
   'Utilização': ['Utilização', 'Utilizacao'],
   'TaskTime': ['Tasktime', 'TaskTime', 'Task Time', 'TASKTIME'],
+  'TMR Secundário': ['TMR Secundário', 'TMR Secundario', 'TMR Secund.', 'TR Ordem Secundário', 'TR Ordem Sencundário equipe'],
   'TME IMP': ['TMR Improd.', 'TMR Improd', 'TME IMP', 'TME_IMP'],
   '1º Login': ['1º Login Corrigido', '1o Login Corrigido', '1º Login', '1o Login', 'Primeiro Login'],
   '1º Desloc.': ['1º Desloc', '1º Desloc.', '1o Desloc'],
@@ -37,27 +39,28 @@ export interface KpiThreshold {
  * - Eficiência:      Meta 100% (10 pts) | Máx 115% (11,7 pts)  | Mín 80% (0)
  * - Utilização:      Meta 85%  (10 pts) | Máx 88%  (11,2 pts)  | Mín 60% (0)
  * - Ativ/Equipe/Dia: Meta 4,4  (15 pts) | Máx 5,5  (16,5 pts)  | Mín 1,0 (0)
+ * - TMR Secundário:  Meta 50   (15 pts) | Máx 45   (18,41 pts) | Mín 72  (0)
  * - TaskTime:        Meta 50%  (15 pts) | Máx 65%  (23,34 pts) | Mín 40% (0)
  * - TMR Improd.:     Meta 20   (10 pts) | Máx 17   (13,8 pts)  | Mín 28  (0)
  * - 1º Login:        Meta 8    (10 pts) | Máx 7    (13,6 pts)  | Mín 12  (0)
  * - 1º Desloc:       Meta 25   (10 pts) | Máx 20   (13,6 pts)  | Mín 30  (0)
  * - Retorno a Base:  Meta 40   (5 pts)  | Máx 35   (7,5 pts)   | Mín 50  (0)
- * (Obs.: TMR Secundário [15 pts / máx 18,41] não integra o CSV M300/Scanner;
- *  os 8 KPIs medidos no Scanner somam 85 pts na Meta e 111,24 pts no Máximo.)
+ * (Total oficial: 9 KPIs somando 100 pts na Meta e 129,65 ≈ 130 pts no Máximo.)
  */
 export const KPI_THRESHOLDS: KpiThreshold[] = [
-  { kpi: 'OS Dia',       direction: 'higher-is-better', worst: 1.0, meta: 4.4, metaScore: 15, best: 5.5, maxScore: 16.5  },
-  { kpi: 'Eficiência',   direction: 'higher-is-better', worst: 80,  meta: 100, metaScore: 10, best: 115, maxScore: 11.7  },
-  { kpi: 'Utilização',   direction: 'higher-is-better', worst: 60,  meta: 85,  metaScore: 10, best: 88,  maxScore: 11.2  },
-  { kpi: 'TaskTime',     direction: 'higher-is-better', worst: 40,  meta: 50,  metaScore: 15, best: 65,  maxScore: 23.34 },
-  { kpi: 'TME IMP',      direction: 'lower-is-better',  worst: 28,  meta: 20,  metaScore: 10, best: 17,  maxScore: 13.8  },
-  { kpi: '1º Login',     direction: 'lower-is-better',  worst: 12,  meta: 8,   metaScore: 10, best: 7,   maxScore: 13.6  },
-  { kpi: '1º Desloc.',   direction: 'lower-is-better',  worst: 30,  meta: 25,  metaScore: 10, best: 20,  maxScore: 13.6  },
-  { kpi: 'Retorno Base', direction: 'lower-is-better',  worst: 50,  meta: 40,  metaScore: 5,  best: 35,  maxScore: 7.5   },
+  { kpi: 'OS Dia',         direction: 'higher-is-better', worst: 1.0, meta: 4.4, metaScore: 15, best: 5.5, maxScore: 16.5  },
+  { kpi: 'Eficiência',     direction: 'higher-is-better', worst: 80,  meta: 100, metaScore: 10, best: 115, maxScore: 11.7  },
+  { kpi: 'Utilização',     direction: 'higher-is-better', worst: 60,  meta: 85,  metaScore: 10, best: 88,  maxScore: 11.2  },
+  { kpi: 'TaskTime',       direction: 'higher-is-better', worst: 40,  meta: 50,  metaScore: 15, best: 65,  maxScore: 23.34 },
+  { kpi: 'TMR Secundário', direction: 'lower-is-better',  worst: 72,  meta: 50,  metaScore: 15, best: 45,  maxScore: 18.41 },
+  { kpi: 'TME IMP',        direction: 'lower-is-better',  worst: 28,  meta: 20,  metaScore: 10, best: 17,  maxScore: 13.8  },
+  { kpi: '1º Login',       direction: 'lower-is-better',  worst: 12,  meta: 8,   metaScore: 10, best: 7,   maxScore: 13.6  },
+  { kpi: '1º Desloc.',     direction: 'lower-is-better',  worst: 30,  meta: 25,  metaScore: 10, best: 20,  maxScore: 13.6  },
+  { kpi: 'Retorno Base',   direction: 'lower-is-better',  worst: 50,  meta: 40,  metaScore: 5,  best: 35,  maxScore: 7.5   },
 ];
 
-export const SCORECARD_TARGET_POINTS = KPI_THRESHOLDS.reduce((s, t) => s + t.metaScore, 0); // 85
-export const SCORECARD_MAX_POINTS = Math.round(KPI_THRESHOLDS.reduce((s, t) => s + t.maxScore, 0) * 100) / 100; // 111.24
+export const SCORECARD_TARGET_POINTS = KPI_THRESHOLDS.reduce((s, t) => s + t.metaScore, 0); // 100
+export const SCORECARD_MAX_POINTS = Math.round(KPI_THRESHOLDS.reduce((s, t) => s + t.maxScore, 0) * 100) / 100; // 129.65
 
 /** Column config for computing per-day KPI averages from the desloc (Tab_Completa) CSV. */
 export const KPI_DESLOC_DAILY_CONFIG: Record<string, {
