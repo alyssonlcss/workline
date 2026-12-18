@@ -1,13 +1,23 @@
-import { 
-  TeamKpiScorecard, 
-  TeamRecurrentWarning, 
-  UtilizacaoTeamAnalysis, 
-  RetornoBaseTeamAnalysis, 
-  TmeImpTeamAnalysis, 
-  PrimeiroDeslocTeamAnalysis, 
-  PrimeiroLoginTeamAnalysis 
+import {
+  KpiInsight,
+  TeamKpiScorecard,
+  TeamRecurrentWarning,
+  UtilizacaoTeamAnalysis,
+  RetornoBaseTeamAnalysis,
+  TmeImpTeamAnalysis,
+  PrimeiroDeslocTeamAnalysis,
+  PrimeiroLoginTeamAnalysis,
 } from '../types.js';
+import type { TeamTaskTimeBreakdown } from '../builders/tasktime.helper.js';
+import type { TmrSecundarioTeamAnalysis } from './tmr-secundario.analyzer.js';
 import { getLimit } from '../../../../infrastructure/config/env.js';
+import { lostPts } from '../builders/action-plan-intelligence.helper.js';
+import {
+  type EnrichedDesvioItem,
+  buildExtraKpiDesvios,
+  buildRecurrentWarningIntelligence,
+  resolveDesvioOwner,
+} from './warning-intelligence.helper.js';
 
 export function buildRecurrentWarnings(
   teamScorecard: TeamKpiScorecard[],
@@ -15,18 +25,28 @@ export function buildRecurrentWarnings(
   retornoBaseAnalysis: RetornoBaseTeamAnalysis[],
   tmeImpAnalysis: TmeImpTeamAnalysis[],
   primeiroDeslocAnalysis: PrimeiroDeslocTeamAnalysis[],
-  primeiroLoginAnalysis: PrimeiroLoginTeamAnalysis[]
+  primeiroLoginAnalysis: PrimeiroLoginTeamAnalysis[],
+  kpis: KpiInsight[] = [],
+  taskTimeByTeam: Map<string, TeamTaskTimeBreakdown> = new Map(),
+  tmrSecAnalysis: TmrSecundarioTeamAnalysis[] = [],
 ): TeamRecurrentWarning[] {
   const warnings: TeamRecurrentWarning[] = [];
 
   const getSemOsLimit = (polo?: string) => getLimit('LIMIT_SEM_OS_MIN', polo, 10);
   const getCciSemOsLimit = (polo?: string) => getLimit('LIMIT_CCI_SEM_OS_MIN', polo, 15);
+  const tmrSecMap = new Map(tmrSecAnalysis.map((a) => [a.team, a]));
 
   for (const sc of teamScorecard) {
-    const teamDesvios: { name: string; priority: number; avgMin: number; count: number; globalAvg: number; limitMin?: number }[] = [];
+    const teamDesvios: EnrichedDesvioItem[] = [];
     const util = utilizacaoAnalysis.find((u) => u.team === sc.team);
-    const diasTrab = util?.totalJornadas || retornoBaseAnalysis.find(a => a.team === sc.team)?.totalDays || primeiroDeslocAnalysis.find(a => a.team === sc.team)?.totalDays || 1;
-    const totalOrders = util?.totalOrders || tmeImpAnalysis.find(a => a.team === sc.team)?.totalOrders || 0;
+    const retornoAna = retornoBaseAnalysis.find((a) => a.team === sc.team);
+    const tmeAna = tmeImpAnalysis.find((a) => a.team === sc.team);
+    const deslocAna = primeiroDeslocAnalysis.find((a) => a.team === sc.team);
+    const loginAna = primeiroLoginAnalysis.find((a) => a.team === sc.team);
+    const tmrSecAna = tmrSecMap.get(sc.team);
+    const taskTime = taskTimeByTeam.get(sc.team);
+    const diasTrab = sc.diasTrabalhados || util?.totalJornadas || retornoAna?.totalDays || deslocAna?.totalDays || 1;
+    const totalOrders = util?.totalOrders || tmeAna?.totalOrders || taskTime?.totalOrders || 0;
     const polo = util?.polo;
 
     let entreOsData: TeamRecurrentWarning['entreOs'] = undefined;
@@ -90,45 +110,57 @@ export function buildRecurrentWarnings(
     }
 
     if (sc.kpiStatus.retornoBase === 'below' && sc.kpis.retornoBase !== undefined) {
-      const ana = retornoBaseAnalysis.find(a => a.team === sc.team);
-      if (ana && ana.flaggedDays && ana.flaggedDays.length > 0) {
-        teamDesvios.push({ name: 'Retorno a Base', priority: 4, avgMin: Math.round(ana.avgRetornoMin || 0), count: ana.flaggedDays.length, globalAvg: Math.round(ana.globalAvgRetornoMin || 0), limitMin: ana.limitMin });
+      if (retornoAna && retornoAna.flaggedDays && retornoAna.flaggedDays.length > 0) {
+        teamDesvios.push({ name: 'Retorno a Base', priority: 4, avgMin: Math.round(retornoAna.avgRetornoMin || 0), count: retornoAna.flaggedDays.length, globalAvg: Math.round(retornoAna.globalAvgRetornoMin || 0), limitMin: retornoAna.limitMin, pointsLost: lostPts(sc, 'retornoBase') });
       }
     }
     if (sc.kpiStatus.tmeImp === 'below' && sc.kpis.tmeImp !== undefined) {
-      const ana = tmeImpAnalysis.find(a => a.team === sc.team);
-      if (ana && ana.flaggedOrders && ana.flaggedOrders.length > 0) {
-        teamDesvios.push({ name: 'TME IMP', priority: 5, avgMin: Math.round(sc.kpis.tmeImp), count: ana.flaggedOrders.length, globalAvg: Math.round(ana.globalAvgTmeImpMin || 0) });
+      if (tmeAna && tmeAna.flaggedOrders && tmeAna.flaggedOrders.length > 0) {
+        teamDesvios.push({ name: 'TME IMP', priority: 5, avgMin: Math.round(sc.kpis.tmeImp), count: tmeAna.flaggedOrders.length, globalAvg: Math.round(tmeAna.globalAvgTmeImpMin || 0), pointsLost: lostPts(sc, 'tmeImp') });
       }
     }
     if (sc.kpiStatus.primeiroDesloc === 'below' && sc.kpis.primeiroDesloc !== undefined) {
-      const ana = primeiroDeslocAnalysis.find(a => a.team === sc.team);
-      if (ana && ana.flaggedDays && ana.flaggedDays.length > 0) {
-        teamDesvios.push({ name: '1º Desloc.', priority: 6, avgMin: Math.round(sc.kpis.primeiroDesloc), count: ana.flaggedDays.length, globalAvg: Math.round(ana.globalAvgDeslocMin || 0) });
+      if (deslocAna && deslocAna.flaggedDays && deslocAna.flaggedDays.length > 0) {
+        teamDesvios.push({ name: '1º Desloc.', priority: 6, avgMin: Math.round(sc.kpis.primeiroDesloc), count: deslocAna.flaggedDays.length, globalAvg: Math.round(deslocAna.globalAvgDeslocMin || 0), pointsLost: lostPts(sc, 'primeiroDesloc') });
       }
     }
     if (sc.kpiStatus.primeiroLogin === 'below' && sc.kpis.primeiroLogin !== undefined) {
-      const ana = primeiroLoginAnalysis.find(a => a.team === sc.team);
-      if (ana && ana.flaggedDays && ana.flaggedDays.length > 0) {
-        teamDesvios.push({ name: '1º Login', priority: 7, avgMin: Math.round(sc.kpis.primeiroLogin), count: ana.flaggedDays.length, globalAvg: Math.round(ana.globalAvgLoginMin || 0) });
+      if (loginAna && loginAna.flaggedDays && loginAna.flaggedDays.length > 0) {
+        teamDesvios.push({ name: '1º Login', priority: 7, avgMin: Math.round(sc.kpis.primeiroLogin), count: loginAna.flaggedDays.length, globalAvg: Math.round(loginAna.globalAvgLoginMin || 0), pointsLost: lostPts(sc, 'primeiroLogin') });
       }
     }
 
-    // Filter recurrent desvios
-    const recurrentDesvios = teamDesvios.filter(d => {
-      const isOSBased = ['Partida', 'TME IMP'].includes(d.name);
-      const baseCount = isOSBased ? totalOrders : diasTrab;
-      if (baseCount === 0) return false;
-      return (d.count / baseCount) >= 0.20;
-    });
+    // Filter recurrent desvios + attach TaskTime / TMR Secundário (KPIs de alto peso)
+    const recurrentDesvios: EnrichedDesvioItem[] = teamDesvios
+      .filter((d) => {
+        const isOSBased = ['Partida', 'TME IMP'].includes(d.name);
+        const baseCount = isOSBased ? totalOrders : diasTrab;
+        if (baseCount === 0) return false;
+        return (d.count / baseCount) >= 0.20;
+      })
+      .map((d) => ({ ...d, owner: d.owner ?? resolveDesvioOwner(d.name) }));
+
+    recurrentDesvios.push(...buildExtraKpiDesvios(sc, taskTime, tmrSecAna, diasTrab));
+    recurrentDesvios.sort((a, b) => ((b.pointsLost ?? 0) - (a.pointsLost ?? 0)) || (a.priority - b.priority));
 
     if (recurrentDesvios.length > 0 || entreOsData) {
+      const offendingDates = [
+        ...(util?.flaggedOrders ?? []).map((o) => o.date_ref),
+        ...(tmeAna?.flaggedOrders ?? []).map((o) => o.date_ref),
+        ...(tmrSecAna?.flaggedOrders ?? []).map((o) => o.date_ref),
+        ...(loginAna?.flaggedDays ?? []).map((d) => d.date_ref),
+        ...(deslocAna?.flaggedDays ?? []).map((d) => d.date_ref),
+        ...(retornoAna?.flaggedDays ?? []).map((d) => d.date_ref),
+      ].filter((d): d is string => Boolean(d));
+
+      const intel = buildRecurrentWarningIntelligence(sc, teamScorecard, kpis, offendingDates, recurrentDesvios, tmrSecAna);
       warnings.push({
         team: sc.team,
         diasTrab,
         totalOrders,
         desvios: recurrentDesvios,
-        entreOs: entreOsData
+        entreOs: entreOsData,
+        ...intel,
       });
     }
   }

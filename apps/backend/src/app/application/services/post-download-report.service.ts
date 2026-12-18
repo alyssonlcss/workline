@@ -290,12 +290,8 @@ export class PostDownloadReportService {
       eventualTeams: eligibility.eventualTeams.length > 0 ? eligibility.eventualTeams : undefined,
       eligibilityMeta: eligibility.eligibilityMeta,
       recurrentWarnings: buildRecurrentWarnings(
-        teamScorecard,
-        utilizacaoAnalysis,
-        retornoBaseAnalysis,
-        tmeImpAnalysis,
-        primeiroDeslocAnalysis,
-        primeiroLoginAnalysis
+        teamScorecard, utilizacaoAnalysis, retornoBaseAnalysis, tmeImpAnalysis,
+        primeiroDeslocAnalysis, primeiroLoginAnalysis, kpis, taskTimeAnalytics.byTeam, tmrSecAnalysis,
       ),
       excessiveImpWarnings: analyzeExcessiveImp(filtered.deslocamentos, filtered.resolvedTeams),
       specialAnalysis: {

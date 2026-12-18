@@ -555,42 +555,19 @@ export interface ExecutiveSummary {
 }
 
 export interface TeamRecurrentWarning {
-  team: string;
-  diasTrab: number;
-  totalOrders: number;
-  desvios: Array<{
-    name: string;
-    priority: number;
-    avgMin: number;
-    count: number;
-    globalAvg: number;
-    limitMin?: number;
-  }>;
-  entreOs?: {
-    count: number;
-    distinctDaysCount: number;
-    avgMin: number;
-    globalAvg: number;
-    sumOver15Min: number; limitMin?: number;
-  };
+  team: string; diasTrab: number; totalOrders: number;
+  score?: number; targetScore?: number; pointsLostTotal?: number; severity?: 'critico' | 'alto' | 'ajuste_fino';
+  trendStatus?: 'improving' | 'worsening' | 'stable'; trendLabel?: string; weekdayPattern?: string; directAction?: string;
+  desvios: Array<{ name: string; priority: number; avgMin: number; count: number; globalAvg: number; limitMin?: number; owner?: 'Supervisor' | 'COI' | 'Backoffice'; pointsLost?: number; detailTag?: string }>;
+  entreOs?: { count: number; distinctDaysCount: number; avgMin: number; globalAvg: number; sumOver15Min: number; limitMin?: number };
 }
 
 export interface ExcessiveImpWarning {
-  team: string;
-  polo: string;
-  base: string;
-  teamType: string;
-  totalOrders: number;
-  impOrders: number;
-  pctImp: number;
-  basePctImp: number;
-  poloPctImp: number;
-  avgTmeImp: number;
-  topCauses: Array<{
-    causa: string;
-    count: number;
-    avgTmeImp: number;
-  }>;
+  team: string; polo: string; base: string; teamType: string;
+  totalOrders: number; impOrders: number; pctImp: number; basePctImp: number; poloPctImp: number; avgTmeImp: number;
+  wastedTotalMin?: number; wastedMinPerDay?: number; deltaBasePp?: number;
+  originProfile?: 'triagem_coi' | 'liberacao_campo' | 'misto'; originLabel?: string; directAction?: string;
+  topCauses: Array<{ causa: string; count: number; avgTmeImp: number }>;
 }
 
 // ── External Incidence Integration (isolated from M300/Spotfire) ──

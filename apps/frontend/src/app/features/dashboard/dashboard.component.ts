@@ -39,6 +39,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { TocNavComponent } from '../../shared/toc/toc-nav.component';
 import { DisplayOptionsDropdownComponent, AnalyticDisplayOptions } from './components/display-options-dropdown.component';
 import { TmrSecundarioDetailComponent } from './components/tmr-secundario-detail.component';
+import { formatExcessiveImpTeamBlock, formatRecurrentDesvioLines } from './services/warning-message-formatter.helper';
 import { ChartHoverPoint, computeChartTooltipLayout } from './services/analytic-team-trends.helper';
 import { buildKpiDrivers, formatDriversHeading, buildDriverHighlightState, DriverHighlightState, DriverDayStat } from './services/analytic-kpi-drivers.helper';
 import { SpotfireFilter } from '../../models/spotfire-catalog.model';
@@ -6088,46 +6089,9 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
       }
 
       if (rw.desvios && rw.desvios.length > 0) {
-        rw.desvios.sort((a, b) => a.priority - b.priority);
-        const top3 = rw.desvios.slice(0, 3);
-        const problemStr = top3.map(d => {
-          const showOS = ['Partida', 'Desl. Intervalo', '2º Desp.', 'TME IMP'].includes(d.name);
-          let timesStr = showOS
-            ? `${d.count}x em ${rw.totalOrders} OS (${rw.diasTrab} dias)`
-            : (d.name === 'Retorno a Base' && d.limitMin !== undefined)
-              ? `${d.count}x em ${rw.diasTrab} dias acima de ${d.limitMin}min`
-              : `${d.count}x em ${rw.diasTrab} dias`;
-
-          if (['Partida', 'Desl. Intervalo'].includes(d.name)) {
-            timesStr += ' (Tempo Elevado)';
-          }
-
-          const aboveAvg = d.globalAvg > 0 ? d.avgMin - d.globalAvg : 0;
-          const aboveAvgStr = aboveAvg > 0 ? ` (+${aboveAvg}m base)` : '';
-
-          let emoji = '⚠️';
-          if (d.name === 'Partida') emoji = '🏁';
-          else if (d.name === 'Desl. Intervalo') emoji = '⏸️';
-          else if (d.name === 'Retorno a Base') emoji = '🏠';
-          else if (d.name === 'TME IMP') emoji = '⏱️';
-          else if (d.name === '1º Login') emoji = '📱';
-          else if (d.name === '1º Desloc.') emoji = '🚐';
-          else if (d.name === 'Calendário Errado') emoji = '📅';
-
-          return `${L3}${emoji} *${d.name}:* ${timesStr} | ⏱️ Média: ${d.avgMin}m${aboveAvgStr}`;
-        }).join('\n');
-
-        let badness = 0;
-        for (const d of rw.desvios) {
-          badness += d.count * (10 - d.priority);
-        }
-
+        const { problemStr, rankWeight } = formatRecurrentDesvioLines(rw);
         if (!baseMap[base]) baseMap[base] = [];
-        baseMap[base].push({
-          team: rw.team,
-          badness: badness,
-          problem: problemStr
-        });
+        baseMap[base].push({ team: rw.team, badness: rankWeight, problem: problemStr });
       }
     }
 
@@ -6336,20 +6300,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
 
           msg += `📍 *BASE: ${baseName.toUpperCase()}* | ${baseEmoji} *${basePctFmt}%*\n\n`;
           for (const t of top3) {
-            const pctFmt = (t.pctImp * 100).toFixed(1).replace('.', ',');
-            let teamEmoji = '🟢';
-            if (t.pctImp > 0.15) teamEmoji = '🔴';
-            else if (t.pctImp > 0.10) teamEmoji = '🟠';
-            else if (t.pctImp > 0.05) teamEmoji = '🟡';
-
-            msg += `🚐 *${t.team}* | ${teamEmoji}\n`;
-            msg += `${L3}Total de OS: ${t.totalOrders} | Improdutivas: ${t.impOrders} (*${pctFmt}%*)\n`;
-            msg += `${L3}⏱️ TME Geral IMP: ${t.avgTmeImp} min\n`;
-            msg += `${L3}*Principais Causas:*\n`;
-            for (const cause of t.topCauses) {
-              msg += `      ↳ ${cause.causa}: ${cause.count}x (⏱️ TME: ${cause.avgTmeImp} min)\n`;
-            }
-            msg += `\n`;
+            msg += formatExcessiveImpTeamBlock(t);
           }
 
           msg += `📝 *RETORNO DA SUPERVISÃO | Resumo das Tratativas:*\n\n\n\n`;
