@@ -1,10 +1,6 @@
 // Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 // Software proprietário e confidencial. Uso não autorizado é proibido.
-
-
-
 export type TeamType = 'propria' | 'parceira';
-
 export type CsvRow = Record<string, string>;
 
 export interface DownloadedFileRef {
@@ -79,26 +75,35 @@ export interface KpiInsight {
   retornoBaseAnalysis?: RetornoBaseTeamAnalysis[];
 }
 
-export interface DeviationInsight {
-  category: string;
-  occurrences: number;
-}
+export interface DeviationInsight { category: string; occurrences: number }
+export interface DeviationByTeam { team: string; deviations: string[] }
+export interface CrossedInsight { title: string; description: string; evidence: Array<Record<string, string | number>> }
 
-export interface DeviationByTeam {
-  team: string;
-  deviations: string[];
-}
+export type ActionPlanOwner = 'Supervisor / Equipe' | 'Despacho (COI)' | 'Engenharia / Backoffice';
 
-export interface CrossedInsight {
+export interface ActionPlanItem {
+  priority: number;
   title: string;
-  description: string;
-  evidence: Array<Record<string, string | number>>;
+  owner: ActionPlanOwner;
+  severity: 'critico' | 'alto' | 'moderado';
+  recurrence?: string;
+  pointsLost: number;
+  impactKpis: string[];
+  diagnosis: string;
+  action: string;
 }
 
 export interface TeamActionPlan {
   team: string;
   issues: string[];
   recommendations: string[];
+  currentScore?: number;
+  targetScore?: number;
+  potentialGainPts?: number;
+  rankPosition?: number;
+  totalTeams?: number;
+  primaryBottleneck?: string;
+  items?: ActionPlanItem[];
 }
 
 export interface DespachoIncidence {
@@ -612,25 +617,14 @@ export interface TeamKpiScorecard {
   team: string;
   classificacao?: number;
   diasTrabalhados?: number;
-  kpis: {
-    osDia?: number;
-    eficiencia?: number;
-    utilizacao?: number;
-    tmeImp?: number;
-    primeiroLogin?: number;
-    primeiroDesloc?: number;
-    retornoBase?: number;
-  };
-  kpiStatus: {
-    osDia?: 'above' | 'below';
-    eficiencia?: 'above' | 'below';
-    utilizacao?: 'above' | 'below';
-    tmeImp?: 'above' | 'below';
-    primeiroLogin?: 'above' | 'below';
-    primeiroDesloc?: 'above' | 'below';
-    retornoBase?: 'above' | 'below';
-  };
+  kpis: { osDia?: number; eficiencia?: number; utilizacao?: number; taskTime?: number; tmeImp?: number; primeiroLogin?: number; primeiroDesloc?: number; retornoBase?: number };
+  kpiStatus: { osDia?: 'above' | 'below'; eficiencia?: 'above' | 'below'; utilizacao?: 'above' | 'below'; taskTime?: 'above' | 'below'; tmeImp?: 'above' | 'below'; primeiroLogin?: 'above' | 'below'; primeiroDesloc?: 'above' | 'below'; retornoBase?: 'above' | 'below' };
+  kpiPoints?: { osDia?: number; eficiencia?: number; utilizacao?: number; taskTime?: number; tmeImp?: number; primeiroLogin?: number; primeiroDesloc?: number; retornoBase?: number };
   score: number;
+  targetScore?: number;
+  maxScore?: number;
+  kpisHit?: number;
+  totalKpis?: number;
   kpisBelowMeta: number;
 }
 

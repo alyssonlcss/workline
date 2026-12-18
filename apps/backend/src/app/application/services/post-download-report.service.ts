@@ -24,6 +24,7 @@ import { buildDeviationInsights } from './report/builders/deviation-insights.bui
 import { buildCrossedInsights } from './report/builders/crossed-insights.builder.js';
 import { buildActionPlans } from './report/builders/action-plans.builder.js';
 import { buildTeamScorecard } from './report/builders/team-scorecard.builder.js';
+import { computeTaskTimeAnalytics } from './report/builders/tasktime.helper.js';
 import { buildExecutiveSummary } from './report/builders/executive-summary.builder.js';
 import { buildMarkdownReport } from './report/builders/markdown.builder.js';
 import { analyzeOsDia } from './report/analyzers/os-dia.analyzer.js';
@@ -143,17 +144,17 @@ export class PostDownloadReportService {
       if (perTeamEficiencia.length > 0) eficienciaKpiChart.perTeamDailyData = perTeamEficiencia;
     }
 
-    // For Utilização: HT total / HD Total are fixed per (date, team) — populate perTeamDailyData
-    // so the analytic chart draws each team's actual utilização varying per reference date.
     const utilizacaoKpiChart = kpis.find((k) => normalizeToken(k.kpi) === normalizeToken('Utilização'));
     if (utilizacaoKpiChart) {
-      const perTeamUtilizacao = buildPerTeamDailyRatio(
-        filtered.deslocamentos,
-        ['HT total', 'HT Total'],
-        ['HD Total'],
-        100,
-      );
+      const perTeamUtilizacao = buildPerTeamDailyRatio(filtered.deslocamentos, ['HT total', 'HT Total'], ['HD Total'], 100);
       if (perTeamUtilizacao.length > 0) utilizacaoKpiChart.perTeamDailyData = perTeamUtilizacao;
+    }
+    const taskTimeAnalytics = computeTaskTimeAnalytics(filtered.deslocamentos, filtered.resolvedTeams);
+    const taskTimeKpi = kpis.find((k) => normalizeToken(k.kpi) === normalizeToken('TaskTime'));
+    if (taskTimeKpi) {
+      if (taskTimeAnalytics.globalTrend.length > 0) taskTimeKpi.dailyTrend = taskTimeAnalytics.globalTrend;
+      if (taskTimeAnalytics.trendByBase.length > 0) taskTimeKpi.dailyTrendByBase = taskTimeAnalytics.trendByBase;
+      if (taskTimeAnalytics.perTeamDailyData.length > 0) taskTimeKpi.perTeamDailyData = taskTimeAnalytics.perTeamDailyData;
     }
 
     const retornoBaseAvg = kpis.find((k) => normalizeToken(k.kpi) === normalizeToken('Retorno Base'))?.average ?? 0;
@@ -204,12 +205,6 @@ export class PostDownloadReportService {
     const retornoBaseAnalysis  = analyzeRetornoBase(filtered.deslocamentos, kpis, globalAverages);
     const despachoAnalysis = analyzeDespacho(filtered.deslocamentos, filtered.resolvedTeams);
     tagImprodutivaOrders(filtered.deslocamentos, [osDiaAnalysis, eficienciaAnalysis, utilizacaoAnalysis, tmeImpAnalysis, primeiroDeslocAnalysis, retornoBaseAnalysis]);
-    const actionPlan = buildActionPlans(
-      teamMetrics, kpis, deviationInsights.teamBreakdown,
-      osDiaAnalysis, utilizacaoAnalysis, eficienciaAnalysis,
-      tmeImpAnalysis, primeiroLoginAnalysis, primeiroDeslocAnalysis, retornoBaseAnalysis,
-    );
-
     // Attach to KPI insights
     const tmeKpi = kpis.find((k) => normalizeToken(k.kpi) === normalizeToken('TME IMP'));
     if (tmeKpi && tmeImpAnalysis.length > 0) tmeKpi.tmeImpAnalysis = tmeImpAnalysis;
@@ -259,6 +254,10 @@ export class PostDownloadReportService {
     }
 
     const teamScorecard = buildTeamScorecard(filtered.deslocamentos, kpis);
+    const actionPlan = buildActionPlans(
+      teamMetrics, kpis, deviationInsights.teamBreakdown, osDiaAnalysis, utilizacaoAnalysis, eficienciaAnalysis,
+      tmeImpAnalysis, primeiroLoginAnalysis, primeiroDeslocAnalysis, retornoBaseAnalysis, teamScorecard, taskTimeAnalytics.byTeam,
+    );
     const executiveSummary = buildExecutiveSummary(
       kpis, teamScorecard, osDiaAnalysis, utilizacaoAnalysis, actionPlan,
       tmeImpAnalysis, retornoBaseAnalysis,

@@ -15,6 +15,7 @@ export interface KpiDriverContext {
 const KPI_TO_WARNING_NAMES: Record<string, string[]> = {
   'OS Dia': ['Partida', 'Desl. Intervalo', 'Calendário Errado'],
   'Utilização': ['Partida', 'Desl. Intervalo', 'Calendário Errado'],
+  'TaskTime': ['Partida', 'Desl. Intervalo', 'TME IMP', 'Retorno a Base'],
   'TME IMP': ['TME IMP'],
   '1º Login': ['1º Login'],
   '1º Desloc.': ['1º Desloc.'],

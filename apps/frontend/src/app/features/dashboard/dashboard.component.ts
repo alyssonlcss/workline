@@ -1607,8 +1607,8 @@ type SavedFilterState = {
 
             <!-- Scorecard por Equipe -->
             <section class="rpt-section anim-el" *ngIf="report.teamScorecard && report.teamScorecard.length > 0">
-              <h2 class="rpt-section-title">🏅 Scorecard por Equipe</h2>
-              <p class="rpt-section-desc">Todos os KPIs de cada equipe em uma visão única. Verde = meta atingida, vermelho = abaixo da meta.</p>
+              <h2 class="rpt-section-title">🏅 Scorecard & Ranking Ponderado por Equipe</h2>
+              <p class="rpt-section-desc">Pontuação oficial ponderada (85 pts batendo todas as metas · até 111,2 pts no teto máximo). Verde = meta atingida, vermelho = abaixo da meta.</p>
               <div class="scorecard-scroll-wrap">
                 <table class="scorecard-table">
                   <thead>
@@ -1616,48 +1616,31 @@ type SavedFilterState = {
                       <th class="sc-th sc-th-team">Equipe</th>
                       <th class="sc-th sc-th-rank">Rank</th>
                       <th class="sc-th">Dias</th>
-                      <th class="sc-th">OS/Dia<br><span class="sc-meta">meta 4,4</span></th>
-                      <th class="sc-th">Eficiência<br><span class="sc-meta">meta 100%</span></th>
-                      <th class="sc-th">Utilização<br><span class="sc-meta">meta 85%</span></th>
-                      <th class="sc-th">TME IMP<br><span class="sc-meta">meta 20</span></th>
-                      <th class="sc-th">1º Login<br><span class="sc-meta">meta 8min</span></th>
-                      <th class="sc-th">1º Desloc.<br><span class="sc-meta">meta 25min</span></th>
-                      <th class="sc-th">Ret. Base<br><span class="sc-meta">meta 40min</span></th>
-                      <th class="sc-th">Score</th>
+                      <th class="sc-th">OS/Dia<br><span class="sc-meta">meta 4,4 · 15pt</span></th>
+                      <th class="sc-th">Eficiência<br><span class="sc-meta">meta 100% · 10pt</span></th>
+                      <th class="sc-th">Utilização<br><span class="sc-meta">meta 85% · 10pt</span></th>
+                      <th class="sc-th">TaskTime<br><span class="sc-meta">meta 50% · 15pt</span></th>
+                      <th class="sc-th">TME IMP<br><span class="sc-meta">meta 20 · 10pt</span></th>
+                      <th class="sc-th">1º Login<br><span class="sc-meta">meta 8min · 10pt</span></th>
+                      <th class="sc-th">1º Desloc.<br><span class="sc-meta">meta 25min · 10pt</span></th>
+                      <th class="sc-th">Ret. Base<br><span class="sc-meta">meta 40min · 5pt</span></th>
+                      <th class="sc-th">Score<br><span class="sc-meta">meta 85pt</span></th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr class="sc-row"
-                        *ngFor="let row of report.teamScorecard"
-                        [class.sc-row--critical]="row.kpisBelowMeta >= 4"
-                        [class.sc-row--warning]="row.kpisBelowMeta === 3">
+                    <tr class="sc-row" *ngFor="let row of report.teamScorecard" [class.sc-row--critical]="row.kpisBelowMeta >= 4" [class.sc-row--warning]="row.kpisBelowMeta === 3">
                       <td class="sc-td sc-td-team">{{ row.team }}</td>
-                      <td class="sc-td sc-td-center">{{ row.classificacao ?? '—' }}</td>
+                      <td class="sc-td sc-td-center"><strong>{{ row.classificacao ? row.classificacao + 'º' : '—' }}</strong></td>
                       <td class="sc-td sc-td-center">{{ row.diasTrabalhados ?? '—' }}</td>
-                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.osDia === 'above'" [class.sc-kpi--below]="row.kpiStatus.osDia === 'below'">
-                        {{ row.kpis.osDia != null ? (row.kpis.osDia | number:'1.1-1') : '—' }}
-                      </td>
-                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.eficiencia === 'above'" [class.sc-kpi--below]="row.kpiStatus.eficiencia === 'below'">
-                        {{ row.kpis.eficiencia != null ? (row.kpis.eficiencia | number:'1.0-0') + '%' : '—' }}
-                      </td>
-                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.utilizacao === 'above'" [class.sc-kpi--below]="row.kpiStatus.utilizacao === 'below'">
-                        {{ row.kpis.utilizacao != null ? (row.kpis.utilizacao | number:'1.0-0') + '%' : '—' }}
-                      </td>
-                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.tmeImp === 'above'" [class.sc-kpi--below]="row.kpiStatus.tmeImp === 'below'">
-                        {{ row.kpis.tmeImp != null ? (row.kpis.tmeImp | number:'1.0-0') : '—' }}
-                      </td>
-                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.primeiroLogin === 'above'" [class.sc-kpi--below]="row.kpiStatus.primeiroLogin === 'below'">
-                        {{ row.kpis.primeiroLogin != null ? (row.kpis.primeiroLogin | number:'1.0-0') : '—' }}
-                      </td>
-                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.primeiroDesloc === 'above'" [class.sc-kpi--below]="row.kpiStatus.primeiroDesloc === 'below'">
-                        {{ row.kpis.primeiroDesloc != null ? (row.kpis.primeiroDesloc | number:'1.0-0') : '—' }}
-                      </td>
-                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.retornoBase === 'above'" [class.sc-kpi--below]="row.kpiStatus.retornoBase === 'below'">
-                        {{ row.kpis.retornoBase != null ? (row.kpis.retornoBase | number:'1.0-0') : '—' }}
-                      </td>
-                      <td class="sc-td sc-td-score" [class.sc-score--good]="row.score >= 6" [class.sc-score--mid]="row.score >= 4 && row.score < 6" [class.sc-score--bad]="row.score < 4">
-                        {{ row.score }}/7
-                      </td>
+                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.osDia === 'above'" [class.sc-kpi--below]="row.kpiStatus.osDia === 'below'">{{ row.kpis.osDia != null ? (row.kpis.osDia | number:'1.1-1') : '—' }}</td>
+                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.eficiencia === 'above'" [class.sc-kpi--below]="row.kpiStatus.eficiencia === 'below'">{{ row.kpis.eficiencia != null ? (row.kpis.eficiencia | number:'1.0-0') + '%' : '—' }}</td>
+                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.utilizacao === 'above'" [class.sc-kpi--below]="row.kpiStatus.utilizacao === 'below'">{{ row.kpis.utilizacao != null ? (row.kpis.utilizacao | number:'1.0-0') + '%' : '—' }}</td>
+                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.taskTime === 'above'" [class.sc-kpi--below]="row.kpiStatus.taskTime === 'below'">{{ row.kpis.taskTime != null ? (row.kpis.taskTime | number:'1.1-1') + '%' : '—' }}</td>
+                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.tmeImp === 'above'" [class.sc-kpi--below]="row.kpiStatus.tmeImp === 'below'">{{ row.kpis.tmeImp != null ? (row.kpis.tmeImp | number:'1.0-0') : '—' }}</td>
+                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.primeiroLogin === 'above'" [class.sc-kpi--below]="row.kpiStatus.primeiroLogin === 'below'">{{ row.kpis.primeiroLogin != null ? (row.kpis.primeiroLogin | number:'1.0-0') : '—' }}</td>
+                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.primeiroDesloc === 'above'" [class.sc-kpi--below]="row.kpiStatus.primeiroDesloc === 'below'">{{ row.kpis.primeiroDesloc != null ? (row.kpis.primeiroDesloc | number:'1.0-0') : '—' }}</td>
+                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.retornoBase === 'above'" [class.sc-kpi--below]="row.kpiStatus.retornoBase === 'below'">{{ row.kpis.retornoBase != null ? (row.kpis.retornoBase | number:'1.0-0') : '—' }}</td>
+                      <td class="sc-td sc-td-score" [class.sc-score--good]="row.score >= 75" [class.sc-score--mid]="row.score >= 55 && row.score < 75" [class.sc-score--bad]="row.score < 55" [title]="(row.kpisHit ?? 0) + '/' + (row.totalKpis ?? 8) + ' metas batidas'">{{ row.score | number:'1.1-1' }} pts</td>
                     </tr>
                   </tbody>
                 </table>
@@ -1690,16 +1673,36 @@ type SavedFilterState = {
             </section>
             <!-- Plano de Ação -->
             <section class="rpt-section anim-el" *ngIf="report.specialAnalysis.actionPlan.length > 0">
-              <h2 class="rpt-section-title">📋 Plano de Ação por Equipe</h2>
+              <h2 class="rpt-section-title">📋 Plano de Ação Inteligente por Equipe</h2>
+              <p class="rpt-section-desc">Diagnóstico consolidado por causa raiz (sem repetição), priorizado pelos pontos recuperáveis no Ranking Oficial e endereçado ao responsável direto.</p>
               <div class="rpt-action-grid">
                 <div class="rpt-action-card" *ngFor="let plan of report.specialAnalysis.actionPlan">
-                  <h3 class="rpt-action-team">{{ plan.team }}</h3>
-                  <div class="rpt-action-issues">
-                    <div class="rpt-action-issue" *ngFor="let issue of plan.issues">⚠ {{ issue }}</div>
+                  <div class="rpt-action-head">
+                    <div class="rpt-action-title-row">
+                      <h3 class="rpt-action-team">{{ plan.team }}</h3>
+                      <span class="rpt-action-rank" *ngIf="plan.rankPosition">#{{ plan.rankPosition }}{{ plan.totalTeams ? '/' + plan.totalTeams : '' }}</span>
+                      <span class="rpt-action-score" *ngIf="plan.currentScore != null">{{ plan.currentScore | number:'1.1-1' }} / {{ plan.targetScore ?? 85 }} pts</span>
+                      <span class="rpt-action-gain" *ngIf="plan.potentialGainPts && plan.potentialGainPts > 0">+{{ plan.potentialGainPts | number:'1.1-1' }} pts recuperáveis</span>
+                    </div>
+                    <div class="rpt-action-focus" *ngIf="plan.primaryBottleneck">🎯 Foco nº 1: <strong>{{ plan.primaryBottleneck }}</strong></div>
                   </div>
-                  <div class="rpt-action-recs" *ngIf="plan.recommendations.length > 0">
-                    <div class="rpt-action-rec" *ngFor="let rec of plan.recommendations">→ {{ rec }}</div>
+                  <div class="rpt-action-items" *ngIf="plan.items && plan.items.length > 0; else legacyActionPlan">
+                    <div class="rpt-action-item" *ngFor="let it of plan.items" [class.rpt-action-item--crit]="it.severity === 'critico'">
+                      <div class="rpt-action-item-top">
+                        <span class="rpt-action-prio">{{ it.priority }}º</span>
+                        <span class="rpt-action-item-title">{{ it.title }}</span>
+                        <span class="rpt-action-owner" [class.rpt-action-owner--coi]="it.owner.includes('Despacho')" [class.rpt-action-owner--eng]="it.owner.includes('Engenharia')">{{ it.owner }}</span>
+                        <span class="rpt-action-rec-badge" *ngIf="it.recurrence">{{ it.recurrence }}</span>
+                        <span class="rpt-action-pts-lost" *ngIf="it.pointsLost > 0">-{{ it.pointsLost | number:'1.1-1' }} pts · {{ it.impactKpis.join(', ') }}</span>
+                      </div>
+                      <div class="rpt-action-diag"><strong>Diagnóstico:</strong> {{ it.diagnosis }}</div>
+                      <div class="rpt-action-step"><strong>→ Ação:</strong> {{ it.action }}</div>
+                    </div>
                   </div>
+                  <ng-template #legacyActionPlan>
+                    <div class="rpt-action-issues"><div class="rpt-action-issue" *ngFor="let issue of plan.issues">⚠ {{ issue }}</div></div>
+                    <div class="rpt-action-recs" *ngIf="plan.recommendations.length > 0"><div class="rpt-action-rec" *ngFor="let rec of plan.recommendations">→ {{ rec }}</div></div>
+                  </ng-template>
                 </div>
               </div>
             </section>
@@ -1876,14 +1879,14 @@ type SavedFilterState = {
                           [class.an-row--ok]="row.kpisBelowMeta === 0"
                           [class.an-row--warn]="row.kpisBelowMeta > 0 && row.kpisBelowMeta <= 2"
                           [class.an-row--critical]="row.kpisBelowMeta >= 3">
-                        <td class="an-td an-td-center">{{ row.classificacao ?? '—' }}</td>
+                        <td class="an-td an-td-center"><strong>{{ row.classificacao ? row.classificacao + 'º' : '—' }}</strong></td>
                         <td class="an-td an-td-team">{{ row.team }}</td>
                         <td class="an-td an-td-center">{{ row.diasTrabalhados ?? '—' }}</td>
                         <td class="an-td an-td-center an-td-score"
-                            [class.an-score--good]="row.score >= 6"
-                            [class.an-score--mid]="row.score >= 4 && row.score < 6"
-                            [class.an-score--bad]="row.score < 4">
-                          {{ row.score }}/7
+                            [class.an-score--good]="row.score >= 75"
+                            [class.an-score--mid]="row.score >= 55 && row.score < 75"
+                            [class.an-score--bad]="row.score < 55">
+                          {{ row.score | number:'1.1-1' }} pts
                         </td>
                         <td class="an-td an-td-center">{{ row.kpisBelowMeta }}</td>
                         <td class="an-td">
@@ -3929,40 +3932,32 @@ type SavedFilterState = {
         color: #6b21a8;
       }
 
-      /* ── Plano de Ação ── */
-      .rpt-action-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-        gap: 12px;
-      }
-
-      .rpt-action-card {
-        padding: 16px 18px;
-        border-radius: 16px;
-        border: 1px solid rgba(192, 18, 45, 0.18);
-        background: rgba(255, 245, 246, 0.9);
-        backdrop-filter: blur(18px);
-        -webkit-backdrop-filter: blur(18px);
-        display: grid;
-        gap: 8px;
-        align-content: start;
-      }
-
-      .rpt-action-team {
-        margin: 0; font-size: 0.88rem; font-weight: 800; color: var(--accent);
-      }
-
+      /* ── Plano de Ação Inteligente ── */
+      .rpt-action-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 14px; }
+      .rpt-action-card { padding: 16px 18px; border-radius: 16px; border: 1px solid rgba(192, 18, 45, 0.18); background: rgba(255, 252, 252, 0.94); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); display: grid; gap: 10px; align-content: start; box-shadow: 0 4px 16px rgba(30, 26, 23, 0.04); }
+      .rpt-action-head { display: grid; gap: 5px; padding-bottom: 8px; border-bottom: 1px solid rgba(192, 18, 45, 0.14); }
+      .rpt-action-title-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+      .rpt-action-team { margin: 0; font-size: 0.94rem; font-weight: 800; color: var(--accent); }
+      .rpt-action-rank { font-size: 0.7rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: rgba(30, 26, 23, 0.07); color: var(--text); }
+      .rpt-action-score { font-size: 0.71rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: rgba(37, 99, 235, 0.1); color: #1d4ed8; }
+      .rpt-action-gain { font-size: 0.7rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: rgba(22, 163, 74, 0.12); color: #15803d; margin-left: auto; }
+      .rpt-action-focus { font-size: 0.74rem; color: var(--muted-strong); }
+      .rpt-action-items { display: grid; gap: 8px; }
+      .rpt-action-item { padding: 9px 11px; border-radius: 10px; background: rgba(255, 255, 255, 0.85); border: 1px solid rgba(60, 40, 30, 0.1); border-left: 3px solid #d97706; display: grid; gap: 4px; }
+      .rpt-action-item--crit { border-left-color: #c0122d; background: rgba(255, 245, 246, 0.75); }
+      .rpt-action-item-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+      .rpt-action-prio { font-size: 0.68rem; font-weight: 800; padding: 1px 6px; border-radius: 5px; background: rgba(192, 18, 45, 0.12); color: #b91c3a; }
+      .rpt-action-item-title { font-size: 0.77rem; font-weight: 800; color: var(--text); }
+      .rpt-action-owner { font-size: 0.66rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: rgba(234, 88, 12, 0.12); color: #c2410c; border: 1px solid rgba(234, 88, 12, 0.3); }
+      .rpt-action-owner--coi { background: rgba(37, 99, 235, 0.1); color: #1d4ed8; border-color: rgba(37, 99, 235, 0.28); }
+      .rpt-action-owner--eng { background: rgba(109, 40, 217, 0.1); color: #6d28d9; border-color: rgba(109, 40, 217, 0.28); }
+      .rpt-action-rec-badge { font-size: 0.65rem; font-weight: 600; color: var(--muted-strong); background: rgba(30, 26, 23, 0.06); padding: 1px 6px; border-radius: 4px; }
+      .rpt-action-pts-lost { font-size: 0.66rem; font-weight: 700; color: #b91c3a; margin-left: auto; }
+      .rpt-action-diag { font-size: 0.73rem; color: var(--text); line-height: 1.42; }
+      .rpt-action-step { font-size: 0.73rem; color: #1e293b; line-height: 1.42; background: rgba(241, 245, 249, 0.7); padding: 4px 7px; border-radius: 6px; }
       .rpt-action-issues { display: grid; gap: 3px; }
-
-      .rpt-action-issue {
-        font-size: 0.76rem; font-weight: 600; color: #b91c3a; padding: 2px 0;
-      }
-
-      .rpt-action-recs {
-        display: grid; gap: 4px; padding-top: 6px;
-        border-top: 1px solid rgba(192, 18, 45, 0.14);
-      }
-
+      .rpt-action-issue { font-size: 0.76rem; font-weight: 600; color: #b91c3a; padding: 2px 0; }
+      .rpt-action-recs { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid rgba(192, 18, 45, 0.14); }
       .rpt-action-rec { font-size: 0.74rem; color: var(--text); line-height: 1.45; }
 
       /* ── OS/Dia Drill-down ── */
@@ -6477,6 +6472,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
           { key: 'osDia', statusKey: 'osDia', label: 'OS Dia', fmt: v => v?.toFixed(1) },
           { key: 'eficiencia', statusKey: 'eficiencia', label: 'Eficiência', fmt: v => `${v?.toFixed(1)}%` },
           { key: 'utilizacao', statusKey: 'utilizacao', label: 'Utilização', fmt: v => `${v?.toFixed(1)}%` },
+          { key: 'taskTime', statusKey: 'taskTime', label: 'TaskTime', fmt: v => `${v?.toFixed(1)}%` },
           { key: 'tmeImp', statusKey: 'tmeImp', label: 'TME IMP', fmt: v => `${v?.toFixed(0)}m` },
           { key: 'primeiroLogin', statusKey: 'primeiroLogin', label: '1º Login', fmt: v => `${v?.toFixed(0)}m` },
           { key: 'primeiroDesloc', statusKey: 'primeiroDesloc', label: '1º Desloc. da Base', fmt: v => `${v?.toFixed(0)}m` },

@@ -1,0 +1,275 @@
+// Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
+// Software proprietário e confidencial. Uso não autorizado é proibido.
+import type { ActionPlanOwner } from '../types.js';
+import { round1, round2 } from '../csv-utils.js';
+import {
+  type CandidatePlanItem,
+  type TeamPlanContext,
+  formatRecurrence,
+  lostPts,
+} from './action-plan-intelligence.helper.js';
+
+function hasFlag(flags: readonly string[] | undefined, flag: string): boolean {
+  return Array.isArray(flags) && flags.includes(flag);
+}
+
+function fmtBr(n: number, dec = 1): string {
+  return n.toFixed(dec).replace('.', ',');
+}
+
+export function buildDispatchAndRoutingCandidate(ctx: TeamPlanContext): CandidatePlanItem | null {
+  const { scorecard: sc, osDia, util, desloc, retorno, workedDays } = ctx;
+  const idleRef = osDia ?? util;
+  const orders = idleRef?.flaggedOrders ?? [];
+
+  const semOsOrders = orders.filter((o) => hasFlag(o.flags, 'sem_os_alto'));
+  const tlLongOrders = orders.filter((o) => hasFlag(o.flags, 'tl_excede_hd'));
+  const lateFirstDispatch = desloc?.summary.countDespachoTardio ?? 0;
+  const geoRetornoDays = (retorno?.summary.countRetornoMuitoAlto ?? 0) === 0 ? (retorno?.summary.countRetornoAlto ?? 0) : 0;
+
+  if (semOsOrders.length === 0 && tlLongOrders.length === 0 && lateFirstDispatch === 0 && geoRetornoDays === 0) {
+    return null;
+  }
+
+  const pts = round1(
+    (semOsOrders.length > 0 ? lostPts(sc, 'utilizacao') * 0.6 : 0) +
+    (tlLongOrders.length > 0 ? lostPts(sc, 'taskTime') * 0.4 : 0) +
+    (geoRetornoDays > 0 ? lostPts(sc, 'retornoBase') : 0),
+  );
+
+  const parts: string[] = [];
+  let wastedMin = 0;
+
+  if (lateFirstDispatch > 0 && desloc) {
+    const tardios = desloc.flaggedDays.filter((d) => d.flags.includes('despacho_tardio'));
+    const avgWait = tardios.length > 0 ? round2(tardios.reduce((s, d) => s + d.despacho_apos_inicio_min, 0) / tardios.length) : 15;
+    wastedMin += avgWait;
+    parts.push(`${lateFirstDispatch} dia(s) com vácuo matinal aguardando a 1ª OS cair na tela (média ${avgWait} min)`);
+  }
+  if (semOsOrders.length > 0) {
+    const avgSemOs = round2(semOsOrders.reduce((s, o) => s + (o.sem_os_total_min ?? 0), 0) / semOsOrders.length);
+    wastedMin += avgSemOs;
+    parts.push(`${semOsOrders.length} janela(s) sem ordem entre atendimentos (média ${avgSemOs} min aguardando próximo despacho)`);
+  }
+  if (tlLongOrders.length > 0) {
+    const worstTl = [...tlLongOrders].sort((a, b) => b.tl_ordem_min - a.tl_ordem_min)[0];
+    wastedMin += Math.round(worstTl.tl_ordem_min * 0.4);
+    parts.push(`${tlLongOrders.length} OS com deslocamento acima da referência (pico OS ${worstTl.nr_ordem} com ${round2(worstTl.tl_ordem_min)} min de TL)`);
+  }
+  if (geoRetornoDays > 0 && retorno) {
+    parts.push(`${geoRetornoDays} dia(s) com retorno longo à base (${round2(retorno.retornoBaseValue)} min méd., meta ≤40 min)`);
+  }
+
+  const impactKpis = ['Utilização', 'TaskTime', ...(geoRetornoDays > 0 ? ['Retorno Base'] : [])];
+
+  return {
+    title: 'Vácuo de Despacho e Dispersão de Rota (COI)',
+    owner: 'Despacho (COI)',
+    severity: pts >= 8 || wastedMin >= 45 ? 'critico' : 'alto',
+    recurrence: formatRecurrence(Math.max(lateFirstDispatch + geoRetornoDays, Math.min(workedDays, semOsOrders.length)), workedDays),
+    pointsLost: pts,
+    impactKpis,
+    diagnosis: `${parts.join('; ')}.`,
+    action: `Alinhar com o COI o pré-despacho da próxima OS logo após a liberação da anterior, clusterizar atendimentos por micro-região e direcionar a última OS da tarde no sentido da base.`,
+    weightScore: pts * 11 + wastedMin,
+    bottleneckLabel: 'Despacho & Roteirização (COI)',
+  };
+}
+
+export function buildFieldDisciplineCandidate(ctx: TeamPlanContext): CandidatePlanItem | null {
+  const { scorecard: sc, osDia, util, retorno, deviations, workedDays } = ctx;
+  const idleRef = osDia ?? util;
+  const orders = idleRef?.flaggedOrders ?? [];
+
+  const tempPrepOrders = orders.filter((o) => hasFlag(o.flags, 'temp_prep_alto'));
+  const preIntervalOrders = orders.filter((o) => o.sem_os_details?.some((d) => d.type === 'intervalo_deslocamento'));
+  const intEndOrders = orders.filter((o) => hasFlag(o.flags, 'intervalo_por_ultimo'));
+  const beforeLogoffOrders = orders.filter((o) => hasFlag(o.flags, 'antes_log_off_alto'));
+  const extremeRetornoDays = retorno?.summary.countRetornoMuitoAlto ?? 0;
+  const ia = idleRef?.idleAnalysis;
+  const heWithIdle = Boolean(ia && ia.horasExtras > 0 && ia.idlePct >= 15);
+  const devLogoffOrInt = deviations.filter((d) => {
+    const l = d.toLowerCase();
+    return l.includes('sem intervalo') || l.includes('logoff antecipado') || l.includes('sem fim turno') || l.includes('intervalo < 30') || l.includes('retorno a base < 8');
+  });
+
+  if (
+    tempPrepOrders.length === 0 &&
+    preIntervalOrders.length === 0 &&
+    intEndOrders.length === 0 &&
+    beforeLogoffOrders.length === 0 &&
+    extremeRetornoDays === 0 &&
+    !heWithIdle &&
+    devLogoffOrInt.length === 0
+  ) {
+    return null;
+  }
+
+  const pts = round1(lostPts(sc, 'utilizacao') + (extremeRetornoDays > 0 ? lostPts(sc, 'retornoBase') : 0));
+  const parts: string[] = [];
+  let wastedMin = 0;
+
+  if (tempPrepOrders.length > 0) {
+    const avgTp = round2(tempPrepOrders.reduce((s, o) => s + (o.temp_prep_os_min ?? 0), 0) / tempPrepOrders.length);
+    wastedMin += avgTp;
+    parts.push(`${tempPrepOrders.length} OS com partida lenta após despacho (média ${avgTp} min até "A Caminho")`);
+  }
+  if (preIntervalOrders.length > 0) {
+    parts.push(`${preIntervalOrders.length} ocorrência(s) de deslocamento longo pré-almoço`);
+    wastedMin += 20;
+  }
+  if (intEndOrders.length > 0) {
+    parts.push(`${intEndOrders.length} lançamento(s) de intervalo no fim do expediente`);
+  }
+  if (extremeRetornoDays > 0 && retorno) {
+    const worstRet = [...retorno.flaggedDays].sort((a, b) => (b.true_retorno_min ?? b.retorno_base_min) - (a.true_retorno_min ?? a.retorno_base_min))[0];
+    wastedMin += round2(worstRet?.true_retorno_min ?? worstRet?.retorno_base_min ?? 45);
+    parts.push(`${extremeRetornoDays} dia(s) com ociosidade crítica no retorno/fim de turno (${worstRet ? `${round2(worstRet.true_retorno_min ?? worstRet.retorno_base_min)} min em ${worstRet.date_ref}` : ''})`);
+  } else if (beforeLogoffOrders.length > 0) {
+    parts.push(`${beforeLogoffOrders.length} ocorrência(s) de ociosidade antes do Log Off`);
+    wastedMin += 20;
+  }
+  if (heWithIdle && ia) {
+    parts.push(`${round2(ia.horasExtras)} min/dia de HE concomitante com ${fmtBr(ia.idlePct)}% de ociosidade`);
+  }
+  if (devLogoffOrInt.length > 0 && parts.length < 3) {
+    parts.push(`desvios recorrentes: ${devLogoffOrInt.slice(0, 2).join(', ')}`);
+  }
+
+  const impactKpis = ['Utilização', ...(extremeRetornoDays > 0 ? ['Retorno Base'] : [])];
+
+  return {
+    title: 'Vazamento de Ociosidade e Disciplina de Jornada em Campo',
+    owner: 'Supervisor / Equipe',
+    severity: pts >= 7 || extremeRetornoDays > 0 || heWithIdle ? 'critico' : 'alto',
+    recurrence: formatRecurrence(Math.min(workedDays, Math.max(1, tempPrepOrders.length + extremeRetornoDays)), workedDays),
+    pointsLost: pts,
+    impactKpis,
+    diagnosis: `${parts.join('; ')}.`,
+    action: `Exigir "A Caminho" em ≤10 min pós-despacho, pausa de almoço apontada em tempo real próxima ao último atendimento e Log Off imediato ao encerrar na base${pts > 0 ? ` (+${fmtBr(pts)} pts no Score)` : ''}.`,
+    weightScore: pts * 11 + wastedMin,
+    bottleneckLabel: 'Disciplina & Ociosidade em Campo',
+  };
+}
+
+export function buildImprodutivaCandidate(ctx: TeamPlanContext): CandidatePlanItem | null {
+  const { scorecard: sc, tme, taskTime: tt } = ctx;
+  const tmeBelow = sc?.kpiStatus.tmeImp === 'below';
+  const highImpShare = Boolean(tt && tt.impOrders >= 3 && tt.pctImpOrders >= 25);
+  if (!tmeBelow && !highImpShare) return null;
+
+  const pts = round1(lostPts(sc, 'tmeImp') + (highImpShare ? lostPts(sc, 'taskTime') * 0.35 : 0));
+  const parts: string[] = [];
+
+  if (tt && tt.impOrders > 0) {
+    const topCauses = tt.topImpCauses.map((c) => `${c.causa} (${c.count}x)`).join(', ');
+    parts.push(`${tt.impOrders}/${tt.totalOrders} OS improdutivas (${fmtBr(tt.pctImpOrders)}%${topCauses ? ` — principais: ${topCauses}` : ''})`);
+  }
+  if (tme && tmeBelow) {
+    const worst = [...tme.flaggedOrders].sort((a, b) => b.tme_imp_min - a.tme_imp_min)[0];
+    parts.push(`TMR Improd. médio em ${round2(tme.tmeImpValue)} min vs meta ≤20 min${worst ? ` (pico OS ${worst.nr_ordem} com ${round2(worst.tme_imp_min)} min)` : ''}`);
+    if (tme.summary.countSemDeslocamento > 0) {
+      parts.push(`${tme.summary.countSemDeslocamento} OS IMP sem "A Caminho" inflando o tempo`);
+    }
+  }
+
+  const owner: ActionPlanOwner = highImpShare && !tmeBelow ? 'Despacho (COI)' : 'Supervisor / Equipe';
+  const impactKpis = [...(tmeBelow ? ['TME IMP'] : []), ...(highImpShare ? ['TaskTime'] : [])];
+
+  return {
+    title: tmeBelow
+      ? `Tempo Elevado em Ordens Improdutivas (TMR Improd. ${sc?.kpis.tmeImp ?? '—'} min)`
+      : `Alto Volume de Ordens Improdutivas (${fmtBr(tt?.pctImpOrders ?? 0)}% IMP)`,
+    owner,
+    severity: pts >= 8 ? 'critico' : 'alto',
+    recurrence: tt ? `${tt.impOrders} OS IMP` : undefined,
+    pointsLost: pts,
+    impactKpis: impactKpis.length > 0 ? impactKpis : ['TME IMP'],
+    diagnosis: `${parts.join('; ')}. Ordens IMP não somam no TaskTime e consomem disponibilidade da equipe.`,
+    action: `Liberar OS improdutivas imediatamente após constatação no local (meta ≤20 min, sempre com "A Caminho" registrado) e acionar triagem/contato prévio do COI nas causas recorrentes (${tt?.topImpCauses[0]?.causa ?? 'impedimentos de acesso'}).`,
+    weightScore: pts * 12 + (tme?.tmeImpValue ?? 0),
+    bottleneckLabel: 'Ordens Improdutivas (IMP)',
+  };
+}
+
+export function buildExecutionAndStatusCandidate(ctx: TeamPlanContext): CandidatePlanItem | null {
+  const { scorecard: sc, osDia, efic, eficAny } = ctx;
+  const eficBelow = sc?.kpiStatus.eficiencia === 'below';
+
+  const trExcedeMap = new Map<string, { nr_ordem?: string; tr_ordem_min?: number; tempo_padrao_min?: number; tl_ordem_min?: number }>();
+  for (const o of osDia?.flaggedOrders ?? []) {
+    if (o.flags.includes('tr_excede_hd')) trExcedeMap.set(o.nr_ordem, o);
+  }
+  for (const o of efic?.flaggedOrders ?? []) {
+    if (o.flags.includes('tr_excede_hd')) trExcedeMap.set(o.nr_ordem, o);
+  }
+  const trExcede = [...trExcedeMap.values()];
+  const trBaixo = eficAny?.flaggedOrders.filter((o) => o.flags.includes('tr_muito_baixo')) ?? [];
+  const tlCurto = efic?.flaggedOrders.filter((o) => o.flags.includes('deslocamento_curto')) ?? [];
+
+  if (!eficBelow && trExcede.length === 0 && trBaixo.length === 0 && tlCurto.length === 0) return null;
+
+  const pts = lostPts(sc, 'eficiencia');
+  const parts: string[] = [];
+  if (eficBelow && sc?.kpis.eficiencia != null) {
+    parts.push(`Eficiência em ${fmtBr(sc.kpis.eficiencia)}% (meta ≥100%)`);
+  }
+  if (trExcede.length > 0) {
+    const worst = [...trExcede].sort((a, b) => (b.tr_ordem_min ?? 0) - (a.tr_ordem_min ?? 0))[0];
+    parts.push(
+      `${trExcede.length} OS com reparo acima de 20% da jornada (crítica OS ${worst.nr_ordem ?? '—'}: ${round2(worst.tr_ordem_min ?? 0)} min${worst.tempo_padrao_min ? ` vs padrão ${round2(worst.tempo_padrao_min)} min` : ''})`,
+    );
+  }
+  if (trBaixo.length > 0 || tlCurto.length > 0) {
+    parts.push(`${trBaixo.length + tlCurto.length} OS com compressão artificial de TR/TL (apontamento tardio de "A Caminho"/"No Local")`);
+  }
+
+  return {
+    title: eficBelow
+      ? `Baixa Eficiência de Execução (${fmtBr(sc?.kpis.eficiencia ?? 0)}% vs 100%)`
+      : 'Distorção de Apontamento em Tempos de Reparo (TR/TL)',
+    owner: 'Supervisor / Equipe',
+    severity: pts >= 7 ? 'critico' : 'moderado',
+    recurrence: `${trExcede.length + trBaixo.length + tlCurto.length} OS flagadas`,
+    pointsLost: pts,
+    impactKpis: ['Eficiência', ...(trExcede.length > 0 && sc?.kpiStatus.osDia === 'below' ? ['OS Dia'] : [])],
+    diagnosis: `${parts.join('; ')}.`,
+    action: `Auditar as OS com maior estouro frente ao Tempo Padrão (falta de material, apoio ou demora para liberar) e exigir marcação em tempo real de "A Caminho" → "No Local" → "Liberada"${pts > 0 ? ` (+${fmtBr(pts)} pts no Score)` : ''}.`,
+    weightScore: pts * 12 + trExcede.length * 6,
+    bottleneckLabel: 'Eficiência & Apontamento de Reparo',
+  };
+}
+
+export function buildM300ConfigCandidate(ctx: TeamPlanContext): CandidatePlanItem | null {
+  const { scorecard: sc, osDia, util, efic, deviations } = ctx;
+  const countTpVazio = Math.max(
+    efic?.flaggedOrders.filter((o) => o.flags.includes('tempo_padrao_vazio')).length ?? 0,
+    efic?.summary.countTempoPadraoVazio ?? 0,
+  );
+  const calErradoCount = ((osDia ?? util)?.flaggedOrders ?? []).filter((o) => o.flags.includes('calendario_errado')).length;
+  const hasCalDev = deviations.some((d) => d.toLowerCase().includes('calendario errado'));
+
+  if (countTpVazio === 0 && calErradoCount === 0 && !hasCalDev) return null;
+
+  const pts = round1(countTpVazio > 0 ? lostPts(sc, 'eficiencia') * 0.5 : 0);
+  const parts: string[] = [];
+  if (countTpVazio > 0) {
+    parts.push(`${countTpVazio} OS executadas sem Tempo Padrão cadastrado no M300 (computam eficiência zero)`);
+  }
+  if (calErradoCount > 0 || hasCalDev) {
+    parts.push(`divergência entre Início Calendário parametrizado e horário real de operação (${Math.max(1, calErradoCount)} ocorrência(s))`);
+  }
+
+  return {
+    title: 'Ajuste de Cadastro e Parametrização M300',
+    owner: 'Engenharia / Backoffice',
+    severity: countTpVazio >= 3 ? 'alto' : 'moderado',
+    recurrence: `${countTpVazio + Math.max(calErradoCount, hasCalDev ? 1 : 0)} reg.`,
+    pointsLost: pts,
+    impactKpis: [...(countTpVazio > 0 ? ['Eficiência'] : []), ...(calErradoCount > 0 || hasCalDev ? ['Utilização', '1º Login'] : [])],
+    diagnosis: `${parts.join('; ')}.`,
+    action: `Solicitar à Engenharia/Backoffice o cadastro do Tempo Padrão das classes/causas pendentes e a atualização da grade de turno da equipe no M300 para eliminar penalização indevida.`,
+    weightScore: pts * 10 + countTpVazio * 5 + 4,
+    bottleneckLabel: 'Cadastro & Parametrização M300',
+  };
+}

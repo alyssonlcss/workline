@@ -1,14 +1,11 @@
 import type { CsvRow } from '../csv-utils.js';
 import type { KpiInsight, KpiRankItem, KpiTeamScore, DailyTrendPoint, PerTeamDailyPoint } from '../types.js';
-import { createAccessor, parseNumber, normalizeToken, round2, scoreKpi } from '../csv-utils.js';
+import { createAccessor, parseNumber, normalizeToken, round2, round1, roundScore, scoreKpi } from '../csv-utils.js';
 import { KPI_DEDUP_BY_DATE, KPI_DIRECTIONS, KPI_ALIASES, KPI_THRESHOLDS, KPI_DESLOC_DAILY_CONFIG } from '../constants.js';
 import { aggregateDailyTrends, TrendInput } from './trend-aggregator.js';
-
-
+import { computeTaskTimeAnalytics } from './tasktime.helper.js';
 export function buildKpiInsights(rows: CsvRow[]): KpiInsight[] {
-    if (rows.length === 0) {
-      return [];
-    }
+    if (rows.length === 0) return [];
 
     const accessor = createAccessor(rows[0]);
     const teamCol = accessor.resolve(['Equipe', 'Team', 'Equipe Nome']);
@@ -65,25 +62,25 @@ export function buildKpiInsights(rows: CsvRow[]): KpiInsight[] {
       const threshold = KPI_THRESHOLDS.find((t) => normalizeToken(t.kpi) === normalizeToken(kpi));
       const sorted = [...values].sort((a, b) => direction === 'higher-is-better' ? b.value - a.value : a.value - b.value);
 
+      const isDecimalKpi = ['OS Dia', 'Eficiência', 'Utilização', 'TaskTime'].includes(kpi);
+      const roundKpi = (v: number) => (isDecimalKpi ? round1(v) : round2(v));
       const scores: KpiTeamScore[] = values.map((item) => ({
         team: item.team,
-        rawValue: round2(item.value),
-        score: threshold ? round2(scoreKpi(item.value, threshold)) : round2(item.value),
+        rawValue: roundKpi(item.value),
+        score: threshold ? roundScore(scoreKpi(item.value, threshold)) : roundKpi(item.value),
       })).sort((a, b) => b.score - a.score);
 
-      const average = round2(values.reduce((sum, item) => sum + item.value, 0) / Math.max(values.length, 1));
+      const average = roundKpi(values.reduce((sum, item) => sum + item.value, 0) / Math.max(values.length, 1));
 
       const failingTeams = threshold
-        ? sorted.filter((item) =>
-            direction === 'higher-is-better' ? item.value < threshold.meta : item.value > threshold.meta,
-          )
+        ? sorted.filter((item) => direction === 'higher-is-better' ? item.value < threshold.meta : item.value > threshold.meta)
         : [];
 
       insights.push({
         kpi,
         direction,
-        topTeams: sorted.slice(0, 3).map((item) => ({ ...item, value: round2(item.value) })),
-        opportunityTeams: failingTeams.slice(-3).reverse().map((item) => ({ ...item, value: round2(item.value) })),
+        topTeams: sorted.slice(0, 3).map((item) => ({ ...item, value: roundKpi(item.value) })),
+        opportunityTeams: failingTeams.slice(-3).reverse().map((item) => ({ ...item, value: roundKpi(item.value) })),
         scores,
         average,
         metaTarget: threshold?.meta ?? 0,
@@ -207,10 +204,10 @@ export function buildKpiInsightsFromDesloc(deslocRows: CsvRow[]): KpiInsight[] {
   }
 
   // Helper to build insight for a specific KPI
-  const buildInsight = (kpiName: string, getVal: (data: any) => number | null, customAverage?: number): KpiInsight | null => {
+  const buildInsight = (kpiName: string, getVal: (data: any, team: string) => number | null, customAverage?: number): KpiInsight | null => {
     const values: KpiRankItem[] = [];
     for (const [team, data] of teamData.entries()) {
-      const val = getVal(data);
+      const val = getVal(data, team);
       if (val !== null && Number.isFinite(val)) {
         values.push({ team, value: val });
       }
@@ -222,25 +219,25 @@ export function buildKpiInsightsFromDesloc(deslocRows: CsvRow[]): KpiInsight[] {
     const threshold = KPI_THRESHOLDS.find((t) => normalizeToken(t.kpi) === normalizeToken(kpiName));
     const sorted = [...values].sort((a, b) => direction === 'higher-is-better' ? b.value - a.value : a.value - b.value);
 
+    const isDecimalKpi = ['OS Dia', 'Eficiência', 'Utilização', 'TaskTime'].includes(kpiName);
+    const roundKpi = (v: number) => (isDecimalKpi ? round1(v) : round2(v));
     const scores: KpiTeamScore[] = values.map((item) => ({
       team: item.team,
-      rawValue: round2(item.value),
-      score: threshold ? round2(scoreKpi(item.value, threshold)) : round2(item.value),
+      rawValue: roundKpi(item.value),
+      score: threshold ? roundScore(scoreKpi(item.value, threshold)) : roundKpi(item.value),
     })).sort((a, b) => b.score - a.score);
 
-    const average = customAverage !== undefined && Number.isFinite(customAverage) ? round2(customAverage) : round2(values.reduce((sum, item) => sum + item.value, 0) / Math.max(values.length, 1));
+    const average = customAverage !== undefined && Number.isFinite(customAverage) ? roundKpi(customAverage) : roundKpi(values.reduce((sum, item) => sum + item.value, 0) / Math.max(values.length, 1));
 
     const failingTeams = threshold
-      ? sorted.filter((item) =>
-          direction === 'higher-is-better' ? item.value < threshold.meta : item.value > threshold.meta,
-        )
+      ? sorted.filter((item) => direction === 'higher-is-better' ? item.value < threshold.meta : item.value > threshold.meta)
       : [];
 
     return {
       kpi: kpiName,
       direction,
-      topTeams: sorted.slice(0, 3).map((item) => ({ ...item, value: round2(item.value) })),
-      opportunityTeams: failingTeams.slice(-3).reverse().map((item) => ({ ...item, value: round2(item.value) })),
+      topTeams: sorted.slice(0, 3).map((item) => ({ ...item, value: roundKpi(item.value) })),
+      opportunityTeams: failingTeams.slice(-3).reverse().map((item) => ({ ...item, value: roundKpi(item.value) })),
       scores,
       average,
       metaTarget: threshold?.meta ?? 0,
@@ -269,11 +266,11 @@ export function buildKpiInsightsFromDesloc(deslocRows: CsvRow[]): KpiInsight[] {
   }));
   addInsight(buildInsight('Utilização', (data) => {
     let sumHt = 0, sumHd = 0;
-    for (const { ht, hd } of data.utilMap.values()) {
-      sumHt += ht; sumHd += hd;
-    }
+    for (const { ht, hd } of data.utilMap.values()) { sumHt += ht; sumHd += hd; }
     return sumHd > 0 ? (sumHt / sumHd) * 100 : null;
   }));
+  const taskTimeMap = computeTaskTimeAnalytics(deslocRows).byTeam;
+  addInsight(buildInsight('TaskTime', (_data, team) => taskTimeMap.get(team)?.taskTimePct ?? null));
   const tmeTotals = Array.from(teamData.values()).reduce((acc, d) => ({ sum: acc.sum + d.sumTme, count: acc.count + d.countTme }), { sum: 0, count: 0 });
   addInsight(buildInsight('TME IMP', (data) => data.countTme > 0 ? data.sumTme / data.countTme : null, tmeTotals.count > 0 ? tmeTotals.sum / tmeTotals.count : undefined));
   addInsight(buildInsight('1º Login', (data) => {

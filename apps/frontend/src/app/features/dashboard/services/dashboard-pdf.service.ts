@@ -5,6 +5,7 @@ import { Injectable } from '@angular/core';
 import type { GeneratedReport, ReportKpiInsight } from '../../../core/api/scanner-api.service';
 import { TimelineSegment, buildTimelineSegments, extractTime, parseDt, tlFlexGrow, getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
 import { buildAnalyticTrendChartPdfBlock } from './analytic-pdf-chart.builder';
+import { buildActionPlansPdfBlocks, buildOperationalScorecardPdfTable } from './action-plan-pdf.builder';
 
 import * as pdfMakeModule from 'pdfmake/build/pdfmake';
 import * as pdfFontsModule from 'pdfmake/build/vfs_fonts';
@@ -632,9 +633,9 @@ export class DashboardPdfService {
 
     // KPI sections
     report.kpis.filter((kpi) => kpi.topTeams.length > 0 || kpi.opportunityTeams.length > 0).forEach((kpi) => {
-      const dec = ['OS Dia', 'Eficiência', 'Utilização'].includes(kpi.kpi) ? 1 : 0;
+      const dec = ['OS Dia', 'Eficiência', 'Utilização', 'TaskTime'].includes(kpi.kpi) ? 1 : 0;
       const dirUp = kpi.direction === 'higher-is-better';
-      const suffix = kpi.kpi === 'Eficiência' || kpi.kpi === 'Utilização' ? '%' : '';
+      const suffix = kpi.kpi === 'Eficiência' || kpi.kpi === 'Utilização' || kpi.kpi === 'TaskTime' ? '%' : '';
 
       const allTeams: Array<{ team: string; value: number; group: string }> = [
         ...kpi.topTeams.map((t) => ({ ...t, group: 'top' })),
@@ -1548,31 +1549,9 @@ export class DashboardPdfService {
     if (report.teamScorecard.length > 0) {
       content.push(
         { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 0.8, lineColor: '#cbd5e1' }], margin: [0, 14, 0, 0] },
-        { text: 'Scorecard por Equipe', style: 'sectionHeader', margin: [0, 16, 0, 6] },
-        { text: 'Todos os KPIs por equipe. Azul = meta atingida, vermelho = abaixo da meta.', fontSize: 7.5, color: GRAY, margin: [0, 0, 0, 8] },
-        {
-          table: {
-            headerRows: 1,
-            widths: ['*', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto'],
-            body: [
-              [th('Equipe'), th('Rank'), th('Dias'), th('OS/Dia\n4,4'), th('Efic.\n100%'), th('Util.\n85%'), th('TME\n20'), th('Login\n8'), th('Desloc\n25'), th('Ret.\n40'), th('Score')],
-              ...report.teamScorecard.map((row) => [
-                td(row.team, { bold: true, alignment: 'left' as const, fillColor: row.kpisBelowMeta >= 4 ? '#fff1f2' : row.kpisBelowMeta === 3 ? '#fffbeb' : null }),
-                td(`${row.classificacao ?? '–'}`, { color: GRAY }),
-                td(`${row.diasTrabalhados ?? '–'}`, { color: GRAY }),
-                td(fmt(row.kpis.osDia), { color: row.kpiStatus.osDia === 'above' ? BLUE : row.kpiStatus.osDia === 'below' ? RED : DARK, bold: true }),
-                td(row.kpis.eficiencia != null ? `${fmt(row.kpis.eficiencia, 0)}%` : '–', { color: row.kpiStatus.eficiencia === 'above' ? BLUE : row.kpiStatus.eficiencia === 'below' ? RED : DARK, bold: true }),
-                td(row.kpis.utilizacao != null ? `${fmt(row.kpis.utilizacao, 0)}%` : '–', { color: row.kpiStatus.utilizacao === 'above' ? BLUE : row.kpiStatus.utilizacao === 'below' ? RED : DARK, bold: true }),
-                td(fmt(row.kpis.tmeImp, 0), { color: row.kpiStatus.tmeImp === 'above' ? BLUE : row.kpiStatus.tmeImp === 'below' ? RED : DARK, bold: true }),
-                td(fmt(row.kpis.primeiroLogin, 0), { color: row.kpiStatus.primeiroLogin === 'above' ? BLUE : row.kpiStatus.primeiroLogin === 'below' ? RED : DARK, bold: true }),
-                td(fmt(row.kpis.primeiroDesloc, 0), { color: row.kpiStatus.primeiroDesloc === 'above' ? BLUE : row.kpiStatus.primeiroDesloc === 'below' ? RED : DARK, bold: true }),
-                td(fmt(row.kpis.retornoBase, 0), { color: row.kpiStatus.retornoBase === 'above' ? BLUE : row.kpiStatus.retornoBase === 'below' ? RED : DARK, bold: true }),
-                td(`${row.score}/7`, { bold: true, color: row.score >= 6 ? BLUE : row.score >= 4 ? '#d97706' : RED }),
-              ]),
-            ],
-          },
-          layout: 'lightHorizontalLines',
-        },
+        { text: 'Scorecard por Equipe (Ranking Ponderado Oficial)', style: 'sectionHeader', margin: [0, 16, 0, 6] },
+        { text: 'Pontuacao ponderada pela tabela oficial (85 pts na meta / ate 111,2 pts no maximo). Azul = meta atingida, vermelho = abaixo.', fontSize: 7.5, color: GRAY, margin: [0, 0, 0, 8] },
+        buildOperationalScorecardPdfTable(report.teamScorecard, fmt, th, td, { red: RED, blue: BLUE, gray: GRAY, dark: DARK, muted: MUTED, bg: BG }),
       );
     }
 
@@ -1625,26 +1604,10 @@ export class DashboardPdfService {
     if (report.specialAnalysis.actionPlan.length > 0) {
       content.push(
         { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 0.8, lineColor: '#cbd5e1' }], margin: [0, 14, 0, 0] },
-        { text: 'Plano de Acao por Equipe', style: 'sectionHeader', margin: [0, 16, 0, 8] },
+        { text: 'Plano de Acao Inteligente por Equipe', style: 'sectionHeader', margin: [0, 16, 0, 4] },
+        { text: 'Diagnostico consolidado por causa raiz, ordenado pelos pontos recuperaveis no Ranking Oficial e enderecado por responsavel.', fontSize: 7.5, color: GRAY, margin: [0, 0, 0, 8] },
+        ...buildActionPlansPdfBlocks(report.specialAnalysis.actionPlan, fmt, { red: RED, blue: BLUE, gray: GRAY, dark: DARK, muted: MUTED, bg: BG }),
       );
-      const plans = report.specialAnalysis.actionPlan;
-      for (let i = 0; i < plans.length; i += 2) {
-        const makeCard = (plan: any): any => ({
-          stack: [
-            { text: plan.team, bold: true, fontSize: 9, margin: [0, 0, 0, 4] },
-            ...plan.issues.map((iss: string) => ({ text: `! ${iss}`, fontSize: 7.5, color: RED, margin: [0, 0, 0, 2] })),
-            ...plan.recommendations.map((r: string) => ({ text: `> ${r}`, fontSize: 7, color: DARK, margin: [4, 0, 0, 2] })),
-          ],
-          margin: [0, 0, 0, 8],
-        });
-        content.push({
-          columns: [
-            { stack: [makeCard(plans[i])], width: '50%' },
-            { stack: [plans[i + 1] ? makeCard(plans[i + 1]) : {}], width: '50%' },
-          ],
-          columnGap: 12,
-        });
-      }
     }
 
     return {
@@ -1710,8 +1673,8 @@ export class DashboardPdfService {
     // Macro KPIs
     const totalTeamsCount = es?.totalTeams ?? report.teamScorecard?.length ?? 0;
     report.kpis.forEach((kpi) => {
-      const dec = ['OS Dia', 'Eficiência', 'Utilização'].includes(kpi.kpi) ? 1 : 0;
-      const suffix = kpi.kpi === 'Eficiência' || kpi.kpi === 'Utilização' ? '%' : '';
+      const dec = ['OS Dia', 'Eficiência', 'Utilização', 'TaskTime'].includes(kpi.kpi) ? 1 : 0;
+      const suffix = kpi.kpi === 'Eficiência' || kpi.kpi === 'Utilização' || kpi.kpi === 'TaskTime' ? '%' : '';
       const dirUp = kpi.direction === 'higher-is-better';
       const kpiBlock: any[] = [
         { text: kpi.kpi, style: 'sectionHeader', margin: [0, 10, 0, 4] },
@@ -1776,10 +1739,10 @@ export class DashboardPdfService {
         const td = (text: string, opts: any = {}): any => ({ text, fontSize: 7.5, margin: [2, 3, 2, 3], alignment: 'center' as const, ...opts });
 
         const scoreRows = report.teamScorecard.map((t, index) => [
-            td(`${index + 1}º`),
+            td(`${t.classificacao ?? index + 1}º`),
             td(t.team, { bold: true, alignment: 'left' as const }),
             td(`${t.diasTrabalhados ?? '-'}`, { alignment: 'center' as const }),
-            td(fmt(t.score), { bold: true, color: BLUE, alignment: 'center' as const }),
+            td(`${fmt(t.score, 1)} pts`, { bold: true, color: t.score >= 75 ? BLUE : t.score >= 55 ? '#d97706' : RED, alignment: 'center' as const }),
             td(`${t.kpisBelowMeta}`, { color: t.kpisBelowMeta > 0 ? RED : GREEN, alignment: 'center' as const }),
             td(t.kpisBelowMeta >= 4 ? 'Crítico' : t.kpisBelowMeta >= 2 ? 'Atenção' : 'Excelente', {
                 bold: true,

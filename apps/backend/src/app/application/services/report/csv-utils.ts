@@ -126,6 +126,14 @@ export function round2(value: number): number {
   return Math.round(value);
 }
 
+export function round1(value: number): number {
+  return Math.round(value * 10) / 10;
+}
+
+export function roundScore(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
 export function scoreKpi(value: number, threshold: KpiThreshold): number {
   const { direction, worst, meta, metaScore, best, maxScore } = threshold;
 
