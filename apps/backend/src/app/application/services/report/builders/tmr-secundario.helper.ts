@@ -4,6 +4,7 @@ import type { CsvRow } from '../csv-utils.js';
 import type { DailyTrendPoint, KpiInsight, PerTeamDailyPoint } from '../types.js';
 import { createAccessor, normalizeToken, parseNumber, round1 } from '../csv-utils.js';
 import { aggregateDailyTrends, type TrendInput } from './trend-aggregator.js';
+import { analyzeTmrSecundario, type TmrSecundarioTeamAnalysis } from '../analyzers/tmr-secundario.analyzer.js';
 
 export interface TeamTmrSecundarioStats {
   sum: number;
@@ -128,11 +129,14 @@ export function attachTmrSecundarioTrends(
   kpis: KpiInsight[],
   deslocRows: CsvRow[],
   resolvedTeams?: Map<string, { base: string; teamType: 'propria' | 'parceira' }>,
-): void {
+): TmrSecundarioTeamAnalysis[] {
   const kpi = kpis.find((k) => normalizeToken(k.kpi) === normalizeToken('TMR Secundário'));
-  if (!kpi) return;
+  if (!kpi) return [];
   const analytics = computeTmrSecundarioAnalytics(deslocRows, resolvedTeams);
   if (analytics.globalTrend.length > 0) kpi.dailyTrend = analytics.globalTrend;
   if (analytics.trendByBase.length > 0) kpi.dailyTrendByBase = analytics.trendByBase;
   if (analytics.perTeamDailyData.length > 0) kpi.perTeamDailyData = analytics.perTeamDailyData;
+  const detailed = analyzeTmrSecundario(deslocRows, kpis);
+  if (detailed.length > 0) kpi.tmrSecundarioAnalysis = detailed;
+  return detailed;
 }

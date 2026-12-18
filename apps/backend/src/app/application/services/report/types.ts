@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 // Software proprietário e confidencial. Uso não autorizado é proibido.
-export type TeamType = 'propria' | 'parceira';
-export type CsvRow = Record<string, string>;
-
+export type TeamType = 'propria' | 'parceira'; export type CsvRow = Record<string, string>;
+import type { TmrSecundarioTeamAnalysis } from './analyzers/tmr-secundario.analyzer.js';
+export type { TmrSecundarioTeamAnalysis, TmrSecundarioOrderEvidence, TmrSecundarioCauseSummary, TmrSecundarioFlag } from './analyzers/tmr-secundario.analyzer.js';
 export interface DownloadedFileRef {
   analysisTab: string;
   tableTitle: string;
@@ -73,7 +73,7 @@ export interface KpiInsight {
   primeiroLoginAnalysis?: PrimeiroLoginTeamAnalysis[];
   primeiroDeslocAnalysis?: PrimeiroDeslocTeamAnalysis[];
   retornoBaseAnalysis?: RetornoBaseTeamAnalysis[];
-  taskTimeAnalysis?: TaskTimeTeamAnalysis[];
+  taskTimeAnalysis?: TaskTimeTeamAnalysis[]; tmrSecundarioAnalysis?: TmrSecundarioTeamAnalysis[];
 }
 export interface TaskTimeTeamAnalysis {
   team: string; taskTimePct: number; metaTarget: number; gap: number; workedDays: number;

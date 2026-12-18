@@ -156,7 +156,7 @@ export class PostDownloadReportService {
       if (taskTimeAnalytics.trendByBase.length > 0) taskTimeKpi.dailyTrendByBase = taskTimeAnalytics.trendByBase;
       if (taskTimeAnalytics.perTeamDailyData.length > 0) taskTimeKpi.perTeamDailyData = taskTimeAnalytics.perTeamDailyData;
     }
-    attachTmrSecundarioTrends(kpis, filtered.deslocamentos, filtered.resolvedTeams);
+    const tmrSecAnalysis = attachTmrSecundarioTrends(kpis, filtered.deslocamentos, filtered.resolvedTeams);
 
     const retornoBaseAvg = kpis.find((k) => normalizeToken(k.kpi) === normalizeToken('Retorno Base'))?.average ?? 0;
     const tempSemOs = calculateTempPrepSemOs(filtered.deslocamentos, retornoBaseAvg);
@@ -261,7 +261,7 @@ export class PostDownloadReportService {
     const teamScorecard = buildTeamScorecard(filtered.deslocamentos, kpis);
     const actionPlan = buildActionPlans(
       teamMetrics, kpis, deviationInsights.teamBreakdown, osDiaAnalysis, utilizacaoAnalysis, eficienciaAnalysis,
-      tmeImpAnalysis, primeiroLoginAnalysis, primeiroDeslocAnalysis, retornoBaseAnalysis, teamScorecard, taskTimeAnalytics.byTeam,
+      tmeImpAnalysis, primeiroLoginAnalysis, primeiroDeslocAnalysis, retornoBaseAnalysis, teamScorecard, taskTimeAnalytics.byTeam, tmrSecAnalysis,
     );
     const executiveSummary = buildExecutiveSummary(
       kpis, teamScorecard, osDiaAnalysis, utilizacaoAnalysis, actionPlan,

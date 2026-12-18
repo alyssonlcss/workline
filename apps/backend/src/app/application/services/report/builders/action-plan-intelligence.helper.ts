@@ -10,6 +10,7 @@ import type {
   RetornoBaseTeamAnalysis,
   TeamKpiScorecard,
   TmeImpTeamAnalysis,
+  TmrSecundarioTeamAnalysis,
   UtilizacaoTeamAnalysis,
 } from '../types.js';
 import type { TeamTaskTimeBreakdown } from './tasktime.helper.js';
@@ -30,6 +31,7 @@ export interface TeamPlanContext {
   login?: PrimeiroLoginTeamAnalysis;
   desloc?: PrimeiroDeslocTeamAnalysis;
   retorno?: RetornoBaseTeamAnalysis;
+  tmrSec?: TmrSecundarioTeamAnalysis;
 }
 
 export interface CandidatePlanItem extends Omit<ActionPlanItem, 'priority'> {

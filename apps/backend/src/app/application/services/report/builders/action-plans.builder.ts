@@ -13,6 +13,7 @@ import type {
   TeamKpiScorecard,
   TeamMetricSummary,
   TmeImpTeamAnalysis,
+  TmrSecundarioTeamAnalysis,
   UtilizacaoTeamAnalysis,
 } from '../types.js';
 import type { TeamTaskTimeBreakdown } from './tasktime.helper.js';
@@ -46,6 +47,7 @@ export function buildActionPlans(
   retornoBaseAnalysis: RetornoBaseTeamAnalysis[] = [],
   teamScorecard: TeamKpiScorecard[] = [],
   taskTimeByTeam: Map<string, TeamTaskTimeBreakdown> = new Map(),
+  tmrSecAnalysis: TmrSecundarioTeamAnalysis[] = [],
 ): TeamActionPlan[] {
   const deviationMap = new Map(teamDeviations.map((item) => [item.team, item.deviations]));
   const osDiaMap = new Map(osDiaAnalysis.map((a) => [a.team, a]));
@@ -58,6 +60,7 @@ export function buildActionPlans(
   const loginMap = new Map(primeiroLoginAnalysis.map((a) => [a.team, a]));
   const deslocMap = new Map(primeiroDeslocAnalysis.map((a) => [a.team, a]));
   const retornoMap = new Map(retornoBaseAnalysis.map((a) => [a.team, a]));
+  const tmrSecMap = new Map(tmrSecAnalysis.map((a) => [a.team, a]));
   const scorecardMap = new Map(teamScorecard.map((s) => [s.team, s]));
   const metricsMap = new Map(teamMetrics.map((m) => [m.team, m]));
 
@@ -103,6 +106,7 @@ export function buildActionPlans(
       login: loginMap.get(team),
       desloc: deslocMap.get(team),
       retorno: retornoMap.get(team),
+      tmrSec: tmrSecMap.get(team),
     };
 
     const candidates = [

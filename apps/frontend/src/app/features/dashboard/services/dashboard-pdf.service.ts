@@ -7,7 +7,7 @@ import { TimelineSegment, buildTimelineSegments, extractTime, parseDt, tlFlexGro
 import { getKpiDescription, getKpiVisualMeta } from '../../../shared/utils/kpi-descriptions.util';
 import { buildAnalyticTrendChartPdfBlock } from './analytic-pdf-chart.builder';
 import { buildActionPlansPdfBlocks, buildEventualTeamsPdfBlock, buildOperationalScorecardPdfTable, buildTaskTimeDrilldownPdfBlocks } from './action-plan-pdf.builder';
-
+import { buildTmrSecundarioDrilldownPdfBlocks } from './tmr-secundario-pdf.builder';
 import * as pdfMakeModule from 'pdfmake/build/pdfmake';
 import * as pdfFontsModule from 'pdfmake/build/vfs_fonts';
 const pdfMake: any = (pdfMakeModule as any).default ?? pdfMakeModule;
@@ -1547,9 +1547,8 @@ export class DashboardPdfService {
           }
         });
       }
-      if (kpi.kpi === 'TaskTime' && kpi.taskTimeAnalysis?.length) {
-        content.push(...buildTaskTimeDrilldownPdfBlocks(kpi.taskTimeAnalysis, fmt, { red: RED, blue: BLUE, gray: GRAY, dark: DARK, muted: MUTED, bg: BG }));
-      }
+      if (kpi.kpi === 'TaskTime' && kpi.taskTimeAnalysis?.length) { content.push(...buildTaskTimeDrilldownPdfBlocks(kpi.taskTimeAnalysis, fmt, { red: RED, blue: BLUE, gray: GRAY, dark: DARK, muted: MUTED, bg: BG })); }
+      if (kpi.kpi === 'TMR Secundário' && kpi.tmrSecundarioAnalysis?.length) { content.push(...buildTmrSecundarioDrilldownPdfBlocks(kpi.tmrSecundarioAnalysis, fmt, { red: RED, blue: BLUE, gray: GRAY, dark: DARK, muted: MUTED, bg: BG }, helpers.getDynamicIncidenceForOrder)); }
       content.push({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 0.8, lineColor: '#cbd5e1' }], margin: [0, 14, 0, 0] });
     });
 

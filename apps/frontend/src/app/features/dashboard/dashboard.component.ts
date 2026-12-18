@@ -38,6 +38,7 @@ import { DashboardChartService } from './services/dashboard-chart.service';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { TocNavComponent } from '../../shared/toc/toc-nav.component';
 import { DisplayOptionsDropdownComponent, AnalyticDisplayOptions } from './components/display-options-dropdown.component';
+import { TmrSecundarioDetailComponent } from './components/tmr-secundario-detail.component';
 import { ChartHoverPoint, computeChartTooltipLayout } from './services/analytic-team-trends.helper';
 import { buildKpiDrivers, formatDriversHeading, buildDriverHighlightState, DriverHighlightState, DriverDayStat } from './services/analytic-kpi-drivers.helper';
 import { SpotfireFilter } from '../../models/spotfire-catalog.model';
@@ -210,7 +211,7 @@ type SavedFilterState = {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, TocNavComponent, TimelineVisualComponent, DisplayOptionsDropdownComponent],
+  imports: [CommonModule, TocNavComponent, TimelineVisualComponent, DisplayOptionsDropdownComponent, TmrSecundarioDetailComponent],
   template: `
     <main class="shell">
       <!-- Incidencias Loading Banner -->
@@ -870,6 +871,7 @@ type SavedFilterState = {
                     </div>
                   </div>
                 </ng-container>
+                <app-tmr-secundario-detail *ngIf="kpi.kpi === 'TMR Secundário'" [analyses]="kpi.tmrSecundarioAnalysis" [getIncidence]="tmrSecIncidenceLookup" />
                 <!-- OS/Dia drill-down (3 abaixo do padrão) -->
                 <ng-container *ngIf="kpi.kpi === 'OS Dia'">
                   <div class="kpi-osdia-drill-head">
@@ -8847,12 +8849,9 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
           ] as const;
           for (const type of analysisTypes) {
             const arr = report.specialAnalysis?.[type] as any[];
-            if (arr) {
-              for (const ev of arr) {
-                if (ev.team) allTeams.add(ev.team);
-              }
-            }
+            if (arr) { for (const ev of arr) { if (ev.team) allTeams.add(ev.team); } }
           }
+          for (const k of report.kpis ?? []) { for (const ev of k.tmrSecundarioAnalysis ?? []) { if (ev.team) allTeams.add(ev.team); } }
 
           const poloSet = new Set<string>();
           for (const team of allTeams) {
@@ -8947,6 +8946,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
       };
 
       const ordersToFetch = new Map<string, { team: string, incidence: string }>();
+      for (const k of report.kpis ?? []) { for (const ev of k.tmrSecundarioAnalysis ?? []) { for (const order of ev.flaggedOrders ?? []) { if (ev.team && order.nr_ordem) { const mapKey = `${ev.team}|${String(order.nr_ordem)}`; if (!ordersToFetch.has(mapKey)) ordersToFetch.set(mapKey, { team: ev.team, incidence: String(order.nr_ordem) }); } } } }
       const analysisTypes = [
         'osDiaAnalysis', 'utilizacaoAnalysis', 'tmeImpAnalysis',
         'primeiroLoginAnalysis', 'primeiroDeslocAnalysis', 'retornoBaseAnalysis'
@@ -9557,6 +9557,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
 
+  protected readonly tmrSecIncidenceLookup = (team: string, ev: any) => this.getDynamicIncidenceForOrder('TMR Secundário', team, ev);
   protected getDynamicIncidenceForOrder(kpiKey: string, teamName: string, ev: any): import('../../core/api/scanner-api.service').EnrichedIncidence | undefined {
     const inc = IncidencePdfFormatter.ensureImprodutivaTag(this.getIncidenceForOrder(teamName, ev.nr_ordem), ev);
     if (!inc) return undefined;

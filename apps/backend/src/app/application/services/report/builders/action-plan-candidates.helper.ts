@@ -193,7 +193,7 @@ export function buildImprodutivaCandidate(ctx: TeamPlanContext): CandidatePlanIt
 }
 
 export function buildExecutionAndStatusCandidate(ctx: TeamPlanContext): CandidatePlanItem | null {
-  const { scorecard: sc, osDia, efic, eficAny } = ctx;
+  const { scorecard: sc, osDia, efic, eficAny, tmrSec } = ctx;
   const eficBelow = sc?.kpiStatus.eficiencia === 'below';
   const tmrSecBelow = sc?.kpiStatus.tmrSecundario === 'below';
 
@@ -213,7 +213,16 @@ export function buildExecutionAndStatusCandidate(ctx: TeamPlanContext): Candidat
   const pts = round1(lostPts(sc, 'eficiencia') + lostPts(sc, 'tmrSecundario'));
   const parts: string[] = [];
   if (tmrSecBelow && sc?.kpis.tmrSecundario != null) {
-    parts.push(`TMR Secundário em ${fmtBr(sc.kpis.tmrSecundario)} min (meta ≤50 min)`);
+    const profileTag = tmrSec
+      ? ` — perfil ${tmrSec.profile === 'outlier' ? 'Outliers Pontuais' : 'Ritmo Crônico'} (mediana ${fmtBr(tmrSec.medianMin)} min; ${tmrSec.ordersAboveMeta}/${tmrSec.totalSecondaryOrders} OS >50m)`
+      : '';
+    const topCause = tmrSec?.topCauses[0]
+      ? `; principal causa: ${tmrSec.topCauses[0].causa} (${tmrSec.topCauses[0].count} OS, méd. ${fmtBr(tmrSec.topCauses[0].avgTrMin)} min)`
+      : '';
+    const worstSec = tmrSec?.flaggedOrders[0]
+      ? `; pico OS ${tmrSec.flaggedOrders[0].nr_ordem} (${fmtBr(tmrSec.flaggedOrders[0].tr_sec_min)} min)`
+      : '';
+    parts.push(`TMR Secundário em ${fmtBr(sc.kpis.tmrSecundario)} min (meta ≤50 min${profileTag}${topCause}${worstSec})`);
   }
   if (eficBelow && sc?.kpis.eficiencia != null) {
     parts.push(`Eficiência em ${fmtBr(sc.kpis.eficiencia)}% (meta ≥100%)`);
@@ -236,20 +245,24 @@ export function buildExecutionAndStatusCandidate(ctx: TeamPlanContext): Candidat
   const title = tmrSecBelow && eficBelow
     ? `Tempo de Reparo Elevado (TMR Sec. ${fmtBr(sc?.kpis.tmrSecundario ?? 0)} min · Efic. ${fmtBr(sc?.kpis.eficiencia ?? 0)}%)`
     : tmrSecBelow
-      ? `TMR Secundário Acima da Meta (${fmtBr(sc?.kpis.tmrSecundario ?? 0)} vs ≤50 min)`
+      ? `TMR Secundário Acima da Meta (${fmtBr(sc?.kpis.tmrSecundario ?? 0)} vs ≤50 min · ${tmrSec?.profile === 'outlier' ? 'Outliers' : 'Crônico'})`
       : eficBelow
         ? `Baixa Eficiência de Execução (${fmtBr(sc?.kpis.eficiencia ?? 0)}% vs 100%)`
         : 'Distorção de Apontamento em Tempos de Reparo (TR/TL)';
+
+  const tmrActionLead = tmrSec?.profile === 'outlier'
+    ? `Auditar as OS outliers acima de 50 min (em especial ${tmrSec.flaggedOrders[0]?.nr_ordem ?? 'as críticas'}${tmrSec.summary.countIntervaloNoReparo > 0 ? ' e intervalos abertos durante reparo' : ''})`
+    : `Reduzir o ritmo de reparo nas ordens secundárias (foco em ${tmrSec?.topCauses[0]?.causa ?? 'causas recorrentes'} para meta ≤50 min)`;
 
   return {
     title,
     owner: 'Supervisor / Equipe',
     severity: pts >= 10 ? 'critico' : pts >= 5 ? 'alto' : 'moderado',
-    recurrence: trExcede.length + trBaixo.length + tlCurto.length > 0 ? `${trExcede.length + trBaixo.length + tlCurto.length} OS flagadas` : `${ctx.workedDays} dia(s)`,
+    recurrence: tmrSec ? `${tmrSec.ordersAboveMeta}/${tmrSec.totalSecondaryOrders} OS >50m` : trExcede.length + trBaixo.length + tlCurto.length > 0 ? `${trExcede.length + trBaixo.length + tlCurto.length} OS flagadas` : `${ctx.workedDays} dia(s)`,
     pointsLost: pts,
     impactKpis,
     diagnosis: `${parts.join('; ')}.`,
-    action: `Reduzir o tempo de reparo nas ordens secundárias (meta ≤50 min) auditando OS com estouro de TR (falta de material, apoio ou demora para liberar) e exigindo marcação em tempo real de "A Caminho" → "No Local" → "Liberada"${pts > 0 ? ` (+${fmtBr(pts)} pts no Score)` : ''}.`,
+    action: `${tmrSecBelow ? tmrActionLead : 'Auditar OS com estouro frente ao Tempo Padrão'} e exigir marcação em tempo real de "A Caminho" → "No Local" → "Liberada"${pts > 0 ? ` (+${fmtBr(pts)} pts no Score)` : ''}.`,
     weightScore: pts * 12 + trExcede.length * 6,
     bottleneckLabel: tmrSecBelow ? 'Tempo de Reparo (TMR Secundário)' : 'Eficiência & Apontamento de Reparo',
   };

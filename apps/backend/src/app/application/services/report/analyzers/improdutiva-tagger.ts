@@ -79,6 +79,12 @@ export function isImprodutivaCausa(causa: string | null | undefined): boolean {
   return false;
 }
 
+export function isRowImprodutiva(status: string | null | undefined, causa: string | null | undefined): boolean {
+  const normStatus = normalizeText(status ?? '');
+  if (normStatus) return normStatus === 'IMPRODUTIVO';
+  return isImprodutivaCausa(causa);
+}
+
 function collectImprodutivaOrders(deslocRows: CsvRow[]): { impOrders: Set<string>; ordersWithStatus: Set<string> } {
   const impOrders = new Set<string>();
   const ordersWithStatus = new Set<string>();

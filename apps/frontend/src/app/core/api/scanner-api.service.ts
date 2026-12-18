@@ -57,6 +57,24 @@ export interface ReportKpiInsight {
   primeiroDeslocAnalysis?: PrimeiroDeslocTeamAnalysis[];
   retornoBaseAnalysis?: RetornoBaseTeamAnalysis[];
   taskTimeAnalysis?: TaskTimeTeamAnalysis[];
+  tmrSecundarioAnalysis?: TmrSecundarioTeamAnalysis[];
+}
+export type TmrSecundarioFlag = 'estouro_padrao' | 'tr_critico' | 'possivel_apontamento' | 'improdutiva_bt' | 'intervalo_no_reparo' | 'multi_equipe';
+export interface TmrSecundarioCauseSummary {
+  causa: string; count: number; avgTrMin: number; avgTempoPadraoMin?: number;
+}
+export interface TmrSecundarioOrderEvidence {
+  nr_ordem: string; date_ref: string; classe: string; causa: string;
+  tr_sec_min: number; tl_ordem_min?: number; tempo_padrao_min?: number;
+  no_local?: string; liberada?: string; qtd_equipes?: number; is_improdutiva?: boolean;
+  flags: TmrSecundarioFlag[]; alertTexts: Partial<Record<TmrSecundarioFlag, string>>;
+}
+export interface TmrSecundarioTeamAnalysis {
+  team: string; tmrSecundarioValue: number; medianMin: number; metaTarget: number; gap: number;
+  profile: 'outlier' | 'cronico'; workedDays: number;
+  totalSecondaryOrders: number; ordersAboveMeta: number; pctAboveMeta: number;
+  topCauses: TmrSecundarioCauseSummary[]; flaggedOrders: TmrSecundarioOrderEvidence[];
+  summary: { countEstouroPadrao: number; countTrCritico: number; countPossivelApontamento: number; countImprodutivaBt: number; countIntervaloNoReparo: number; countMultiEquipe: number };
 }
 export interface TaskTimeTeamAnalysis {
   team: string; taskTimePct: number; metaTarget: number; gap: number; workedDays: number;
