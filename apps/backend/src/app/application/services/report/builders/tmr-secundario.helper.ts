@@ -136,7 +136,7 @@ export function attachTmrSecundarioTrends(
   if (analytics.globalTrend.length > 0) kpi.dailyTrend = analytics.globalTrend;
   if (analytics.trendByBase.length > 0) kpi.dailyTrendByBase = analytics.trendByBase;
   if (analytics.perTeamDailyData.length > 0) kpi.perTeamDailyData = analytics.perTeamDailyData;
-  const detailed = analyzeTmrSecundario(deslocRows, kpis);
-  if (detailed.length > 0) kpi.tmrSecundarioAnalysis = detailed;
-  return detailed;
+  const detailedAll = analyzeTmrSecundario(deslocRows, kpis);
+  if (detailedAll.length > 0) kpi.tmrSecundarioAnalysis = detailedAll.slice(0, 3);
+  return detailedAll;
 }

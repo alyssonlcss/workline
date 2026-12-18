@@ -85,17 +85,17 @@ function hasIntervalOverlap(noLocalStr: string, liberadaStr: string, iniIntStr: 
   return ii.getTime() < lb.getTime() && fi.getTime() > nl.getTime();
 }
 
-export function analyzeTmrSecundario(deslocRows: CsvRow[], kpis: KpiInsight[]): TmrSecundarioTeamAnalysis[] {
+export function analyzeTmrSecundario(deslocRows: CsvRow[], kpis: KpiInsight[], limit?: number): TmrSecundarioTeamAnalysis[] {
   if (deslocRows.length === 0) return [];
 
   const kpi = kpis.find((k) => normalizeToken(k.kpi) === normalizeToken('TMR Secundário'));
   if (!kpi) return [];
 
   const meta = kpi.metaTarget || TMR_SEC_META;
-  const failing = [...kpi.scores]
+  const sortedFailing = [...kpi.scores]
     .filter((s) => s.rawValue > meta)
-    .sort((a, b) => b.rawValue - a.rawValue)
-    .slice(0, 3);
+    .sort((a, b) => b.rawValue - a.rawValue);
+  const failing = limit ? sortedFailing.slice(0, limit) : sortedFailing;
   if (failing.length === 0) return [];
 
   const acc = createAccessor(deslocRows[0]);

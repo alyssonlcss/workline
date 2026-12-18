@@ -242,17 +242,19 @@ export function buildExecutionAndStatusCandidate(ctx: TeamPlanContext): Candidat
   if (eficBelow || trExcede.length > 0 || trBaixo.length > 0 || tlCurto.length > 0) impactKpis.push('Eficiência');
   if (trExcede.length > 0 && sc?.kpiStatus.osDia === 'below') impactKpis.push('OS Dia');
 
+  const profileSuffix = tmrSec ? ` · ${tmrSec.profile === 'outlier' ? 'Outliers' : 'Crônico'}` : '';
   const title = tmrSecBelow && eficBelow
     ? `Tempo de Reparo Elevado (TMR Sec. ${fmtBr(sc?.kpis.tmrSecundario ?? 0)} min · Efic. ${fmtBr(sc?.kpis.eficiencia ?? 0)}%)`
     : tmrSecBelow
-      ? `TMR Secundário Acima da Meta (${fmtBr(sc?.kpis.tmrSecundario ?? 0)} vs ≤50 min · ${tmrSec?.profile === 'outlier' ? 'Outliers' : 'Crônico'})`
+      ? `TMR Secundário Acima da Meta (${fmtBr(sc?.kpis.tmrSecundario ?? 0)} vs ≤50 min${profileSuffix})`
       : eficBelow
         ? `Baixa Eficiência de Execução (${fmtBr(sc?.kpis.eficiencia ?? 0)}% vs 100%)`
         : 'Distorção de Apontamento em Tempos de Reparo (TR/TL)';
 
+  const gapMin = sc?.kpis.tmrSecundario != null ? round1(Math.max(0.1, sc.kpis.tmrSecundario - 50)) : 0;
   const tmrActionLead = tmrSec?.profile === 'outlier'
-    ? `Auditar as OS outliers acima de 50 min (em especial ${tmrSec.flaggedOrders[0]?.nr_ordem ?? 'as críticas'}${tmrSec.summary.countIntervaloNoReparo > 0 ? ' e intervalos abertos durante reparo' : ''})`
-    : `Reduzir o ritmo de reparo nas ordens secundárias (foco em ${tmrSec?.topCauses[0]?.causa ?? 'causas recorrentes'} para meta ≤50 min)`;
+    ? `Auditar os ${tmrSec.outliersCount > 0 ? `${tmrSec.outliersCount} picos acima de 2× a mediana` : 'picos acima de 50 min'} (em especial OS ${tmrSec.flaggedOrders[0]?.nr_ordem ?? 'críticas'}${tmrSec.summary.countIntervaloNoReparo > 0 ? ' e intervalos abertos durante reparo' : ''}) para cortar ${fmtBr(gapMin)} min/OS na média`
+    : `Reduzir em ${fmtBr(gapMin)} min/OS o tempo médio de reparo nas ordens secundárias (foco em ${tmrSec?.topCauses[0]?.causa ?? 'causas recorrentes'} para atingir ≤50 min)`;
 
   return {
     title,
