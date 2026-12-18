@@ -56,6 +56,14 @@ export interface ReportKpiInsight {
   primeiroLoginAnalysis?: PrimeiroLoginTeamAnalysis[];
   primeiroDeslocAnalysis?: PrimeiroDeslocTeamAnalysis[];
   retornoBaseAnalysis?: RetornoBaseTeamAnalysis[];
+  taskTimeAnalysis?: TaskTimeTeamAnalysis[];
+}
+export interface TaskTimeTeamAnalysis {
+  team: string; taskTimePct: number; metaTarget: number; gap: number; workedDays: number;
+  hdAvgMin: number; trProdAvgMin: number; tlAvgMin: number; trImpAvgMin: number; idleAvgMin: number;
+  prodPct: number; tlPct: number; impPct: number; idlePct: number; prodOrders: number; impOrders: number;
+  topImpCauses: Array<{ causa: string; count: number }>;
+  idleBreakdown?: Array<{ label: string; minPerDay: number; pctOfIdle: number }>;
 }
 
 export interface ReportTeamMetric {
@@ -621,6 +629,7 @@ export interface EnrichedIncidence {
   locMarginKm?: number;
 }
 
+export interface EventualTeamSummary { team: string; diasTrabalhados: number; totalOrders: number }
 export interface GeneratedReport {
   generatedAt: string;
   filtersApplied: {
@@ -641,6 +650,8 @@ export interface GeneratedReport {
   };
   executiveSummary: ExecutiveSummary;
   teamScorecard: TeamKpiScorecard[];
+  eventualTeams?: EventualTeamSummary[];
+  eligibilityMeta?: { minPct: number; minDaysRequired: number; periodDays: number };
   recurrentWarnings?: TeamRecurrentWarning[];
   specialAnalysis: {
     tempPrepAndSemOs: ReportTeamMetric[];

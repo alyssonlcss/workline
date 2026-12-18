@@ -4,8 +4,9 @@ import { IncidencePdfFormatter } from '../utils/incidence-pdf-formatter.util';
 import { Injectable } from '@angular/core';
 import type { GeneratedReport, ReportKpiInsight } from '../../../core/api/scanner-api.service';
 import { TimelineSegment, buildTimelineSegments, extractTime, parseDt, tlFlexGrow, getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
+import { getKpiDescription, getKpiVisualMeta } from '../../../shared/utils/kpi-descriptions.util';
 import { buildAnalyticTrendChartPdfBlock } from './analytic-pdf-chart.builder';
-import { buildActionPlansPdfBlocks, buildOperationalScorecardPdfTable } from './action-plan-pdf.builder';
+import { buildActionPlansPdfBlocks, buildEventualTeamsPdfBlock, buildOperationalScorecardPdfTable, buildTaskTimeDrilldownPdfBlocks } from './action-plan-pdf.builder';
 
 import * as pdfMakeModule from 'pdfmake/build/pdfmake';
 import * as pdfFontsModule from 'pdfmake/build/vfs_fonts';
@@ -643,12 +644,16 @@ export class DashboardPdfService {
         ...kpi.opportunityTeams.map((t) => ({ ...t, group: 'opp' })),
       ];
 
+      const kpiDesc = getKpiDescription(kpi.kpi);
+      const kpiMeta = getKpiVisualMeta(kpi.kpi);
+      const weightText = kpiMeta ? `   Peso: ${kpiMeta.metaPts} pts (max ${fmt(kpiMeta.maxPts, kpiMeta.maxPts % 1 === 0 ? 0 : 2)})` : '';
       const kpiChartItems: any[] = [
-        { text: kpi.kpi, style: 'sectionHeader', margin: [0, 10, 0, 3] },
+        { text: kpi.kpi, style: 'sectionHeader', margin: [0, 10, 0, kpiDesc ? 2 : 3] },
+        ...(kpiDesc ? [{ text: kpiDesc, fontSize: 7.3, color: GRAY, italics: true, margin: [0, 0, 0, 4] }] : []),
         {
           columns: [
             { text: dirUp ? '(+) Maior e melhor' : '(-) Menor e melhor', fontSize: 7.5, bold: true, color: dirUp ? '#15803d' : RED },
-            { text: `Meta: ${fmt(kpi.metaTarget, dec)}${suffix}   Media: ${fmt(kpi.average, dec)}${suffix}`, fontSize: 7.5, color: GRAY },
+            { text: `Meta: ${fmt(kpi.metaTarget, dec)}${suffix}   Media: ${fmt(kpi.average, dec)}${suffix}${weightText}`, fontSize: 7.5, color: GRAY },
           ],
           margin: [0, 0, 0, 10],
         },
@@ -1542,6 +1547,9 @@ export class DashboardPdfService {
           }
         });
       }
+      if (kpi.kpi === 'TaskTime' && kpi.taskTimeAnalysis?.length) {
+        content.push(...buildTaskTimeDrilldownPdfBlocks(kpi.taskTimeAnalysis, fmt, { red: RED, blue: BLUE, gray: GRAY, dark: DARK, muted: MUTED, bg: BG }));
+      }
       content.push({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 0.8, lineColor: '#cbd5e1' }], margin: [0, 14, 0, 0] });
     });
 
@@ -1553,6 +1561,8 @@ export class DashboardPdfService {
         { text: 'Pontuacao ponderada pela tabela oficial (85 pts na meta / ate 111,2 pts no maximo). Azul = meta atingida, vermelho = abaixo.', fontSize: 7.5, color: GRAY, margin: [0, 0, 0, 8] },
         buildOperationalScorecardPdfTable(report.teamScorecard, fmt, th, td, { red: RED, blue: BLUE, gray: GRAY, dark: DARK, muted: MUTED, bg: BG }),
       );
+      const evBlock = buildEventualTeamsPdfBlock(report.eventualTeams, report.eligibilityMeta, { red: RED, blue: BLUE, gray: GRAY, dark: DARK, muted: MUTED, bg: BG });
+      if (evBlock) content.push(evBlock);
     }
 
     // Deviations
@@ -1676,9 +1686,19 @@ export class DashboardPdfService {
       const dec = ['OS Dia', 'Eficiência', 'Utilização', 'TaskTime'].includes(kpi.kpi) ? 1 : 0;
       const suffix = kpi.kpi === 'Eficiência' || kpi.kpi === 'Utilização' || kpi.kpi === 'TaskTime' ? '%' : '';
       const dirUp = kpi.direction === 'higher-is-better';
+      const kpiDesc = getKpiDescription(kpi.kpi);
+      const kpiMeta = getKpiVisualMeta(kpi.kpi);
+      const weightLabel = kpiMeta ? `   •   Peso Oficial: ${kpiMeta.metaPts} pts (máx ${fmt(kpiMeta.maxPts, kpiMeta.maxPts % 1 === 0 ? 0 : 2)} pts)` : '';
       const kpiBlock: any[] = [
-        { text: kpi.kpi, style: 'sectionHeader', margin: [0, 10, 0, 4] },
-        { text: dirUp ? '(+) Maior é melhor' : '(-) Menor é melhor', fontSize: 7.5, bold: true, color: dirUp ? GREEN : RED, margin: [0, 0, 0, 10] },
+        { text: kpi.kpi, style: 'sectionHeader', margin: [0, 10, 0, kpiDesc ? 2 : 4] },
+        ...(kpiDesc ? [{ text: kpiDesc, fontSize: 7.3, color: GRAY, italics: true, margin: [0, 0, 0, 4] }] : []),
+        {
+          text: [
+            { text: dirUp ? '(+) Maior é melhor' : '(-) Menor é melhor', fontSize: 7.5, bold: true, color: dirUp ? GREEN : RED },
+            ...(weightLabel ? [{ text: weightLabel, fontSize: 7.3, bold: true, color: BLUE }] : []),
+          ],
+          margin: [0, 0, 0, 10],
+        },
       ];
 
       // Trend Line Chart (SVG vetorial com eixos X/Y, linhas de referência e legenda)
@@ -1762,6 +1782,8 @@ export class DashboardPdfService {
             },
             layout: 'lightHorizontalLines',
         });
+        const evAnalyticBlock = buildEventualTeamsPdfBlock(report.eventualTeams, report.eligibilityMeta, { red: RED, blue: BLUE, gray: GRAY, dark: DARK, muted: MUTED, bg: BG });
+        if (evAnalyticBlock) content.push(evAnalyticBlock);
     }
 
     return {

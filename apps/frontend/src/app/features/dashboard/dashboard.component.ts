@@ -3,6 +3,7 @@
 import { CommonModule } from '@angular/common';
 import { buildTimelineSegments, getEvidenceColor } from '../../shared/utils/timeline-segment.utils';
 import { haversineDistance } from '../../shared/utils/dashboard-presentation.utils';
+import { formatKpiValue, getKpiDescription, getKpiVisualMeta } from '../../shared/utils/kpi-descriptions.util';
 import { IncidencePdfFormatter } from './utils/incidence-pdf-formatter.util';
 import { TimelineVisualComponent } from '../../shared/components/timeline-visual/timeline-visual.component';
 import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
@@ -793,17 +794,17 @@ type SavedFilterState = {
             <ng-container *ngIf="report.kpis.length > 0">
               <section class="kpi-section" [id]="'kpi-' + i" *ngFor="let kpi of report.kpis; let i = index">
                 <div class="kpi-section-header">
-                  <div class="kpi-title-row">
-                    <h2 class="kpi-name">{{ kpi.kpi }}</h2>
-                    <span class="kpi-dir-badge"
-                          [class.kpi-dir-badge--up]="kpi.direction === 'higher-is-better'"
-                          [class.kpi-dir-badge--down]="kpi.direction !== 'higher-is-better'">
-                      {{ kpi.direction === 'higher-is-better' ? '↑ Maior é melhor' : '↓ Menor é melhor' }}
-                    </span>
+                  <div class="kpi-title-col">
+                    <div class="kpi-title-row">
+                      <h2 class="kpi-name">{{ kpi.kpi }}</h2>
+                      <span class="kpi-dir-badge" [class.kpi-dir-badge--up]="kpi.direction === 'higher-is-better'" [class.kpi-dir-badge--down]="kpi.direction !== 'higher-is-better'">{{ kpi.direction === 'higher-is-better' ? '↑ Maior é melhor' : '↓ Menor é melhor' }}</span>
+                    </div>
+                    <p class="kpi-definition" *ngIf="kpiDescription(kpi.kpi) as desc">{{ desc }}</p>
                   </div>
                   <div class="kpi-chips">
-                    <span class="kpi-chip">Meta <strong>{{ kpi.metaTarget }}</strong></span>
-                    <span class="kpi-chip">Média <strong>{{ kpi.average }}</strong></span>
+                    <span class="kpi-chip kpi-chip--weight" *ngIf="kpiWeight(kpi.kpi) as w">Peso <strong>{{ w.metaPts }} pts</strong> <small>(máx {{ w.maxPts | number:'1.0-2' }})</small></span>
+                    <span class="kpi-chip">Meta <strong>{{ fmtKpiVal(kpi.metaTarget, kpi.kpi) }}</strong></span>
+                    <span class="kpi-chip">Média <strong>{{ fmtKpiVal(kpi.average, kpi.kpi) }}</strong></span>
                   </div>
                 </div>
                 <div class="kpi-chart-block">
@@ -815,7 +816,7 @@ type SavedFilterState = {
                       <div class="kpi-cr-fill kpi-cr-fill--good" [style.width.%]="barWidthPct(t.value, kpi.kpi, kpi)"></div>
                       <div class="kpi-cr-meta-line" [style.left.%]="kpiMetaPct(kpi.kpi, kpi.metaTarget, kpi)"></div>
                     </div>
-                    <span class="kpi-cr-val">{{ t.value }}</span>
+                    <span class="kpi-cr-val">{{ fmtKpiVal(t.value, kpi.kpi) }}</span>
                   </div>
                   <div class="kpi-cr kpi-cr--avg">
                     <span class="kpi-cr-pos">—</span>
@@ -824,7 +825,7 @@ type SavedFilterState = {
                       <div class="kpi-cr-fill kpi-cr-fill--avg" [style.width.%]="barWidthPct(kpi.average, kpi.kpi, kpi)"></div>
                       <div class="kpi-cr-meta-line" [style.left.%]="kpiMetaPct(kpi.kpi, kpi.metaTarget, kpi)"></div>
                     </div>
-                    <span class="kpi-cr-val kpi-cr-val--avg">{{ kpi.average }}</span>
+                    <span class="kpi-cr-val kpi-cr-val--avg">{{ fmtKpiVal(kpi.average, kpi.kpi) }}</span>
                   </div>
                   <div class="kpi-chart-group-label kpi-group-opp" *ngIf="kpi.opportunityTeams.length > 0">⚠ Oportunidade</div>
                   <div class="kpi-cr kpi-cr--opp" *ngFor="let t of kpi.opportunityTeams; let i = index">
@@ -834,9 +835,41 @@ type SavedFilterState = {
                       <div class="kpi-cr-fill kpi-cr-fill--bad" [style.width.%]="barWidthPct(t.value, kpi.kpi, kpi)"></div>
                       <div class="kpi-cr-meta-line" [style.left.%]="kpiMetaPct(kpi.kpi, kpi.metaTarget, kpi)"></div>
                     </div>
-                    <span class="kpi-cr-val kpi-cr-val--opp">{{ t.value }}</span>
+                    <span class="kpi-cr-val kpi-cr-val--opp">{{ fmtKpiVal(t.value, kpi.kpi) }}</span>
                   </div>
                 </div>
+                <!-- TaskTime drill-down: composição da jornada (HD Total) -->
+                <ng-container *ngIf="kpi.kpi === 'TaskTime' && kpi.taskTimeAnalysis && kpi.taskTimeAnalysis.length > 0">
+                  <div class="kpi-osdia-drill-head">🔍 Composição da Jornada (HD Total) — Equipes Abaixo da Meta (50%)</div>
+                  <div class="tt-comp-grid">
+                    <div class="tt-comp-card" *ngFor="let a of kpi.taskTimeAnalysis">
+                      <div class="tt-comp-head">
+                        <span class="rpt-osdia-team">{{ a.team }}</span>
+                        <span class="rpt-badge rpt-badge--danger">TaskTime {{ a.taskTimePct | number:'1.1-1' }}% (-{{ a.gap | number:'1.1-1' }} pp)</span>
+                        <span class="rpt-badge rpt-badge--info">📅 {{ a.workedDays }} {{ a.workedDays === 1 ? 'dia trabalhado' : 'dias trabalhados' }}</span>
+                        <span class="tt-comp-meta">HD méd: {{ a.hdAvgMin }} min/dia · OS: {{ a.prodOrders }} prod / {{ a.impOrders }} IMP</span>
+                      </div>
+                      <div class="tt-bar-wrap" title="Linha preta = Meta 50% de Reparo Produtivo">
+                        <div class="tt-seg tt-seg--prod" *ngIf="a.prodPct > 0" [style.width.%]="a.prodPct" [title]="'Reparo Produtivo: ' + a.trProdAvgMin + ' min/dia (' + a.prodPct + '%)'"></div>
+                        <div class="tt-seg tt-seg--tl" *ngIf="a.tlPct > 0" [style.width.%]="a.tlPct" [title]="'Deslocamento: ' + a.tlAvgMin + ' min/dia (' + a.tlPct + '%)'"></div>
+                        <div class="tt-seg tt-seg--imp" *ngIf="a.impPct > 0" [style.width.%]="a.impPct" [title]="'Improdutivas (IMP): ' + a.trImpAvgMin + ' min/dia (' + a.impPct + '%)'"></div>
+                        <div class="tt-seg tt-seg--idle" *ngIf="a.idlePct > 0" [style.width.%]="a.idlePct" [title]="'Ociosidade / Sem OS: ' + a.idleAvgMin + ' min/dia (' + a.idlePct + '%)'"></div>
+                        <div class="tt-meta-marker"></div>
+                      </div>
+                      <div class="tt-legend">
+                        <span class="tt-leg tt-leg--prod">● Reparo Prod.: <b>{{ a.trProdAvgMin }} min</b> ({{ a.prodPct | number:'1.1-1' }}%)</span>
+                        <span class="tt-leg tt-leg--tl">● Desloc.: <b>{{ a.tlAvgMin }} min</b> ({{ a.tlPct | number:'1.1-1' }}%)</span>
+                        <span class="tt-leg tt-leg--imp">● IMP: <b>{{ a.trImpAvgMin }} min</b> ({{ a.impPct | number:'1.1-1' }}%)</span>
+                        <span class="tt-leg tt-leg--idle">● Ociosidade: <b>{{ a.idleAvgMin }} min</b> ({{ a.idlePct | number:'1.1-1' }}%)</span>
+                      </div>
+                      <div class="tt-idle-causes" *ngIf="a.idleBreakdown && a.idleBreakdown.length > 0">
+                        <span class="tt-idle-title">⏱ Causas da Ociosidade ({{ a.idleAvgMin }} min/dia = 100%):</span>
+                        <span class="tt-idle-chip" *ngFor="let c of a.idleBreakdown"><strong>{{ c.label }}:</strong> {{ c.pctOfIdle | number:'1.1-1' }}% ({{ c.minPerDay }} min/dia)</span>
+                      </div>
+                      <p class="tt-note">Faltam <strong>+{{ a.hdAvgMin * 0.5 - a.trProdAvgMin > 0 ? (a.hdAvgMin * 0.5 - a.trProdAvgMin | number:'1.0-0') : 0 }} min/dia</strong> em reparo produtivo para atingir 50%<ng-container *ngIf="a.topImpCauses.length > 0"> · Principais IMP: <span *ngFor="let c of a.topImpCauses; let last = last">{{ c.causa }} ({{ c.count }}x){{ last ? '' : ', ' }}</span></ng-container>.</p>
+                    </div>
+                  </div>
+                </ng-container>
                 <!-- OS/Dia drill-down (3 abaixo do padrão) -->
                 <ng-container *ngIf="kpi.kpi === 'OS Dia'">
                   <div class="kpi-osdia-drill-head">
@@ -1632,18 +1665,22 @@ type SavedFilterState = {
                       <td class="sc-td sc-td-team">{{ row.team }}</td>
                       <td class="sc-td sc-td-center"><strong>{{ row.classificacao ? row.classificacao + 'º' : '—' }}</strong></td>
                       <td class="sc-td sc-td-center">{{ row.diasTrabalhados ?? '—' }}</td>
-                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.osDia === 'above'" [class.sc-kpi--below]="row.kpiStatus.osDia === 'below'">{{ row.kpis.osDia != null ? (row.kpis.osDia | number:'1.1-1') : '—' }}</td>
-                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.eficiencia === 'above'" [class.sc-kpi--below]="row.kpiStatus.eficiencia === 'below'">{{ row.kpis.eficiencia != null ? (row.kpis.eficiencia | number:'1.0-0') + '%' : '—' }}</td>
-                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.utilizacao === 'above'" [class.sc-kpi--below]="row.kpiStatus.utilizacao === 'below'">{{ row.kpis.utilizacao != null ? (row.kpis.utilizacao | number:'1.0-0') + '%' : '—' }}</td>
-                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.taskTime === 'above'" [class.sc-kpi--below]="row.kpiStatus.taskTime === 'below'">{{ row.kpis.taskTime != null ? (row.kpis.taskTime | number:'1.1-1') + '%' : '—' }}</td>
-                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.tmeImp === 'above'" [class.sc-kpi--below]="row.kpiStatus.tmeImp === 'below'">{{ row.kpis.tmeImp != null ? (row.kpis.tmeImp | number:'1.0-0') : '—' }}</td>
-                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.primeiroLogin === 'above'" [class.sc-kpi--below]="row.kpiStatus.primeiroLogin === 'below'">{{ row.kpis.primeiroLogin != null ? (row.kpis.primeiroLogin | number:'1.0-0') : '—' }}</td>
-                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.primeiroDesloc === 'above'" [class.sc-kpi--below]="row.kpiStatus.primeiroDesloc === 'below'">{{ row.kpis.primeiroDesloc != null ? (row.kpis.primeiroDesloc | number:'1.0-0') : '—' }}</td>
-                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.retornoBase === 'above'" [class.sc-kpi--below]="row.kpiStatus.retornoBase === 'below'">{{ row.kpis.retornoBase != null ? (row.kpis.retornoBase | number:'1.0-0') : '—' }}</td>
+                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.osDia === 'above'" [class.sc-kpi--below]="row.kpiStatus.osDia === 'below'" [title]="(row.kpiPoints?.osDia ?? 0) + ' / 15 pts'">{{ row.kpis.osDia != null ? (row.kpis.osDia | number:'1.1-1') : '—' }}<span class="sc-pts" *ngIf="row.kpiPoints?.osDia != null">{{ row.kpiPoints!.osDia | number:'1.1-1' }} pt</span></td>
+                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.eficiencia === 'above'" [class.sc-kpi--below]="row.kpiStatus.eficiencia === 'below'" [title]="(row.kpiPoints?.eficiencia ?? 0) + ' / 10 pts'">{{ row.kpis.eficiencia != null ? (row.kpis.eficiencia | number:'1.0-0') + '%' : '—' }}<span class="sc-pts" *ngIf="row.kpiPoints?.eficiencia != null">{{ row.kpiPoints!.eficiencia | number:'1.1-1' }} pt</span></td>
+                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.utilizacao === 'above'" [class.sc-kpi--below]="row.kpiStatus.utilizacao === 'below'" [title]="(row.kpiPoints?.utilizacao ?? 0) + ' / 10 pts'">{{ row.kpis.utilizacao != null ? (row.kpis.utilizacao | number:'1.0-0') + '%' : '—' }}<span class="sc-pts" *ngIf="row.kpiPoints?.utilizacao != null">{{ row.kpiPoints!.utilizacao | number:'1.1-1' }} pt</span></td>
+                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.taskTime === 'above'" [class.sc-kpi--below]="row.kpiStatus.taskTime === 'below'" [title]="(row.kpiPoints?.taskTime ?? 0) + ' / 15 pts'">{{ row.kpis.taskTime != null ? (row.kpis.taskTime | number:'1.1-1') + '%' : '—' }}<span class="sc-pts" *ngIf="row.kpiPoints?.taskTime != null">{{ row.kpiPoints!.taskTime | number:'1.1-1' }} pt</span></td>
+                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.tmeImp === 'above'" [class.sc-kpi--below]="row.kpiStatus.tmeImp === 'below'" [title]="(row.kpiPoints?.tmeImp ?? 0) + ' / 10 pts'">{{ row.kpis.tmeImp != null ? (row.kpis.tmeImp | number:'1.0-0') : '—' }}<span class="sc-pts" *ngIf="row.kpiPoints?.tmeImp != null">{{ row.kpiPoints!.tmeImp | number:'1.1-1' }} pt</span></td>
+                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.primeiroLogin === 'above'" [class.sc-kpi--below]="row.kpiStatus.primeiroLogin === 'below'" [title]="(row.kpiPoints?.primeiroLogin ?? 0) + ' / 10 pts'">{{ row.kpis.primeiroLogin != null ? (row.kpis.primeiroLogin | number:'1.0-0') : '—' }}<span class="sc-pts" *ngIf="row.kpiPoints?.primeiroLogin != null">{{ row.kpiPoints!.primeiroLogin | number:'1.1-1' }} pt</span></td>
+                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.primeiroDesloc === 'above'" [class.sc-kpi--below]="row.kpiStatus.primeiroDesloc === 'below'" [title]="(row.kpiPoints?.primeiroDesloc ?? 0) + ' / 10 pts'">{{ row.kpis.primeiroDesloc != null ? (row.kpis.primeiroDesloc | number:'1.0-0') : '—' }}<span class="sc-pts" *ngIf="row.kpiPoints?.primeiroDesloc != null">{{ row.kpiPoints!.primeiroDesloc | number:'1.1-1' }} pt</span></td>
+                      <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.retornoBase === 'above'" [class.sc-kpi--below]="row.kpiStatus.retornoBase === 'below'" [title]="(row.kpiPoints?.retornoBase ?? 0) + ' / 5 pts'">{{ row.kpis.retornoBase != null ? (row.kpis.retornoBase | number:'1.0-0') : '—' }}<span class="sc-pts" *ngIf="row.kpiPoints?.retornoBase != null">{{ row.kpiPoints!.retornoBase | number:'1.1-1' }} pt</span></td>
                       <td class="sc-td sc-td-score" [class.sc-score--good]="row.score >= 75" [class.sc-score--mid]="row.score >= 55 && row.score < 75" [class.sc-score--bad]="row.score < 55" [title]="(row.kpisHit ?? 0) + '/' + (row.totalKpis ?? 8) + ' metas batidas'">{{ row.score | number:'1.1-1' }} pts</td>
                     </tr>
                   </tbody>
                 </table>
+              </div>
+              <div class="eventual-teams-box" *ngIf="report.eventualTeams && report.eventualTeams.length > 0">
+                <div class="eventual-teams-head">ℹ️ <strong>Equipes com Atuação Eventual ({{ report.eventualTeams.length }})</strong> — fora do Ranking Oficial, Médias e Plano de Ação<span *ngIf="report.eligibilityMeta"> (mínimo {{ report.eligibilityMeta.minDaysRequired }}/{{ report.eligibilityMeta.periodDays }} dias · {{ report.eligibilityMeta.minPct }}%)</span>:</div>
+                <div class="eventual-teams-list"><span class="eventual-team-chip" *ngFor="let et of report.eventualTeams"><b>{{ et.team }}</b> · {{ et.diasTrabalhados }}d ({{ et.totalOrders }} OS)</span></div>
               </div>
             </section>
 
@@ -1721,12 +1758,10 @@ type SavedFilterState = {
                   <div class="analytic-kpi-header">
                     <div class="analytic-kpi-title-row">
                       <h2 class="analytic-kpi-title">{{ kpi.kpi }}</h2>
-                      <span class="analytic-kpi-dir-badge"
-                            [class.analytic-kpi-dir-badge--up]="kpi.direction === 'higher-is-better'"
-                            [class.analytic-kpi-dir-badge--down]="kpi.direction !== 'higher-is-better'">
-                        {{ kpi.direction === 'higher-is-better' ? '↑ Maior é melhor' : '↓ Menor é melhor' }}
-                      </span>
+                      <span class="analytic-kpi-dir-badge" [class.analytic-kpi-dir-badge--up]="kpi.direction === 'higher-is-better'" [class.analytic-kpi-dir-badge--down]="kpi.direction !== 'higher-is-better'">{{ kpi.direction === 'higher-is-better' ? '↑ Maior é melhor' : '↓ Menor é melhor' }}</span>
+                      <span class="kpi-chip kpi-chip--weight" *ngIf="kpiWeight(kpi.kpi) as w">Peso <strong>{{ w.metaPts }} pts</strong> <small>(máx {{ w.maxPts | number:'1.0-2' }})</small></span>
                     </div>
+                    <p class="kpi-definition" *ngIf="kpiDescription(kpi.kpi) as desc">{{ desc }}</p>
                   </div>
 
                   <div class="ac-macro-row">
@@ -1900,6 +1935,10 @@ type SavedFilterState = {
                       </tr>
                     </tbody>
                   </table>
+                </div>
+                <div class="eventual-teams-box" *ngIf="report.eventualTeams && report.eventualTeams.length > 0">
+                  <div class="eventual-teams-head">ℹ️ <strong>Equipes com Atuação Eventual ({{ report.eventualTeams.length }})</strong> — fora do Ranking Oficial e Médias<span *ngIf="report.eligibilityMeta"> (mínimo {{ report.eligibilityMeta.minDaysRequired }}/{{ report.eligibilityMeta.periodDays }} dias · {{ report.eligibilityMeta.minPct }}%)</span>:</div>
+                  <div class="eventual-teams-list"><span class="eventual-team-chip" *ngFor="let et of report.eventualTeams"><b>{{ et.team }}</b> · {{ et.diasTrabalhados }}d ({{ et.totalOrders }} OS)</span></div>
                 </div>
               </section>
 
@@ -3558,13 +3597,29 @@ type SavedFilterState = {
         gap: 14px;
       }
 
-      .kpi-section-header {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 12px;
-        flex-wrap: wrap;
-      }
+      .kpi-section-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+      .kpi-title-col { display: grid; gap: 3px; }
+      .kpi-definition { margin: 0; font-size: 0.76rem; color: var(--muted); line-height: 1.4; max-width: 720px; }
+      .kpi-chip--weight { background: rgba(37, 99, 235, 0.08); border-color: rgba(37, 99, 235, 0.25); color: #1d4ed8; }
+      .sc-pts { display: block; font-size: 0.61rem; font-weight: 600; color: var(--muted); margin-top: 1px; }
+      .eventual-teams-box { margin-top: 10px; padding: 10px 13px; border-radius: 10px; background: rgba(100, 116, 139, 0.07); border: 1px dashed rgba(100, 116, 139, 0.3); display: grid; gap: 6px; }
+      .eventual-teams-head { font-size: 0.73rem; color: var(--muted-strong); }
+      .eventual-teams-list { display: flex; flex-wrap: wrap; gap: 6px; }
+      .eventual-team-chip { font-size: 0.69rem; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.85); border: 1px solid rgba(100, 116, 139, 0.25); color: var(--text); }
+      .tt-comp-grid { display: grid; gap: 10px; margin-top: 6px; }
+      .tt-comp-card { padding: 12px 14px; border-radius: 12px; background: var(--glass); border: 1px solid var(--border); display: grid; gap: 7px; }
+      .tt-comp-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .tt-comp-meta { font-size: 0.72rem; color: var(--muted); margin-left: auto; }
+      .tt-bar-wrap { position: relative; display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: rgba(30, 26, 23, 0.08); }
+      .tt-seg { height: 100%; transition: width 0.25s ease; }
+      .tt-seg--prod { background: #16a34a; } .tt-seg--tl { background: #2563eb; } .tt-seg--imp { background: #ea580c; } .tt-seg--idle { background: #dc2626; }
+      .tt-meta-marker { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: #1e1a17; pointer-events: none; }
+      .tt-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.71rem; }
+      .tt-leg--prod { color: #15803d; } .tt-leg--tl { color: #1d4ed8; } .tt-leg--imp { color: #c2410c; } .tt-leg--idle { color: #b91c3a; }
+      .tt-idle-causes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 9px; border-radius: 8px; background: rgba(192, 18, 45, 0.05); border: 1px dashed rgba(192, 18, 45, 0.22); font-size: 0.7rem; }
+      .tt-idle-title { font-weight: 700; color: #b91c3a; }
+      .tt-idle-chip { padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.85); border: 1px solid rgba(192, 18, 45, 0.2); color: var(--text); }
+      .tt-note { margin: 0; font-size: 0.72rem; color: var(--muted-strong); }
 
       .kpi-title-row {
         display: flex;
@@ -5920,6 +5975,9 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     return Math.max(2, Math.min(100, pct));
   }
 
+  protected kpiDescription(kpiName: string): string { return getKpiDescription(kpiName); }
+  protected kpiWeight(kpiName: string) { return getKpiVisualMeta(kpiName); }
+  protected fmtKpiVal(value: number | null | undefined, kpiName: string): string { return formatKpiValue(value, kpiName); }
   protected kpiMetaPct(kpiName: string, metaTarget: number, kpi?: { chartConfig?: { worst: number; best: number; direction: 'h' | 'l' } }): number {
     return this.barWidthPct(metaTarget, kpiName, kpi);
   }

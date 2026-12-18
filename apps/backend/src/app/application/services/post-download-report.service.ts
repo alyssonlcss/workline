@@ -24,7 +24,8 @@ import { buildDeviationInsights } from './report/builders/deviation-insights.bui
 import { buildCrossedInsights } from './report/builders/crossed-insights.builder.js';
 import { buildActionPlans } from './report/builders/action-plans.builder.js';
 import { buildTeamScorecard } from './report/builders/team-scorecard.builder.js';
-import { computeTaskTimeAnalytics } from './report/builders/tasktime.helper.js';
+import { buildTaskTimeAnalysis, computeTaskTimeAnalytics } from './report/builders/tasktime.helper.js';
+import { applyEligibilityFilter } from './report/builders/eligibility-filter.helper.js';
 import { buildExecutiveSummary } from './report/builders/executive-summary.builder.js';
 import { buildMarkdownReport } from './report/builders/markdown.builder.js';
 import { analyzeOsDia } from './report/analyzers/os-dia.analyzer.js';
@@ -99,10 +100,9 @@ export class PostDownloadReportService {
       return a.localeCompare(b);
     });
 
-    const filtered = this.applyTeamFilters(
-      { deslocamentos, desvios },
-      params.reportFilters,
-    );
+    const rawFiltered = this.applyTeamFilters({ deslocamentos, desvios }, params.reportFilters);
+    const eligibility = applyEligibilityFilter(rawFiltered.deslocamentos, rawFiltered.desvios, Boolean(params.reportFilters?.teams?.length), 30);
+    const filtered = { ...rawFiltered, deslocamentos: eligibility.deslocamentos, desvios: eligibility.desvios };
 
     const config = (this.environment.report as any).basesConfig;
     const globalAverages = buildGlobalAverages(filtered.teamFilteredDeslocamentos, filtered.resolvedTeams, config);
@@ -159,6 +159,10 @@ export class PostDownloadReportService {
 
     const retornoBaseAvg = kpis.find((k) => normalizeToken(k.kpi) === normalizeToken('Retorno Base'))?.average ?? 0;
     const tempSemOs = calculateTempPrepSemOs(filtered.deslocamentos, retornoBaseAvg);
+    if (taskTimeKpi) {
+      const ttAnalysis = buildTaskTimeAnalysis(taskTimeAnalytics.byTeam, taskTimeKpi, tempSemOs);
+      if (ttAnalysis.length > 0) taskTimeKpi.taskTimeAnalysis = ttAnalysis;
+    }
     const teamMetrics = buildTeamMetrics(tempSemOs);
     const deviationInsights = buildDeviationInsights(filtered.desvios);
     const crossedInsights = buildCrossedInsights(teamMetrics, kpis, deviationInsights.teamBreakdown);
@@ -282,6 +286,8 @@ export class PostDownloadReportService {
       deviations: deviationInsights,
       executiveSummary,
       teamScorecard,
+      eventualTeams: eligibility.eventualTeams.length > 0 ? eligibility.eventualTeams : undefined,
+      eligibilityMeta: eligibility.eligibilityMeta,
       recurrentWarnings: buildRecurrentWarnings(
         teamScorecard,
         utilizacaoAnalysis,
