@@ -6083,7 +6083,8 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
       }
 
       if (rw.desvios && rw.desvios.length > 0) {
-        const { problemStr, rankWeight } = formatRecurrentDesvioLines(rw);
+        const getDist = (team: string, nr: string) => { const inc: any = this.getIncidenceForOrder(team, nr); if (!inc || inc.lat == null || inc.lon == null || inc.baseLat == null || inc.baseLon == null) return null; const km = haversineDistance(inc.lat, inc.lon, inc.baseLat, inc.baseLon) * 1.28; return { km, estMin: (km / 45) * 60 }; };
+        const { problemStr, rankWeight } = formatRecurrentDesvioLines(rw, getDist);
         if (!baseMap[base]) baseMap[base] = [];
         baseMap[base].push({ team: rw.team, badness: rankWeight, problem: problemStr });
       }
@@ -8885,6 +8886,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
 
       const ordersToFetch = new Map<string, { team: string, incidence: string }>();
       for (const k of report.kpis ?? []) { for (const ev of k.tmrSecundarioAnalysis ?? []) { for (const order of ev.flaggedOrders ?? []) { if (ev.team && order.nr_ordem) { const mapKey = `${ev.team}|${String(order.nr_ordem)}`; if (!ordersToFetch.has(mapKey)) ordersToFetch.set(mapKey, { team: ev.team, incidence: String(order.nr_ordem) }); } } } }
+      for (const rw of report.recurrentWarnings ?? []) { for (const nr of rw.highRetornoLastOrders ?? []) { if (rw.team && nr) { const mapKey = `${rw.team}|${nr}`; if (!ordersToFetch.has(mapKey)) ordersToFetch.set(mapKey, { team: rw.team, incidence: nr }); } } }
       const analysisTypes = [
         'osDiaAnalysis', 'utilizacaoAnalysis', 'tmeImpAnalysis',
         'primeiroLoginAnalysis', 'primeiroDeslocAnalysis', 'retornoBaseAnalysis'

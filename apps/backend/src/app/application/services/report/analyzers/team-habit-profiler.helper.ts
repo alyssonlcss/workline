@@ -24,6 +24,11 @@ export interface TeamHabitProfile {
   avgLastOsHourMin: number; // minutos desde 00:00
   avgFimCalHourMin: number;
   avgLogOffAfterFimCalMin: number;
+  // Tipo da última OS nos dias com Retorno a Base alto (>40m): DT vs Incidência
+  highRetornoDays: number;
+  highRetornoLastIsDtDays: number;
+  highRetornoLastIsIncidenciaDays: number;
+  highRetornoLastOrders: string[];
   // Partida / Preparação
   avgPartidaFirstOsMin: number;
   avgPartidaOtherOsMin: number;
@@ -67,6 +72,9 @@ export function buildTeamHabitProfiles(deslocRows: CsvRow[]): Map<string, TeamHa
   const fimIntCol = acc.resolve(['Fim Intervalo']);
   const intDurCol = acc.resolve(['Intervalo']);
   const ultOsCol = acc.resolve(['Hora Ultima Ordem', 'Hora Última Ordem']);
+  const retornoCol = acc.resolve(['Retorno a base', 'Retorno a Base', 'Retorno Base']);
+  const nrOrdemCol = acc.resolve(['Nr_Ordem', 'Nr Ordem', 'NR_ORDEM', 'Numero OS', 'Número OS']);
+  const libCol = acc.resolve(['Liberada']);
   const despCol = acc.resolve(['Despachada']);
   const aCamCol = acc.resolve(['A_Caminho', 'A Caminho']);
 
@@ -95,6 +103,8 @@ export function buildTeamHabitProfiles(deslocRows: CsvRow[]): Map<string, TeamHa
     let sumDesp = 0, cntDesp = 0, sumDesloc = 0, cntDesloc = 0, sumGap = 0, cntGap = 0;
     let daysCoIDelayedFirstDesp = 0, daysTeamHeldAfterDesp = 0;
     let daysIntAfterLastOs = 0, daysWaitedFimCalToLogOff = 0, daysForgotLogOffLate = 0;
+    let highRetornoDays = 0, highRetornoLastIsDtDays = 0, highRetornoLastIsIncidenciaDays = 0;
+    const highRetornoLastOrders: string[] = [];
     let sumLastOsClock = 0, cntLastOsClock = 0, sumFimCalClock = 0, cntFimCalClock = 0;
     let sumLogOffAfterFimCal = 0, cntLogOffAfterFimCal = 0;
     let sumPartFirst = 0, countPartidaFirstOs = 0;
@@ -172,6 +182,29 @@ export function buildTeamHabitProfiles(deslocRows: CsvRow[]): Map<string, TeamHa
         daysForgotLogOffLate += 1;
       }
 
+      // Verifica se nos dias de Retorno a Base alto (>40m) a última OS foi DT ou Incidência
+      const retMin = retornoCol ? parseNumber(String(first[retornoCol] ?? '')) : null;
+      if (retMin !== null && Number.isFinite(retMin) && retMin > 40 && nrOrdemCol) {
+        let lastNr = '';
+        let lastLibTs = -1;
+        for (const r of rows) {
+          const nr = String(r[nrOrdemCol] ?? '').trim();
+          if (!nr) continue;
+          const libDt = libCol ? parseDateTimeBr(String(r[libCol] ?? '')) : null;
+          const ts = libDt ? libDt.getTime() : 0;
+          if (ts >= lastLibTs) {
+            lastLibTs = ts;
+            lastNr = nr;
+          }
+        }
+        if (lastNr) {
+          highRetornoDays += 1;
+          highRetornoLastOrders.push(lastNr);
+          if (/^DT/i.test(lastNr)) highRetornoLastIsDtDays += 1;
+          else highRetornoLastIsIncidenciaDays += 1;
+        }
+      }
+
       // Intervalo
       const intDur = intDurCol ? parseNumber(String(first[intDurCol] ?? '')) : null;
       if (intDur !== null && Number.isFinite(intDur)) {
@@ -227,6 +260,10 @@ export function buildTeamHabitProfiles(deslocRows: CsvRow[]): Map<string, TeamHa
       avgLastOsHourMin: cntLastOsClock > 0 ? Math.round(sumLastOsClock / cntLastOsClock) : 0,
       avgFimCalHourMin: cntFimCalClock > 0 ? Math.round(sumFimCalClock / cntFimCalClock) : 0,
       avgLogOffAfterFimCalMin: cntLogOffAfterFimCal > 0 ? Math.round(sumLogOffAfterFimCal / cntLogOffAfterFimCal) : 0,
+      highRetornoDays,
+      highRetornoLastIsDtDays,
+      highRetornoLastIsIncidenciaDays,
+      highRetornoLastOrders,
       avgPartidaFirstOsMin: countPartidaFirstOs > 0 ? Math.round(sumPartFirst / countPartidaFirstOs) : 0,
       avgPartidaOtherOsMin: countPartidaOtherOs > 0 ? Math.round(sumPartOther / countPartidaOtherOs) : 0,
       avgPartidaPostIntMin: countPartidaPostInt > 0 ? Math.round(sumPartPostInt / countPartidaPostInt) : 0,

@@ -163,13 +163,14 @@ export function buildRecurrentWarnings(
         ...(retornoAna?.flaggedDays ?? []).map((d) => d.date_ref),
       ].filter((d): d is string => Boolean(d));
 
-      const intel = buildRecurrentWarningIntelligence(sc, teamScorecard, kpis, offendingDates, recurrentDesvios, tmrSecAna);
+      const intel = buildRecurrentWarningIntelligence(sc, teamScorecard, kpis, offendingDates, recurrentDesvios, tmrSecAna, habit);
       warnings.push({
         team: sc.team,
         diasTrab,
         totalOrders,
         desvios: recurrentDesvios,
         entreOs: entreOsData,
+        highRetornoLastOrders: habit && habit.highRetornoLastOrders.length > 0 ? habit.highRetornoLastOrders : undefined,
         ...intel,
       });
     }

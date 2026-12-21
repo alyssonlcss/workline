@@ -124,6 +124,11 @@ export function inferProbableCauseForDesvio(d: EnrichedDesvioItem, ctx: Probable
     }
     case 'Retorno a Base': {
       const habits: string[] = [];
+      if (h && h.highRetornoDays >= 2 && h.highRetornoLastIsIncidenciaDays > h.highRetornoLastIsDtDays) {
+        habits.push(`fechou o turno com Incidência em ${h.highRetornoLastIsIncidenciaDays}/${h.highRetornoDays} dias de retorno alto (apenas ${h.highRetornoLastIsDtDays} DT no fim do turno)`);
+      } else if (h && h.highRetornoDays >= 2 && h.highRetornoLastIsDtDays >= h.highRetornoLastIsIncidenciaDays) {
+        habits.push(`fechou com DT em ${h.highRetornoLastIsDtDays}/${h.highRetornoDays} dias de retorno alto (avaliar distância da DT ou demora no Log Off)`);
+      }
       if (h && h.daysIntAfterLastOs >= 2) {
         habits.push(`hábito de tirar intervalo após a última OS (${h.daysIntAfterLastOs}/${h.workedDays} dias)`);
       }
@@ -236,7 +241,11 @@ export function buildExtraKpiDesvios(
   return extras;
 }
 
-export function buildDirectRecurrentAction(top: EnrichedDesvioItem | undefined, tmrSec?: TmrSecundarioTeamAnalysis): string | undefined {
+export function buildDirectRecurrentAction(
+  top: EnrichedDesvioItem | undefined,
+  tmrSec?: TmrSecundarioTeamAnalysis,
+  habit?: TeamHabitProfile,
+): string | undefined {
   if (!top) return undefined;
   switch (top.name) {
     case 'TaskTime':
@@ -250,7 +259,10 @@ export function buildDirectRecurrentAction(top: EnrichedDesvioItem | undefined, 
     case '1º Desloc.':
       return 'Antecipar checklist/separação de materiais para sair da base em até 25 min após o 1º despacho.';
     case 'Retorno a Base':
-      return 'Encerrar a jornada (Log Off) imediatamente ao chegar na base (meta ≤40 min após última OS).';
+      if (habit && habit.highRetornoDays >= 2 && habit.highRetornoLastIsIncidenciaDays > habit.highRetornoLastIsDtDays) {
+        return `No fim do turno, priorizar incidências de baixa complexidade na rota de retorno ou, na ausência delas, DTs próximas à base (em ${habit.highRetornoLastIsIncidenciaDays}/${habit.highRetornoDays} dias de retorno alto fechou com Incidência) e efetuar Log Off ao chegar (meta ≤40m).`;
+      }
+      return 'Encerrar a jornada (Log Off) imediatamente ao chegar na base e, no fim do turno, priorizar incidências de baixa complexidade na rota de retorno (ou DTs próximas à base quando não houver) — meta ≤40 min.';
     case 'TME IMP':
       return 'Liberar OS improdutivas imediatamente após constatação em campo (meta ≤20 min) com "A Caminho" registrado.';
     case 'Partida':
@@ -270,6 +282,7 @@ export function buildRecurrentWarningIntelligence(
   offendingDates: string[],
   desvios: EnrichedDesvioItem[],
   tmrSec?: TmrSecundarioTeamAnalysis,
+  habit?: TeamHabitProfile,
 ): {
   score: number;
   targetScore: number;
@@ -297,6 +310,6 @@ export function buildRecurrentWarningIntelligence(
     trendStatus: enrich.trendStatus,
     trendLabel: enrich.trendLabel,
     weekdayPattern: enrich.weekdayPattern,
-    directAction: buildDirectRecurrentAction(desvios[0], tmrSec),
+    directAction: buildDirectRecurrentAction(desvios[0], tmrSec, habit),
   };
 }

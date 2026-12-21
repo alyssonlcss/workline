@@ -8,7 +8,29 @@ function fmtBr(n: number, dec = 1): string {
   return n.toFixed(dec).replace('.', ',');
 }
 
-export function formatRecurrentDesvioLines(rw: TeamRecurrentWarning): { problemStr: string; rankWeight: number } {
+export type LastOrderDistanceFn = (team: string, nrOrdem: string) => { km: number; estMin: number } | null;
+
+function summarizeLastOrdersDistance(rw: TeamRecurrentWarning, getDist?: LastOrderDistanceFn): string | null {
+  if (!getDist || !rw.highRetornoLastOrders?.length) return null;
+  const samples = rw.highRetornoLastOrders
+    .map((nr) => getDist(rw.team, nr))
+    .filter((x): x is { km: number; estMin: number } => x !== null && Number.isFinite(x.km));
+  if (samples.length === 0) return null;
+
+  const avgKm = Math.round(samples.reduce((s, x) => s + x.km, 0) / samples.length);
+  const avgEstMin = Math.round(samples.reduce((s, x) => s + x.estMin, 0) / samples.length);
+  const farCount = samples.filter((x) => x.km >= 25).length;
+
+  if (avgKm >= 25 || farCount >= Math.ceil(samples.length / 2)) {
+    return `últimas OS distantes da base (méd. ~${avgKm} km / ~${avgEstMin}m de volta em ${farCount}/${samples.length} dias)`;
+  }
+  if (avgKm <= 12) {
+    return `últimas OS próximas da base (méd. ~${avgKm} km / ~${avgEstMin}m de trajeto em ${samples.length}d) — descarta distância longa, indica retenção ou Log Off tardio`;
+  }
+  return `distância moderada na última OS (méd. ~${avgKm} km / ~${avgEstMin}m de volta em ${samples.length}d)`;
+}
+
+export function formatRecurrentDesvioLines(rw: TeamRecurrentWarning, getDist?: LastOrderDistanceFn): { problemStr: string; rankWeight: number } {
   const sorted = [...(rw.desvios ?? [])].sort(
     (a, b) => ((b.pointsLost ?? 0) - (a.pointsLost ?? 0)) || (a.priority - b.priority),
   );
@@ -55,7 +77,9 @@ export function formatRecurrentDesvioLines(rw: TeamRecurrentWarning): { problemS
     const aboveAvgStr = aboveAvg > 0 ? ` (+${aboveAvg}m base)` : '';
     const avgPart = d.avgMin > 0 ? ` | ⏱️ Média: ${d.avgMin}m${aboveAvgStr}` : '';
     lines.push(`${L3}${emoji} *${d.name}:* ${timesStr}${avgPart}${ptsTag}${ownerTag}`);
-    if (d.probableCause) lines.push(`${L3}   ↳ _Motivo provável:_ ${d.probableCause}`);
+    const distNote = d.name === 'Retorno a Base' ? summarizeLastOrdersDistance(rw, getDist) : null;
+    const causeCombined = [d.probableCause, distNote].filter(Boolean).join(' + ');
+    if (causeCombined) lines.push(`${L3}   ↳ _Motivo provável:_ ${causeCombined}`);
   }
 
   if (rw.weekdayPattern) {
