@@ -114,9 +114,11 @@ export function buildRecurrentWarnings(
       }
     }
 
+    const habit = habitProfiles.get(sc.team);
     if (sc.kpiStatus.retornoBase === 'below' && sc.kpis.retornoBase !== undefined) {
       if (retornoAna && retornoAna.flaggedDays && retornoAna.flaggedDays.length > 0) {
-        teamDesvios.push({ name: 'Retorno a Base', priority: 4, avgMin: Math.round(retornoAna.avgRetornoMin || 0), count: retornoAna.flaggedDays.length, globalAvg: Math.round(retornoAna.globalAvgRetornoMin || 0), limitMin: retornoAna.limitMin, pointsLost: lostPts(sc, 'retornoBase') });
+        const retCount = habit && habit.highRetornoDays > 0 ? habit.highRetornoDays : retornoAna.flaggedDays.length;
+        teamDesvios.push({ name: 'Retorno a Base', priority: 4, avgMin: Math.round(sc.kpis.retornoBase), count: retCount, globalAvg: Math.round(retornoAna.globalAvgRetornoMin || 0), limitMin: retornoAna.limitMin, pointsLost: lostPts(sc, 'retornoBase') });
       }
     }
     if (sc.kpiStatus.tmeImp === 'below' && sc.kpis.tmeImp !== undefined) {
@@ -146,7 +148,6 @@ export function buildRecurrentWarnings(
       .map((d) => ({ ...d, owner: d.owner ?? resolveDesvioOwner(d.name) }));
 
     recurrentDesvios.push(...buildExtraKpiDesvios(sc, taskTime, tmrSecAna, diasTrab));
-    const habit = habitProfiles.get(sc.team);
     const causeCtx = { sc, util, retornoAna, tmeAna, deslocAna, loginAna, taskTime, tmrSecAna, habit };
     for (const d of recurrentDesvios) {
       d.probableCause = inferProbableCauseForDesvio(d, causeCtx);
@@ -163,7 +164,7 @@ export function buildRecurrentWarnings(
         ...(retornoAna?.flaggedDays ?? []).map((d) => d.date_ref),
       ].filter((d): d is string => Boolean(d));
 
-      const intel = buildRecurrentWarningIntelligence(sc, teamScorecard, kpis, offendingDates, recurrentDesvios, tmrSecAna, habit);
+      const intel = buildRecurrentWarningIntelligence(sc, teamScorecard, kpis, offendingDates, recurrentDesvios, tmrSecAna, habit, taskTime);
       warnings.push({
         team: sc.team,
         diasTrab,

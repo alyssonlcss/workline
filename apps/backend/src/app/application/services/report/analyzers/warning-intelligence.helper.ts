@@ -125,9 +125,10 @@ export function inferProbableCauseForDesvio(d: EnrichedDesvioItem, ctx: Probable
     case 'Retorno a Base': {
       const habits: string[] = [];
       if (h && h.highRetornoDays >= 2 && h.highRetornoLastIsIncidenciaDays > h.highRetornoLastIsDtDays) {
-        habits.push(`fechou o turno com Incidência em ${h.highRetornoLastIsIncidenciaDays}/${h.highRetornoDays} dias de retorno alto (apenas ${h.highRetornoLastIsDtDays} DT no fim do turno)`);
+        const dtPart = h.highRetornoLastIsDtDays === 0 ? 'nenhuma DT no fim do turno' : `apenas ${h.highRetornoLastIsDtDays} DT no fim do turno`;
+        habits.push(`fechou o turno com Incidência em ${h.highRetornoLastIsIncidenciaDays}/${h.highRetornoDays} dias de retorno alto (${dtPart})`);
       } else if (h && h.highRetornoDays >= 2 && h.highRetornoLastIsDtDays >= h.highRetornoLastIsIncidenciaDays) {
-        habits.push(`fechou com DT em ${h.highRetornoLastIsDtDays}/${h.highRetornoDays} dias de retorno alto (avaliar distância da DT ou demora no Log Off)`);
+        habits.push(`mesmo fechando com DT em ${h.highRetornoLastIsDtDays}/${h.highRetornoDays} dias de retorno alto, o tempo seguiu elevado (avaliar escolha de DTs mais próximas da base ou demora no Log Off)`);
       }
       if (h && h.daysIntAfterLastOs >= 2) {
         habits.push(`hábito de tirar intervalo após a última OS (${h.daysIntAfterLastOs}/${h.workedDays} dias)`);
@@ -243,20 +244,48 @@ export function buildExtraKpiDesvios(
 
 export function buildDirectRecurrentAction(
   top: EnrichedDesvioItem | undefined,
+  desvios: EnrichedDesvioItem[],
   tmrSec?: TmrSecundarioTeamAnalysis,
   habit?: TeamHabitProfile,
+  taskTime?: TeamTaskTimeBreakdown,
 ): string | undefined {
   if (!top) return undefined;
+  const hasRetorno = desvios.some((d) => d.name === 'Retorno a Base');
+
   switch (top.name) {
-    case 'TaskTime':
-      return 'Reduzir janelas sem ordem, deslocamentos improdutivos e tempo parado para elevar tempo produtivo a 50% da jornada.';
+    case 'TaskTime': {
+      const hd = Math.max(1, taskTime?.hdTotalMin ?? 1);
+      const tlPct = taskTime ? Math.round((taskTime.tlTotalMin / hd) * 100) : 0;
+      const tlDay = taskTime ? Math.round(taskTime.tlTotalMin / Math.max(1, taskTime.workedDays)) : 0;
+      const hasHighImp = (taskTime?.pctImpOrders ?? 0) >= 12;
+      if (tlPct >= 28) {
+        const retSuffix = hasRetorno
+          ? ' e, no fim do turno, priorizar incidências de baixa complexidade na rota de retorno (ou DTs próximas à base)'
+          : '';
+        const impSuffix = hasHighImp ? ` + triagem prévia do COI para reduzir as ${taskTime?.impOrders} OS IMP` : '';
+        return `[COI + Supervisão] Revisar setorização/roteirização de despacho para reduzir os ~${tlDay}m/dia de deslocamento (${tlPct}% do turno)${impSuffix}${retSuffix}.`;
+      }
+      if (hasHighImp) {
+        return `[COI + Supervisão] Reforçar pré-triagem para reduzir as ${taskTime?.impOrders} OS IMP (${Math.round(taskTime?.pctImpOrders ?? 0)}% do volume) e recuperar tempo produtivo até 50% de TaskTime.`;
+      }
+      if (top.probableCause?.includes('[COI]')) {
+        return '[COI] Agilizar sequência de despachos para eliminar esperas sem OS e elevar tempo produtivo a 50% da jornada.';
+      }
+      return 'Reduzir janelas ociosas e tempo parado entre atendimentos para elevar tempo produtivo a 50% da jornada.';
+    }
     case 'TMR Secundário':
       return tmrSec?.profile === 'outlier'
         ? `Auditar picos isolados (ex.: OS ${tmrSec.flaggedOrders[0]?.nr_ordem ?? 'críticas'}) — foco em logística/material e liberação imediata no E-order após conclusão segura.`
         : `Atacar gargalos de logística, material, apoio e liberação no E-order em ${tmrSec?.topCauses[0]?.causa ?? 'serviços BT'} (preservando sempre a segurança).`;
     case '1º Login':
+      if (habit && habit.earlyLoginBeforeCalDays >= 2) {
+        return `[Backoffice] Atualizar a grade de Início/Fim Calendário da equipe no M300 (equipe logou antes da escala em ${habit.earlyLoginBeforeCalDays}/${habit.workedDays} dias) e manter Log In ≤8 min.`;
+      }
       return 'Garantir Log In no E-order até o horário do Início Calendário (meta ≤8 min).';
     case '1º Desloc.':
+      if (top.owner === 'COI') {
+        return `[COI] Antecipar o 1º despacho no início do turno (média atual ${habit?.avgPrimeiroDespachoMin ?? top.avgMin}m — equipe já sai rápido após receber a OS) para trazer o 1º Desloc. para ≤25 min.`;
+      }
       return 'Antecipar checklist/separação de materiais para sair da base em até 25 min após o 1º despacho.';
     case 'Retorno a Base':
       if (habit && habit.highRetornoDays >= 2 && habit.highRetornoLastIsIncidenciaDays > habit.highRetornoLastIsDtDays) {
@@ -269,7 +298,7 @@ export function buildDirectRecurrentAction(
     case 'Desl. Intervalo':
       return 'Eliminar espera entre despacho/intervalo e início do deslocamento ("A Caminho").';
     case 'Calendário Errado':
-      return 'Acionar Backoffice para ajustar a grade de Início/Fim Calendário da equipe no M300.';
+      return '[Backoffice] Ajustar a grade de Início/Fim Calendário da equipe no M300.';
     default:
       return undefined;
   }
@@ -283,6 +312,7 @@ export function buildRecurrentWarningIntelligence(
   desvios: EnrichedDesvioItem[],
   tmrSec?: TmrSecundarioTeamAnalysis,
   habit?: TeamHabitProfile,
+  taskTime?: TeamTaskTimeBreakdown,
 ): {
   score: number;
   targetScore: number;
@@ -299,7 +329,8 @@ export function buildRecurrentWarningIntelligence(
     lostPts(sc, 'taskTime') + lostPts(sc, 'tmrSecundario') + lostPts(sc, 'tmeImp') +
     lostPts(sc, 'primeiroLogin') + lostPts(sc, 'primeiroDesloc') + lostPts(sc, 'retornoBase'),
   );
-  const severity = sc.score < 65 || pointsLostTotal >= 20 ? 'critico' : sc.score < 85 || pointsLostTotal >= 8 ? 'alto' : 'ajuste_fino';
+  // Severidade coerente com a meta de 85 pts (verde >= 85, laranja 65..84.9, vermelho < 65)
+  const severity = sc.score < 65 ? 'critico' : sc.score < 85 ? 'alto' : 'ajuste_fino';
   const enrich = computeActionPlanEnrichment(sc.team, sc, allScorecard, kpis, offendingDates);
 
   return {
@@ -310,6 +341,6 @@ export function buildRecurrentWarningIntelligence(
     trendStatus: enrich.trendStatus,
     trendLabel: enrich.trendLabel,
     weekdayPattern: enrich.weekdayPattern,
-    directAction: buildDirectRecurrentAction(desvios[0], tmrSec, habit),
+    directAction: buildDirectRecurrentAction(desvios[0], desvios, tmrSec, habit, taskTime),
   };
 }

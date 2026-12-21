@@ -38,7 +38,7 @@ export function formatRecurrentDesvioLines(rw: TeamRecurrentWarning, getDist?: L
 
   const lines: string[] = [];
   if (rw.score != null) {
-    const sevEmoji = rw.severity === 'critico' ? '🔴' : rw.severity === 'alto' ? '🟠' : '🟡';
+    const sevEmoji = rw.severity === 'critico' ? '🔴' : rw.severity === 'alto' ? '🟠' : '🟢';
     const trendTxt = rw.trendLabel ? ` | ${rw.trendLabel}` : '';
     const lostTxt = rw.pointsLostTotal && rw.pointsLostTotal > 0 ? ` (-${fmtBr(rw.pointsLostTotal)} pts)` : '';
     lines.push(`${L3}${sevEmoji} Score: *${fmtBr(rw.score)} / ${rw.targetScore ?? 85} pts*${lostTxt}${trendTxt}`);
