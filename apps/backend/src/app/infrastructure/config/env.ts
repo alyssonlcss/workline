@@ -71,6 +71,7 @@ const environmentSchema = z.object({
   // External Incidence Integration (isolated from Spotfire/M300)
   EXTERNAL_INCIDENCE_WEB_URL: z.string().optional().default(''),
   EXTERNAL_INCIDENCE_API_URL: z.string().optional().default(''),
+  INCIDENCE_DETAIL_URL_TEMPLATE: z.string().optional().default(''),
   MAPS_URL_TEMPLATE: z.string().optional().default('https://www.google.com/maps/place/'),
 
   // Offline Portable Routing Engine (GraphHopper local)
@@ -171,6 +172,7 @@ export const environment = {
   externalIncidence: {
     webUrl: parsedEnvironment.EXTERNAL_INCIDENCE_WEB_URL,
     apiUrl: parsedEnvironment.EXTERNAL_INCIDENCE_API_URL,
+    detailUrlTemplate: parsedEnvironment.INCIDENCE_DETAIL_URL_TEMPLATE,
     mapsUrlTemplate: parsedEnvironment.MAPS_URL_TEMPLATE,
   },
   routing: {

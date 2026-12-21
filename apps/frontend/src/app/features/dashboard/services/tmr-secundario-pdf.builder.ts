@@ -3,6 +3,7 @@
 import type { EnrichedIncidence, TmrSecundarioFlag, TmrSecundarioOrderEvidence, TmrSecundarioTeamAnalysis } from '../../../core/api/scanner-api.service';
 import type { PdfThemeColors } from './action-plan-pdf.builder';
 import { IncidencePdfFormatter } from '../utils/incidence-pdf-formatter.util';
+import { buildPdfOsRun } from '../../../shared/utils/incidence-link.util';
 
 function flagBadgeStyle(flag: TmrSecundarioFlag, o: TmrSecundarioOrderEvidence): { label: string; color: string; bg: string } {
   switch (flag) {
@@ -73,6 +74,7 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
   fmt: (v: number | undefined | null, dec?: number) => string,
   c: PdfThemeColors,
   getDynamicIncidenceForOrder?: (kpi: string, team: string, ev: any) => EnrichedIncidence | undefined,
+  incidenceUrlTemplate?: string,
 ): any[] {
   if (!analyses || analyses.length === 0) return [];
 
@@ -135,7 +137,7 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
     // Sub-cards de OS Críticas — espelho de .tmr-sec-order
     (a.flaggedOrders ?? []).forEach((o, oIdx) => {
       const headerRuns: any[] = [
-        { text: `OS ${o.nr_ordem}`, bold: true, fontSize: 7.2, color: '#0f172a' },
+        buildPdfOsRun('OS ', o.nr_ordem, incidenceUrlTemplate, { bold: true, fontSize: 7.2, color: '#0f172a' }),
         { text: `  ${o.date_ref}  `, fontSize: 6.6, color: '#64748b' },
         { text: `${o.causa}  `, bold: true, fontSize: 6.8, color: '#334155' },
         { text: ` TR ${fmt(o.tr_sec_min, 0)} min `, bold: true, fontSize: 6.5, color: '#b91c1c', background: '#fef2f2' },

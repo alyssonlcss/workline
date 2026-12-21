@@ -708,6 +708,7 @@ export interface DataDownloadCallbacks {
 
 export interface BasesConfig {
   extraTeamTags?: string[];
+  incidenceDetailUrlTemplate?: string;
   polos: Array<{
     name: string;
     matchType: 'direct_prefix' | 'infix_type_with_base_prefix';

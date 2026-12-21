@@ -3,6 +3,7 @@
 import { CommonModule } from '@angular/common';
 import { Component, Input } from '@angular/core';
 import type { EnrichedIncidence, IncidenceTag, TmrSecundarioFlag, TmrSecundarioOrderEvidence, TmrSecundarioTeamAnalysis } from '../../../core/api/scanner-api.service';
+import { buildIncidenceDetailUrl } from '../../../shared/utils/incidence-link.util';
 
 @Component({
   selector: 'app-tmr-secundario-detail',
@@ -33,7 +34,7 @@ import type { EnrichedIncidence, IncidenceTag, TmrSecundarioFlag, TmrSecundarioO
           <div class="tmr-sec-orders" *ngIf="a.flaggedOrders && a.flaggedOrders.length > 0">
             <div class="tmr-sec-order" *ngFor="let o of a.flaggedOrders">
               <div class="tmr-sec-order-head">
-                <span class="tmr-sec-os">OS {{ o.nr_ordem }}</span>
+                <a *ngIf="osUrl(o.nr_ordem) as url; else plainTmrOs" class="tmr-sec-os tmr-sec-os--link" [href]="url" target="_blank" rel="noopener noreferrer">OS {{ o.nr_ordem }}</a><ng-template #plainTmrOs><span class="tmr-sec-os">OS {{ o.nr_ordem }}</span></ng-template>
                 <span class="tmr-sec-date">{{ o.date_ref }}</span>
                 <span class="tmr-sec-causa">{{ o.causa }}</span>
                 <span class="tmr-badge tmr-badge--danger">TR {{ o.tr_sec_min | number:'1.0-0' }} min</span>
@@ -71,6 +72,8 @@ import type { EnrichedIncidence, IncidenceTag, TmrSecundarioFlag, TmrSecundarioO
     .tmr-sec-order { background: #fffafa; border: 1px solid #fee2e2; border-radius: 6px; padding: 6px 8px; }
     .tmr-sec-order-head { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
     .tmr-sec-os { font-size: 11.5px; font-weight: 800; color: #0f172a; }
+    .tmr-sec-os--link { color: #1d4ed8; text-decoration: underline; text-underline-offset: 2px; }
+    .tmr-sec-os--link:hover { color: #1e40af; }
     .tmr-sec-date { font-size: 10.5px; color: #64748b; }
     .tmr-sec-causa { font-size: 11px; font-weight: 600; color: #334155; }
     .tmr-sec-alerts { margin-top: 4px; padding-left: 8px; border-left: 2px solid #fca5a5; display: flex; flex-direction: column; gap: 2px; }
@@ -81,6 +84,11 @@ import type { EnrichedIncidence, IncidenceTag, TmrSecundarioFlag, TmrSecundarioO
 export class TmrSecundarioDetailComponent {
   @Input() analyses?: TmrSecundarioTeamAnalysis[];
   @Input() getIncidence?: (team: string, ev: TmrSecundarioOrderEvidence) => EnrichedIncidence | undefined;
+  @Input() incidenceUrlTemplate?: string;
+
+  osUrl(nrOrdem: string): string | null {
+    return buildIncidenceDetailUrl(this.incidenceUrlTemplate, nrOrdem);
+  }
 
   openviewTags(team: string, order: TmrSecundarioOrderEvidence): IncidenceTag[] {
     const inc = this.getIncidence?.(team, order);

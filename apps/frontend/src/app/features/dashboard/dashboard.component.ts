@@ -4,7 +4,7 @@ import { CommonModule } from '@angular/common';
 import { buildTimelineSegments, getEvidenceColor } from '../../shared/utils/timeline-segment.utils';
 import { haversineDistance } from '../../shared/utils/dashboard-presentation.utils';
 import { computeKpiBarWidthPct, computeKpiMetaLinePct, formatKpiValue, getKpiDescription, getKpiVisualMeta } from '../../shared/utils/kpi-descriptions.util';
-import { IncidencePdfFormatter } from './utils/incidence-pdf-formatter.util';
+import { IncidencePdfFormatter } from './utils/incidence-pdf-formatter.util'; import { buildIncidenceDetailUrl } from '../../shared/utils/incidence-link.util';
 import { TimelineVisualComponent } from '../../shared/components/timeline-visual/timeline-visual.component';
 import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import type { Subscription } from 'rxjs';
@@ -874,7 +874,7 @@ type SavedFilterState = {
                     </div>
                   </div>
                 </ng-container>
-                <app-tmr-secundario-detail *ngIf="kpi.kpi === 'TMR Secundário'" [analyses]="kpi.tmrSecundarioAnalysis" [getIncidence]="tmrSecIncidenceLookup" />
+                <app-tmr-secundario-detail *ngIf="kpi.kpi === 'TMR Secundário'" [analyses]="kpi.tmrSecundarioAnalysis" [getIncidence]="tmrSecIncidenceLookup" [incidenceUrlTemplate]="incidenceDetailUrlTemplate" />
                 <!-- OS/Dia drill-down (3 abaixo do padrão) -->
                 <ng-container *ngIf="kpi.kpi === 'OS Dia'">
                   <div class="kpi-osdia-drill-head">
@@ -935,7 +935,7 @@ type SavedFilterState = {
                           <div class="osdia-ev-list" *ngIf="analysis.flaggedOrders.length > 0">
                             <ng-template #osDiaEvTpl let-ev>
                               <div class="osdia-ev-header">
-    <span class="osdia-ev-ordem">{{ ev.seq_index ? ev.seq_index + 'ª OS ' + ev.nr_ordem : 'OS ' + ev.nr_ordem }}</span>
+    <span class="osdia-ev-ordem"><a *ngIf="getOsDetailUrl(ev.nr_ordem) as osUrl" class="osdia-ev-ordem-link" [href]="osUrl" target="_blank" rel="noopener noreferrer">{{ ev.seq_index ? ev.seq_index + 'ª OS ' + ev.nr_ordem : 'OS ' + ev.nr_ordem }}</a><ng-container *ngIf="!getOsDetailUrl(ev.nr_ordem)">{{ ev.seq_index ? ev.seq_index + 'ª OS ' + ev.nr_ordem : 'OS ' + ev.nr_ordem }}</ng-container></span>
                                 <ng-container *ngIf="getDynamicIncidenceForOrder(kpi.kpi, analysis.team, ev) as inc">
       <span class="rpt-badge" [class.rpt-badge--warn]="t.color === 'orange'" [class.rpt-badge--info]="t.color !== 'orange'" *ngFor="let t of inc.tags">{{ t.label }}</span>
     </ng-container>
@@ -1054,7 +1054,7 @@ type SavedFilterState = {
                           <div class="osdia-ev-list" *ngIf="analysis.flaggedOrders.length > 0">
                             <ng-template #eficienciaEvTpl let-ev>
                               <div class="osdia-ev-header">
-    <span class="osdia-ev-ordem">{{ ev.seq_index ? ev.seq_index + 'ª OS ' + ev.nr_ordem : 'OS ' + ev.nr_ordem }}</span>
+    <span class="osdia-ev-ordem"><a *ngIf="getOsDetailUrl(ev.nr_ordem) as osUrl" class="osdia-ev-ordem-link" [href]="osUrl" target="_blank" rel="noopener noreferrer">{{ ev.seq_index ? ev.seq_index + 'ª OS ' + ev.nr_ordem : 'OS ' + ev.nr_ordem }}</a><ng-container *ngIf="!getOsDetailUrl(ev.nr_ordem)">{{ ev.seq_index ? ev.seq_index + 'ª OS ' + ev.nr_ordem : 'OS ' + ev.nr_ordem }}</ng-container></span>
                                 <ng-container *ngIf="getDynamicIncidenceForOrder(kpi.kpi, analysis.team, ev) as inc">
       <span class="rpt-badge" [class.rpt-badge--warn]="t.color === 'orange'" [class.rpt-badge--info]="t.color !== 'orange'" *ngFor="let t of inc.tags">{{ t.label }}</span>
     </ng-container>
@@ -1187,7 +1187,7 @@ type SavedFilterState = {
                             <div class="osdia-ev-list" *ngIf="analysis.flaggedOrders && analysis.flaggedOrders.length > 0">
                               <ng-template #utilizacaoEvTpl let-ev>
                                 <div class="osdia-ev-header">
-    <span class="osdia-ev-ordem">{{ ev.seq_index ? ev.seq_index + 'ª OS ' + ev.nr_ordem : 'OS ' + ev.nr_ordem }}</span>
+    <span class="osdia-ev-ordem"><a *ngIf="getOsDetailUrl(ev.nr_ordem) as osUrl" class="osdia-ev-ordem-link" [href]="osUrl" target="_blank" rel="noopener noreferrer">{{ ev.seq_index ? ev.seq_index + 'ª OS ' + ev.nr_ordem : 'OS ' + ev.nr_ordem }}</a><ng-container *ngIf="!getOsDetailUrl(ev.nr_ordem)">{{ ev.seq_index ? ev.seq_index + 'ª OS ' + ev.nr_ordem : 'OS ' + ev.nr_ordem }}</ng-container></span>
                                 <ng-container *ngIf="getDynamicIncidenceForOrder(kpi.kpi, analysis.team, ev) as inc">
       <span class="rpt-badge" [class.rpt-badge--warn]="t.color === 'orange'" [class.rpt-badge--info]="t.color !== 'orange'" *ngFor="let t of inc.tags">{{ t.label }}</span>
     </ng-container>
@@ -1284,7 +1284,7 @@ type SavedFilterState = {
                       <div class="osdia-ev-list" *ngIf="analysis.flaggedOrders.length > 0; else noTmeImpEvidence">
                         <ng-template #tmeImpEvTpl let-ev>
                           <div class="osdia-ev-header">
-    <span class="osdia-ev-ordem">{{ ev.seq_index ? ev.seq_index + 'ª OS ' + ev.nr_ordem : 'OS ' + ev.nr_ordem }}</span>
+    <span class="osdia-ev-ordem"><a *ngIf="getOsDetailUrl(ev.nr_ordem) as osUrl" class="osdia-ev-ordem-link" [href]="osUrl" target="_blank" rel="noopener noreferrer">{{ ev.seq_index ? ev.seq_index + 'ª OS ' + ev.nr_ordem : 'OS ' + ev.nr_ordem }}</a><ng-container *ngIf="!getOsDetailUrl(ev.nr_ordem)">{{ ev.seq_index ? ev.seq_index + 'ª OS ' + ev.nr_ordem : 'OS ' + ev.nr_ordem }}</ng-container></span>
                                 <ng-container *ngIf="getDynamicIncidenceForOrder(kpi.kpi, analysis.team, ev) as inc">
       <span class="rpt-badge" [class.rpt-badge--warn]="t.color === 'orange'" [class.rpt-badge--info]="t.color !== 'orange'" *ngFor="let t of inc.tags">{{ t.label }}</span>
     </ng-container>
@@ -1409,7 +1409,7 @@ type SavedFilterState = {
                       <div class="osdia-ev-list" *ngIf="analysis.flaggedDays.length > 0; else noLoginEvidence">
                         <ng-template #loginEvTpl let-ev>
                           <div class="osdia-ev-header">
-    <span class="osdia-ev-ordem">{{ ev.nr_ordem ? 'OS ' + ev.nr_ordem + ' · ' : '' }}{{ ev.date_ref || '—' }}</span>
+    <span class="osdia-ev-ordem"><ng-container *ngIf="ev.nr_ordem"><a *ngIf="getOsDetailUrl(ev.nr_ordem) as osUrl" class="osdia-ev-ordem-link" [href]="osUrl" target="_blank" rel="noopener noreferrer">OS {{ ev.nr_ordem }}</a><ng-container *ngIf="!getOsDetailUrl(ev.nr_ordem)">OS {{ ev.nr_ordem }}</ng-container> · </ng-container>{{ ev.date_ref || '—' }}</span>
                                 <ng-container *ngIf="getDynamicIncidenceForOrder(kpi.kpi, analysis.team, ev) as inc">
       <span class="rpt-badge" [class.rpt-badge--warn]="t.color === 'orange'" [class.rpt-badge--info]="t.color !== 'orange'" *ngFor="let t of inc.tags">{{ t.label }}</span>
     </ng-container>
@@ -1499,7 +1499,7 @@ type SavedFilterState = {
                       <div class="osdia-ev-list" *ngIf="analysis.flaggedDays.length > 0; else noDeslocEvidence">
                         <ng-template #deslocEvTpl let-ev>
                           <div class="osdia-ev-header">
-    <span class="osdia-ev-ordem">{{ ev.date_ref || '—' }}{{ ev.nr_ordem ? ' · OS ' + ev.nr_ordem : '' }}</span>
+    <span class="osdia-ev-ordem">{{ ev.date_ref || '—' }}<ng-container *ngIf="ev.nr_ordem"> · <a *ngIf="getOsDetailUrl(ev.nr_ordem) as osUrl" class="osdia-ev-ordem-link" [href]="osUrl" target="_blank" rel="noopener noreferrer">OS {{ ev.nr_ordem }}</a><ng-container *ngIf="!getOsDetailUrl(ev.nr_ordem)">OS {{ ev.nr_ordem }}</ng-container></ng-container></span>
                                 <ng-container *ngIf="getDynamicIncidenceForOrder(kpi.kpi, analysis.team, ev) as inc">
       <span class="rpt-badge" [class.rpt-badge--warn]="t.color === 'orange'" [class.rpt-badge--info]="t.color !== 'orange'" *ngFor="let t of inc.tags">{{ t.label }}</span>
     </ng-container>
@@ -1580,7 +1580,7 @@ type SavedFilterState = {
                       <div class="osdia-ev-list" *ngIf="analysis.flaggedDays.length > 0; else noRetornoEvidence">
                         <ng-template #retornoEvTpl let-ev>
                           <div class="osdia-ev-header">
-    <span class="osdia-ev-ordem">{{ ev.nr_ordem ? 'OS ' + ev.nr_ordem + ' · ' : '' }}{{ ev.date_ref || '—' }}</span>
+    <span class="osdia-ev-ordem"><ng-container *ngIf="ev.nr_ordem"><a *ngIf="getOsDetailUrl(ev.nr_ordem) as osUrl" class="osdia-ev-ordem-link" [href]="osUrl" target="_blank" rel="noopener noreferrer">OS {{ ev.nr_ordem }}</a><ng-container *ngIf="!getOsDetailUrl(ev.nr_ordem)">OS {{ ev.nr_ordem }}</ng-container> · </ng-container>{{ ev.date_ref || '—' }}</span>
                                 <ng-container *ngIf="getDynamicIncidenceForOrder(kpi.kpi, analysis.team, ev) as inc">
       <span class="rpt-badge" [class.rpt-badge--warn]="t.color === 'orange'" [class.rpt-badge--info]="t.color !== 'orange'" *ngFor="let t of inc.tags">{{ t.label }}</span>
     </ng-container>
@@ -4196,11 +4196,9 @@ type SavedFilterState = {
         gap: 6px;
       }
 
-      .osdia-ev-ordem {
-        font-weight: 700;
-        font-size: 0.85rem;
-        color: var(--text);
-      }
+      .osdia-ev-ordem { font-weight: 700; font-size: 0.85rem; color: var(--text); }
+      .osdia-ev-ordem-link { color: #1d4ed8; text-decoration: underline; text-underline-offset: 2px; }
+      .osdia-ev-ordem-link:hover { color: #1e40af; }
 
       .osdia-ev-classe {
         font-size: 0.72rem;
@@ -5832,7 +5830,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     IdbStorage.get('cachedIncidencias').then(c => { if (c) this.cachedIncidencias = c; }).catch(console.warn);
 
     this.api.getBasesConfig().subscribe(config => {
-      this.basesConfig = config;
+      this.basesConfig = config; this.incidenceDetailUrlTemplate = config.incidenceDetailUrlTemplate || '';
       const options: string[] = [];
       const prefixMap: Record<string, { own: string; partner: string }> = {};
       for (const polo of config.polos) {
@@ -6960,7 +6958,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
       retornoAlertBody: (flag: string, ev: any) => this.retornoAlertBody(flag, ev),
       getAlerts: (kpi: string, ev: any) => this.getAlerts(kpi, ev),
       getDynamicIncidenceForOrder: (kpi: string, team: string, ev: any) => this.getDynamicIncidenceForOrder(kpi, team, ev),
-      operationalDisplayOptions: this.operationalDisplayOptions(),
+      operationalDisplayOptions: this.operationalDisplayOptions(), incidenceDetailUrlTemplate: this.incidenceDetailUrlTemplate,
     };
   }
 
@@ -9491,6 +9489,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
 
+  protected incidenceDetailUrlTemplate = ''; protected getOsDetailUrl(nrOrdem: any): string | null { return buildIncidenceDetailUrl(this.incidenceDetailUrlTemplate, nrOrdem); }
   protected readonly tmrSecIncidenceLookup = (team: string, ev: any) => this.getDynamicIncidenceForOrder('TMR Secundário', team, ev);
   protected getDynamicIncidenceForOrder(kpiKey: string, teamName: string, ev: any): import('../../core/api/scanner-api.service').EnrichedIncidence | undefined {
     const inc = IncidencePdfFormatter.ensureImprodutivaTag(this.getIncidenceForOrder(teamName, ev.nr_ordem), ev);

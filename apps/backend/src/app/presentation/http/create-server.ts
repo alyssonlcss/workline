@@ -142,7 +142,10 @@ export async function createServer() {
   }));
 
   server.get('/api/scanner/config/bases', async () => {
-    return (environment.report as any).basesConfig;
+    return {
+      ...(environment.report as any).basesConfig,
+      incidenceDetailUrlTemplate: environment.externalIncidence.detailUrlTemplate || '',
+    };
   });
 
   server.post('/api/scanner/executions', async (request, reply) => {

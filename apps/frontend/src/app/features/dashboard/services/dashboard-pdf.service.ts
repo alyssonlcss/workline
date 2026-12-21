@@ -9,7 +9,7 @@ import { buildAnalyticTrendChartPdfBlock } from './analytic-pdf-chart.builder';
 import { buildActionPlansPdfBlocks, buildEventualTeamsPdfBlock, buildOperationalScorecardPdfTable, buildTaskTimeDrilldownPdfBlocks } from './action-plan-pdf.builder';
 import { buildRoundedBox, buildTmrSecundarioDrilldownPdfBlocks } from './tmr-secundario-pdf.builder';
 import type { OperationalDisplayOptions, OperationalOsExpansionMode } from '../components/operational-display-options-dropdown.component';
-import { filterDayOrdersByMode, isOperationalKpiVisible } from '../../../shared/utils/operational-display-filter.util';
+import { filterDayOrdersByMode, isOperationalKpiVisible } from '../../../shared/utils/operational-display-filter.util'; import { buildPdfOsRun } from '../../../shared/utils/incidence-link.util';
 import * as pdfMakeModule from 'pdfmake/build/pdfmake';
 import * as pdfFontsModule from 'pdfmake/build/vfs_fonts';
 const pdfMake: any = (pdfMakeModule as any).default ?? pdfMakeModule;
@@ -44,7 +44,7 @@ export interface PdfHelpers {
   retornoAlertBody: (flag: string, ev: { alertTexts?: Record<string, string> }) => string;
   getAlerts: (kpi: string, ev: any) => any[];
     getDynamicIncidenceForOrder?: (kpi: string, team: string, ev: any) => import('../../../core/api/scanner-api.service').EnrichedIncidence | undefined;
-  operationalDisplayOptions?: OperationalDisplayOptions;
+  operationalDisplayOptions?: OperationalDisplayOptions; incidenceDetailUrlTemplate?: string;
 }
 
 export interface SemOsDetail {
@@ -856,7 +856,7 @@ export class DashboardPdfService {
         const allFlags = [...(flags || []).map(labelFn), ...customFlags];
         return {
           text: [
-            { text: `${seqIndex ? seqIndex + 'ª OS ' : 'OS '}${nr_ordem}${extra ? ' | ' + extra : ''}`, bold: true, fontSize: 7.5, color: DARK },
+            buildPdfOsRun(seqIndex ? `${seqIndex}ª OS ` : 'OS ', nr_ordem, helpers.incidenceDetailUrlTemplate, { bold: true, fontSize: 7.5, color: DARK }), ...(extra ? [{ text: ` | ${extra}`, bold: true, fontSize: 7.5, color: DARK }] : []),
             { text: '    ', fontSize: 7 },
             ...IncidencePdfFormatter.buildHeaderBadgeRuns(allFlags, { blue: BLUE, orange: '#c2410c', red: RED, muted: MUTED }),
           ],
@@ -1354,7 +1354,7 @@ export class DashboardPdfService {
             teamItems.push({ stack: [
               {
                 text: [
-                  { text: ev.date_ref || '\u2014', bold: true, fontSize: 7.5, color: DARK },
+                  ...(ev.nr_ordem ? [buildPdfOsRun('OS ', ev.nr_ordem, helpers.incidenceDetailUrlTemplate, { bold: true, fontSize: 7.5, color: DARK }), { text: ` · ${ev.date_ref || '\u2014'}`, bold: true, fontSize: 7.5, color: DARK }] : [{ text: ev.date_ref || '\u2014', bold: true, fontSize: 7.5, color: DARK }]),
                   { text: '    ' },
                   ...IncidencePdfFormatter.buildHeaderBadgeRuns(
                     (ev.flags ?? []).map((f: string) => helpers.loginFlagLabel(f)),
@@ -1416,7 +1416,7 @@ export class DashboardPdfService {
             teamItems.push({ stack: [
               {
                 text: [
-                  { text: `${ev.date_ref || '\u2014'}${ev.nr_ordem ? '  \u00b7  OS ' + ev.nr_ordem : ''}${ev.is_primeira_os_jornada ? '  \u00b7  1\u00aa OS' : ''}`, bold: true, fontSize: 7.5, color: DARK },
+                  { text: `${ev.date_ref || '\u2014'}${ev.nr_ordem ? '  \u00b7  ' : ''}`, bold: true, fontSize: 7.5, color: DARK }, ...(ev.nr_ordem ? [buildPdfOsRun('OS ', ev.nr_ordem, helpers.incidenceDetailUrlTemplate, { bold: true, fontSize: 7.5, color: DARK })] : []), ...(ev.is_primeira_os_jornada ? [{ text: '  \u00b7  1\u00aa OS', bold: true, fontSize: 7.5, color: DARK }] : []),
                   { text: '    ' },
                   ...((ev.flags ?? []).flatMap((f: string, i: number) => [
                     ...(i > 0 ? [{ text: '  |  ', color: MUTED, fontSize: 6.5 }] : []),
@@ -1474,7 +1474,7 @@ export class DashboardPdfService {
             teamItems.push({ stack: [
               {
                 text: [
-                  { text: `${ev.nr_ordem ? 'OS ' + ev.nr_ordem + ' · ' : ''}${ev.date_ref || '\u2014'}`, bold: true, fontSize: 7.5, color: DARK },
+                  ...(ev.nr_ordem ? [buildPdfOsRun('OS ', ev.nr_ordem, helpers.incidenceDetailUrlTemplate, { bold: true, fontSize: 7.5, color: DARK }), { text: ` · ${ev.date_ref || '\u2014'}`, bold: true, fontSize: 7.5, color: DARK }] : [{ text: ev.date_ref || '\u2014', bold: true, fontSize: 7.5, color: DARK }]),
                   { text: '    ' },
                   ...IncidencePdfFormatter.buildHeaderBadgeRuns((ev.flags ?? []).map((f: string) => helpers.retornoFlagLabel(f)), { blue: BLUE, orange: '#c2410c', red: RED, muted: MUTED }),
                 ],
@@ -1490,7 +1490,7 @@ export class DashboardPdfService {
         });
       }
       if (kpi.kpi === 'TaskTime' && kpi.taskTimeAnalysis?.length) { content.push(...buildTaskTimeDrilldownPdfBlocks(kpi.taskTimeAnalysis, fmt, { red: RED, blue: BLUE, gray: GRAY, dark: DARK, muted: MUTED, bg: BG })); }
-      if (kpi.kpi === 'TMR Secundário' && kpi.tmrSecundarioAnalysis?.length) { content.push(...buildTmrSecundarioDrilldownPdfBlocks(kpi.tmrSecundarioAnalysis, fmt, { red: RED, blue: BLUE, gray: GRAY, dark: DARK, muted: MUTED, bg: BG }, helpers.getDynamicIncidenceForOrder)); }
+      if (kpi.kpi === 'TMR Secundário' && kpi.tmrSecundarioAnalysis?.length) { content.push(...buildTmrSecundarioDrilldownPdfBlocks(kpi.tmrSecundarioAnalysis, fmt, { red: RED, blue: BLUE, gray: GRAY, dark: DARK, muted: MUTED, bg: BG }, helpers.getDynamicIncidenceForOrder, helpers.incidenceDetailUrlTemplate)); }
       content.push({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 0.8, lineColor: '#cbd5e1' }], margin: [0, 14, 0, 0] });
     });
 
