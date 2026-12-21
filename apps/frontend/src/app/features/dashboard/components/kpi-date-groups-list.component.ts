@@ -34,13 +34,19 @@ import { getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
       </ng-container>
     </ng-container>
 
-    <!-- Bloco agrupador dos dias sem red flags / sem desvios (mantendo cada dia separado) -->
-    <div class="ev-clean-days-block" *ngIf="cleanGroups.length > 0">
-      <div class="ev-clean-days-header">
-        <span class="ev-clean-days-title">✓ Dias sem red flags / sem desvios</span>
+    <!-- Bloco agrupador dos dias sem red flags / sem desvios (encolhido por padrão) -->
+    <div class="ev-clean-days-block" [class.ev-clean-days-block--expanded]="cleanBlockExpanded" *ngIf="cleanGroups.length > 0">
+      <button type="button"
+              class="ev-clean-days-header"
+              [attr.aria-expanded]="cleanBlockExpanded"
+              (click)="toggleCleanBlock()">
+        <span class="ev-clean-days-title">
+          <span class="ev-clean-days-chevron">{{ cleanBlockExpanded ? '▾' : '▸' }}</span>
+          ✓ Dias sem red flags / sem desvios
+        </span>
         <span class="ev-clean-days-count">{{ cleanGroups.length }} {{ cleanGroups.length === 1 ? 'dia' : 'dias' }}</span>
-      </div>
-      <div class="ev-clean-days-list">
+      </button>
+      <div class="ev-clean-days-list" *ngIf="cleanBlockExpanded">
         <div class="ev-clean-day-item" *ngFor="let grp of cleanGroups; trackBy: trackByDateRef">
           <div class="ev-date-group-header ev-date-group-header--clean">{{ grp.dateRef }}</div>
           <div class="osdia-ev-item"
@@ -137,19 +143,40 @@ import { getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
     }
 
     .ev-clean-days-header {
+      width: 100%;
+      background: transparent;
+      border: none;
+      padding: 0;
+      cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
+      text-align: left;
+    }
+
+    .ev-clean-days-header:hover .ev-clean-days-title {
+      opacity: 0.85;
+    }
+
+    .ev-clean-days-block--expanded .ev-clean-days-header {
       padding-bottom: 6px;
       border-bottom: 1px solid var(--border);
     }
 
     .ev-clean-days-title {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       font-size: 0.76rem;
       font-weight: 700;
       color: #15803d;
       letter-spacing: 0.02em;
+    }
+
+    .ev-clean-days-chevron {
+      font-size: 0.85rem;
+      line-height: 1;
     }
 
     .ev-clean-days-count {
@@ -198,6 +225,11 @@ export class KpiDateGroupsListComponent {
 
   protected flaggedGroups: KpiDateGroup<any>[] = [];
   protected cleanGroups: KpiDateGroup<any>[] = [];
+  protected cleanBlockExpanded = false;
+
+  protected toggleCleanBlock(): void {
+    this.cleanBlockExpanded = !this.cleanBlockExpanded;
+  }
 
   protected trackByDateRef(_: number, grp: KpiDateGroup<any>): string {
     return grp.dateRef;
