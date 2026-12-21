@@ -21,8 +21,48 @@ function flagBadgeStyle(flag: TmrSecundarioFlag, o: TmrSecundarioOrderEvidence):
   }
 }
 
+function buildRoundedBox(
+  innerStack: any[],
+  width: number,
+  fillColor: string,
+  borderColor: string,
+  r = 6,
+  leftAccentColor?: string,
+  unbreakable = false,
+): any {
+  const topSvg = leftAccentColor
+    ? `<svg width="${width}" height="${r}" viewBox="0 0 ${width} ${r}"><path d="M0.5,${r} Q0.5,0.5 ${r},0.5 L${width - r},0.5 Q${width - 0.5},0.5 ${width - 0.5},${r} Z" fill="${fillColor}"/><path d="M${r},0.5 L${width - r},0.5 Q${width - 0.5},0.5 ${width - 0.5},${r}" fill="none" stroke="${borderColor}" stroke-width="0.6"/><path d="M1.2,${r} Q1.2,1.2 ${r},1.2" fill="none" stroke="${leftAccentColor}" stroke-width="2.4"/></svg>`
+    : `<svg width="${width}" height="${r}" viewBox="0 0 ${width} ${r}"><path d="M0.5,${r} Q0.5,0.5 ${r},0.5 L${width - r},0.5 Q${width - 0.5},0.5 ${width - 0.5},${r} Z" fill="${fillColor}"/><path d="M0.5,${r} Q0.5,0.5 ${r},0.5 L${width - r},0.5 Q${width - 0.5},0.5 ${width - 0.5},${r}" fill="none" stroke="${borderColor}" stroke-width="0.5"/></svg>`;
+  const botSvg = leftAccentColor
+    ? `<svg width="${width}" height="${r}" viewBox="0 0 ${width} ${r}"><path d="M0.5,0 Q0.5,${r - 0.5} ${r},${r - 0.5} L${width - r},${r - 0.5} Q${width - 0.5},${r - 0.5} ${width - 0.5},0 Z" fill="${fillColor}"/><path d="M${r},${r - 0.5} L${width - r},${r - 0.5} Q${width - 0.5},${r - 0.5} ${width - 0.5},0" fill="none" stroke="${borderColor}" stroke-width="0.6"/><path d="M1.2,0 Q1.2,${r - 1.2} ${r},${r - 1.2}" fill="none" stroke="${leftAccentColor}" stroke-width="2.4"/></svg>`
+    : `<svg width="${width}" height="${r}" viewBox="0 0 ${width} ${r}"><path d="M0.5,0 Q0.5,${r - 0.5} ${r},${r - 0.5} L${width - r},${r - 0.5} Q${width - 0.5},${r - 0.5} ${width - 0.5},0 Z" fill="${fillColor}"/><path d="M0.5,0 Q0.5,${r - 0.5} ${r},${r - 0.5} L${width - r},${r - 0.5} Q${width - 0.5},${r - 0.5} ${width - 0.5},0" fill="none" stroke="${borderColor}" stroke-width="0.5"/></svg>`;
+
+  return {
+    stack: [
+      { svg: topSvg, width, height: r, margin: [0, 0, 0, -0.5] },
+      {
+        table: {
+          widths: ['*'],
+          body: [[{ stack: innerStack, fillColor, margin: [leftAccentColor ? 8 : 6, 1.5, 6, 1.5] }]],
+        },
+        layout: {
+          hLineWidth: () => 0,
+          vLineWidth: (i: number) => (i === 0 && leftAccentColor ? 2.4 : 0.6),
+          vLineColor: (i: number) => (i === 0 && leftAccentColor ? leftAccentColor : borderColor),
+          paddingTop: () => 0,
+          paddingBottom: () => 0,
+          paddingLeft: () => 0,
+          paddingRight: () => 0,
+        },
+      },
+      { svg: botSvg, width, height: r, margin: [0, -0.5, 0, 0] },
+    ],
+    ...(unbreakable ? { unbreakable: true } : {}),
+  };
+}
+
 /**
- * Monta o drill-down detalhado de TMR Secundário no PDF (paridade 100% com a Web).
+ * Monta o drill-down detalhado de TMR Secundário no PDF com paridade visual fiel à Web.
  */
 export function buildTmrSecundarioDrilldownPdfBlocks(
   analyses: TmrSecundarioTeamAnalysis[],
@@ -33,92 +73,131 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
   if (!analyses || analyses.length === 0) return [];
 
   const blocks: any[] = [
-    { text: 'Analise Detalhada — Equipes Acima da Meta de TMR Secundario (50 min)', bold: true, fontSize: 8.5, color: c.dark, margin: [0, 8, 0, 6] },
+    { text: 'Analise Detalhada — Equipes Acima da Meta de TMR Secundario (50 min)', bold: true, fontSize: 8.5, color: '#1e293b', margin: [0, 8, 0, 6] },
   ];
 
   for (const a of analyses) {
-    const profileLabel = a.profile === 'outlier' ? 'Picos Isolados' : 'Execucao Lenta Continua';
+    const isOutlier = a.profile === 'outlier';
+    const profileLabel = isOutlier ? 'Picos Isolados' : 'Execucao Lenta Continua';
     const outliersSuffix = a.outliersCount && a.outliersCount > 0
       ? ` (${a.outliersCount}/${a.totalSecondaryOrders} OS >2x med. · ${fmt(a.outliersPct ?? 0, 0)}%)`
       : '';
-    const profileColor = a.profile === 'outlier' ? '#c2410c' : c.red;
 
-    const stack: any[] = [
+    const cardStack: any[] = [
       {
         text: [
-          { text: a.team, bold: true, fontSize: 8.5, color: c.dark },
-          { text: `   TMR Sec. ${fmt(a.tmrSecundarioValue, 1)} min (+${fmt(a.gap, 1)}m)`, bold: true, fontSize: 7.5, color: c.red },
-          { text: `   •   ${profileLabel}${outliersSuffix} · Mediana ${fmt(a.medianMin, 1)}m`, bold: true, fontSize: 7.2, color: profileColor },
-          { text: `   •   ${a.workedDays}d · ${a.ordersAboveMeta}/${a.totalSecondaryOrders} OS >50m (${fmt(a.pctAboveMeta, 0)}%)`, fontSize: 7, color: c.blue },
+          { text: `${a.team}  `, bold: true, fontSize: 9, color: '#0f172a' },
+          { text: ` TMR Sec. ${fmt(a.tmrSecundarioValue, 1)} min (+${fmt(a.gap, 1)}m) `, bold: true, fontSize: 6.8, color: '#b91c1c', background: '#fef2f2' },
+          { text: '  ', fontSize: 6.5 },
+          {
+            text: ` ${profileLabel}${outliersSuffix} · Mediana ${fmt(a.medianMin, 1)}m `,
+            bold: true,
+            fontSize: 6.8,
+            color: isOutlier ? '#c2410c' : '#b91c1c',
+            background: isOutlier ? '#fff7ed' : '#fef2f2',
+          },
+          { text: '  ', fontSize: 6.5 },
+          {
+            text: ` ${a.workedDays}d · ${a.ordersAboveMeta}/${a.totalSecondaryOrders} OS >50m (${fmt(a.pctAboveMeta, 0)}%) `,
+            bold: true,
+            fontSize: 6.8,
+            color: '#1d4ed8',
+            background: '#eff6ff',
+          },
         ],
-        margin: [0, 0, 0, 4],
+        margin: [0, 0, 0, 5],
       },
     ];
 
+    // Caixa de Principais Causas Ofensoras (BT) — espelho de .tmr-sec-causes
     if (a.topCauses && a.topCauses.length > 0) {
-      stack.push({
-        text: [
-          { text: 'Principais Causas Ofensoras (BT): ', bold: true, color: c.dark },
-          {
-            text: a.topCauses
-              .map((cs) => `${cs.causa} (${cs.count} OS · med. ${fmt(cs.avgTrMin, 1)}m)`)
-              .join('  ·  '),
-            color: c.gray,
-          },
-        ],
-        fontSize: 6.8,
-        margin: [0, 0, 0, 4],
+      const causeRuns: any[] = [{ text: 'Principais Causas Ofensoras (BT):  ', bold: true, fontSize: 6.8, color: '#334155' }];
+      a.topCauses.forEach((cs, idx) => {
+        if (idx > 0) causeRuns.push({ text: '   ', fontSize: 6.5 });
+        causeRuns.push({
+          text: ` ${cs.causa} · ${cs.count} OS · med. ${fmt(cs.avgTrMin, 1)}m `,
+          fontSize: 6.6,
+          color: '#1e293b',
+          background: '#ffffff',
+        });
+      });
+
+      cardStack.push({
+        ...buildRoundedBox([{ text: causeRuns }], 497, '#f8fafc', '#e2e8f0', 5),
+        margin: [0, 0, 0, 6],
       });
     }
 
-    for (const o of a.flaggedOrders ?? []) {
+    // Sub-cards de OS Críticas — espelho de .tmr-sec-order
+    (a.flaggedOrders ?? []).forEach((o, oIdx) => {
       const headerRuns: any[] = [
-        { text: `OS ${o.nr_ordem}`, bold: true, color: c.dark },
-        { text: ` (${o.date_ref})`, color: c.gray },
-        { text: ` — ${o.causa}`, bold: true, color: c.dark },
-        { text: `   [TR ${fmt(o.tr_sec_min, 0)} min]`, bold: true, color: c.red },
+        { text: `OS ${o.nr_ordem}`, bold: true, fontSize: 7.2, color: '#0f172a' },
+        { text: `  ${o.date_ref}  `, fontSize: 6.6, color: '#64748b' },
+        { text: `${o.causa}  `, bold: true, fontSize: 6.8, color: '#334155' },
+        { text: ` TR ${fmt(o.tr_sec_min, 0)} min `, bold: true, fontSize: 6.5, color: '#b91c1c', background: '#fef2f2' },
       ];
       if (o.no_local && o.liberada) {
-        headerRuns.push({ text: `   ${o.no_local}->${o.liberada}`, color: c.blue });
+        headerRuns.push({ text: ' ', fontSize: 6.5 });
+        headerRuns.push({ text: ` ${o.no_local}->${o.liberada} `, bold: true, fontSize: 6.5, color: '#1d4ed8', background: '#eff6ff' });
       }
+
       const inc = getDynamicIncidenceForOrder?.('TMR Secundário', a.team, o);
       const hasImpFlag = o.flags.includes('improdutiva_bt');
       for (const tag of inc?.tags ?? []) {
         if (hasImpFlag && tag.label === 'IMP') continue;
         const tColor = tag.color === 'blue' ? '#1d4ed8' : tag.color === 'orange' ? '#c2410c' : '#b91c1c';
         const tBg = tag.color === 'blue' ? '#eff6ff' : tag.color === 'orange' ? '#fff7ed' : '#fef2f2';
-        headerRuns.push({ text: `  [${tag.label}]`, bold: true, color: tColor, background: tBg });
+        headerRuns.push({ text: ' ', fontSize: 6.5 });
+        headerRuns.push({ text: ` ${tag.label} `, bold: true, fontSize: 6.4, color: tColor, background: tBg });
       }
       for (const f of o.flags) {
         const st = flagBadgeStyle(f, o);
-        headerRuns.push({ text: `  [${st.label}]`, bold: true, color: st.color, background: st.bg });
+        headerRuns.push({ text: ' ', fontSize: 6.5 });
+        headerRuns.push({ text: ` ${st.label} `, bold: true, fontSize: 6.4, color: st.color, background: st.bg });
       }
 
-      stack.push({ text: headerRuns, fontSize: 6.8, margin: [4, 2, 0, 1] });
+      const alertStack: any[] = [];
       for (const f of o.flags) {
         const txt = o.alertTexts[f];
         if (txt) {
-          stack.push({ text: `• ${txt}`, fontSize: 6.4, color: c.gray, margin: [10, 0, 0, 1] });
+          alertStack.push({ text: txt, fontSize: 6.4, color: '#475569', lineHeight: 1.25, margin: [0, 0, 0, 1] });
         }
       }
       if (inc?.flags?.length) {
-        stack.push(...IncidencePdfFormatter.extractBlueFlags(inc.flags));
+        for (const bf of IncidencePdfFormatter.extractBlueFlags(inc.flags)) {
+          alertStack.push({ ...bf, fontSize: 6.4, color: '#1d4ed8', margin: [0, 0, 0, 1] });
+        }
       }
-    }
 
+      const orderInner: any[] = [{ text: headerRuns, margin: [0, 0, 0, alertStack.length > 0 ? 3 : 0] }];
+      if (alertStack.length > 0) {
+        orderInner.push({
+          table: {
+            widths: ['*'],
+            body: [[{ stack: alertStack, margin: [5, 1, 2, 1] }]],
+          },
+          layout: {
+            hLineWidth: () => 0,
+            vLineWidth: (i: number) => (i === 0 ? 1.8 : 0),
+            vLineColor: () => '#fca5a5',
+            paddingTop: () => 0,
+            paddingBottom: () => 0,
+            paddingLeft: () => 0,
+            paddingRight: () => 0,
+          },
+        });
+      }
+
+      cardStack.push({
+        ...buildRoundedBox(orderInner, 497, '#fffafa', '#fee2e2', 5, undefined, true),
+        margin: [0, oIdx === 0 ? 0 : 4, 0, 0],
+      });
+    });
+
+    // Card principal da equipe — espelho de .tmr-sec-card (arredondado, fundo branco, borda esquerda #dc2626)
     blocks.push({
-      table: {
-        widths: ['*'],
-        body: [[{ stack, fillColor: '#fffafa', margin: [7, 5, 7, 5] }]],
-      },
-      layout: {
-        hLineWidth: () => 0.5,
-        vLineWidth: () => 0.5,
-        hLineColor: () => '#fecdd3',
-        vLineColor: () => '#fecdd3',
-      },
-      margin: [0, 0, 0, 7],
-      unbreakable: true,
+      ...buildRoundedBox(cardStack, 515, '#ffffff', '#fecdd3', 7, '#dc2626'),
+      margin: [0, 0, 0, 8],
     });
   }
 

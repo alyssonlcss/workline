@@ -106,50 +106,112 @@ export function buildTaskTimeDrilldownPdfBlocks(
 export function buildOperationalScorecardPdfTable(
   scorecard: TeamKpiScorecard[],
   fmt: (v: number | undefined | null, dec?: number) => string,
-  th: (text: string) => any,
-  td: (text: string, opts?: any) => any,
+  _th: (text: string) => any,
+  _td: (text: string, opts?: any) => any,
   c: PdfThemeColors,
 ): any {
+  const hdr = (title: string, sub?: string) => ({
+    stack: [
+      { text: title, bold: true, fontSize: 6.1, color: c.dark, alignment: 'center' as const, noWrap: true },
+      ...(sub ? [{ text: sub, fontSize: 5.0, color: c.muted, alignment: 'center' as const, noWrap: true }] : []),
+    ],
+    fillColor: c.bg,
+    margin: [0, 2, 0, 2],
+  });
+
   const kpiCell = (val: string, status?: 'above' | 'below', pts?: number) => {
     const color = status === 'above' ? c.blue : status === 'below' ? c.red : c.dark;
-    if (pts === undefined) return td(val, { color, bold: true });
+    if (pts === undefined) {
+      return { text: val, color, bold: true, fontSize: 6.5, alignment: 'center' as const, noWrap: true, margin: [0, 3, 0, 3] };
+    }
     return {
       stack: [
-        { text: val, color, bold: true, fontSize: 7.2, alignment: 'center' as const },
-        { text: `${fmt(pts, 1)} pt`, color: c.muted, fontSize: 5.5, alignment: 'center' as const },
+        { text: val, color, bold: true, fontSize: 6.5, alignment: 'center' as const, noWrap: true },
+        { text: `${fmt(pts, 1)}p`, color: c.muted, fontSize: 5.1, alignment: 'center' as const, noWrap: true },
       ],
-      margin: [1, 2, 1, 2],
+      margin: [0, 1.5, 0, 1.5],
     };
   };
+
+  // Calcula largura justa e dinâmica de cada uma das 13 colunas pelo maior conteúdo/label real
+  const colTextSamples: string[][] = [
+    ['Equipe', ...scorecard.map((r) => r.team)],
+    ['#', ...scorecard.map((r) => (r.classificacao ? `${r.classificacao}º` : '–'))],
+    ['Score', '100p', ...scorecard.map((r) => fmt(r.score, 1))],
+    ['Dias', ...scorecard.map((r) => `${r.diasTrabalhados ?? '–'}`)],
+    ['OS/Dia', '4,4·15p', ...scorecard.map((r) => fmt(r.kpis.osDia, 1))],
+    ['Efic.', '100%·10p', ...scorecard.map((r) => (r.kpis.eficiencia != null ? `${fmt(r.kpis.eficiencia, 0)}%` : '–'))],
+    ['Util.', '85%·10p', ...scorecard.map((r) => (r.kpis.utilizacao != null ? `${fmt(r.kpis.utilizacao, 0)}%` : '–'))],
+    ['TaskT.', '50%·15p', ...scorecard.map((r) => (r.kpis.taskTime != null ? `${fmt(r.kpis.taskTime, 1)}%` : '–'))],
+    ['TMR Sec', '50m·15p', ...scorecard.map((r) => fmt(r.kpis.tmrSecundario, 1))],
+    ['TME', '20m·10p', ...scorecard.map((r) => fmt(r.kpis.tmeImp, 0))],
+    ['Login', '8m·10p', ...scorecard.map((r) => fmt(r.kpis.primeiroLogin, 0))],
+    ['Desloc', '25m·10p', ...scorecard.map((r) => fmt(r.kpis.primeiroDesloc, 0))],
+    ['Ret.', '40m·5p', ...scorecard.map((r) => fmt(r.kpis.retornoBase, 0))],
+  ];
+
+  const minWidths = colTextSamples.map((samples, idx) => {
+    const maxLen = samples.reduce((mx, s) => Math.max(mx, String(s ?? '').length), 1);
+    const charW = idx === 0 ? 4.2 : 3.65;
+    return Math.max(idx === 1 ? 15 : 18, Math.ceil(maxLen * charW) + (idx === 0 ? 6 : 4));
+  });
+
+  const usablePdfWidth = 515 - colTextSamples.length * 3; // 1.5pt padding cada lado
+  const rawSum = minWidths.reduce((s, w) => s + w, 0);
+  const widths = minWidths.map((w, idx) => {
+    if (rawSum <= 0) return 'auto';
+    if (rawSum > usablePdfWidth) {
+      return Math.max(14, Math.floor((w / rawSum) * usablePdfWidth));
+    }
+    // Mantém Equipe/# /Dias bem justos e distribui o espaço livre principalmente nas colunas de KPI/Score
+    const extra = usablePdfWidth - rawSum;
+    const isFixedTight = idx === 0 || idx === 1 || idx === 3;
+    const flexCount = colTextSamples.length - 3;
+    return isFixedTight ? w : Math.floor((w + extra / flexCount) * 10) / 10;
+  });
 
   return {
     table: {
       headerRows: 1,
-      widths: ['*', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto'],
+      widths,
       body: [
         [
-          th('Equipe'),
-          th('Rank'),
-          th('Dias'),
-          th('OS/Dia\n4,4 · 15pt'),
-          th('Efic.\n100% · 10pt'),
-          th('Util.\n85% · 10pt'),
-          th('TaskT.\n50% · 15pt'),
-          th('TMR Sec.\n50 · 15pt'),
-          th('TME\n20 · 10pt'),
-          th('Login\n8 · 10pt'),
-          th('Desloc\n25 · 10pt'),
-          th('Ret.\n40 · 5pt'),
-          th('Score\n(100pt)'),
+          { text: 'Equipe', bold: true, fontSize: 6.3, color: c.dark, fillColor: c.bg, alignment: 'left' as const, margin: [2, 4, 0, 2] },
+          hdr('#'),
+          hdr('Score', '100p'),
+          hdr('Dias'),
+          hdr('OS/Dia', '4,4·15p'),
+          hdr('Efic.', '100%·10p'),
+          hdr('Util.', '85%·10p'),
+          hdr('TaskT.', '50%·15p'),
+          hdr('TMR Sec', '50m·15p'),
+          hdr('TME', '20m·10p'),
+          hdr('Login', '8m·10p'),
+          hdr('Desloc', '25m·10p'),
+          hdr('Ret.', '40m·5p'),
         ],
         ...scorecard.map((row) => [
-          td(row.team, {
+          {
+            text: row.team,
             bold: true,
+            fontSize: 6.5,
+            color: c.dark,
             alignment: 'left' as const,
+            noWrap: true,
             fillColor: row.kpisBelowMeta >= 4 ? '#fff1f2' : row.kpisBelowMeta === 3 ? '#fffbeb' : null,
-          }),
-          td(row.classificacao ? `${row.classificacao}º` : '–', { color: c.gray, bold: true }),
-          td(`${row.diasTrabalhados ?? '–'}`, { color: c.gray }),
+            margin: [2, 3, 1, 3],
+          },
+          { text: row.classificacao ? `${row.classificacao}º` : '–', color: c.gray, bold: true, fontSize: 6.4, alignment: 'center' as const, noWrap: true, margin: [0, 3, 0, 3] },
+          {
+            text: fmt(row.score, 1),
+            bold: true,
+            fontSize: 6.8,
+            alignment: 'center' as const,
+            noWrap: true,
+            color: row.score >= 85 ? c.blue : row.score >= 65 ? '#d97706' : c.red,
+            margin: [0, 3, 0, 3],
+          },
+          { text: `${row.diasTrabalhados ?? '–'}`, color: c.gray, fontSize: 6.4, alignment: 'center' as const, noWrap: true, margin: [0, 3, 0, 3] },
           kpiCell(fmt(row.kpis.osDia, 1), row.kpiStatus.osDia, row.kpiPoints?.osDia),
           kpiCell(row.kpis.eficiencia != null ? `${fmt(row.kpis.eficiencia, 0)}%` : '–', row.kpiStatus.eficiencia, row.kpiPoints?.eficiencia),
           kpiCell(row.kpis.utilizacao != null ? `${fmt(row.kpis.utilizacao, 0)}%` : '–', row.kpiStatus.utilizacao, row.kpiPoints?.utilizacao),
@@ -159,14 +221,18 @@ export function buildOperationalScorecardPdfTable(
           kpiCell(fmt(row.kpis.primeiroLogin, 0), row.kpiStatus.primeiroLogin, row.kpiPoints?.primeiroLogin),
           kpiCell(fmt(row.kpis.primeiroDesloc, 0), row.kpiStatus.primeiroDesloc, row.kpiPoints?.primeiroDesloc),
           kpiCell(fmt(row.kpis.retornoBase, 0), row.kpiStatus.retornoBase, row.kpiPoints?.retornoBase),
-          td(`${fmt(row.score, 1)}`, {
-            bold: true,
-            color: row.score >= 85 ? c.blue : row.score >= 65 ? '#d97706' : c.red,
-          }),
         ]),
       ],
     },
-    layout: 'lightHorizontalLines',
+    layout: {
+      hLineWidth: (i: number) => (i === 1 ? 0.9 : 0.4),
+      vLineWidth: () => 0,
+      hLineColor: (i: number) => (i === 1 ? '#cbd5e1' : '#e2e8f0'),
+      paddingLeft: () => 1.5,
+      paddingRight: () => 1.5,
+      paddingTop: () => 1,
+      paddingBottom: () => 1,
+    },
   };
 }
 

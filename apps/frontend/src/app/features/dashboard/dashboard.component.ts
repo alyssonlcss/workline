@@ -1652,6 +1652,7 @@ type SavedFilterState = {
                     <tr>
                       <th class="sc-th sc-th-team">Equipe</th>
                       <th class="sc-th sc-th-rank">Rank</th>
+                      <th class="sc-th">Score<br><span class="sc-meta">meta 100pt</span></th>
                       <th class="sc-th">Dias</th>
                       <th class="sc-th">OS/Dia<br><span class="sc-meta">meta 4,4 · 15pt</span></th>
                       <th class="sc-th">Eficiência<br><span class="sc-meta">meta 100% · 10pt</span></th>
@@ -1661,13 +1662,13 @@ type SavedFilterState = {
                       <th class="sc-th">1º Login<br><span class="sc-meta">meta 8min · 10pt</span></th>
                       <th class="sc-th">1º Desloc.<br><span class="sc-meta">meta 25min · 10pt</span></th>
                       <th class="sc-th">Ret. Base<br><span class="sc-meta">meta 40min · 5pt</span></th>
-                      <th class="sc-th">Score<br><span class="sc-meta">meta 100pt</span></th>
                     </tr>
                   </thead>
                   <tbody>
                     <tr class="sc-row" *ngFor="let row of report.teamScorecard" [class.sc-row--critical]="row.kpisBelowMeta >= 4" [class.sc-row--warning]="row.kpisBelowMeta === 3">
                       <td class="sc-td sc-td-team">{{ row.team }}</td>
                       <td class="sc-td sc-td-center"><strong>{{ row.classificacao ? row.classificacao + 'º' : '—' }}</strong></td>
+                      <td class="sc-td sc-td-score" [class.sc-score--good]="row.score >= 85" [class.sc-score--mid]="row.score >= 65 && row.score < 85" [class.sc-score--bad]="row.score < 65" [title]="(row.kpisHit ?? 0) + '/' + (row.totalKpis ?? 9) + ' metas batidas'">{{ row.score | number:'1.1-1' }} pts</td>
                       <td class="sc-td sc-td-center">{{ row.diasTrabalhados ?? '—' }}</td>
                       <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.osDia === 'above'" [class.sc-kpi--below]="row.kpiStatus.osDia === 'below'" [title]="(row.kpiPoints?.osDia ?? 0) + ' / 15 pts'">{{ row.kpis.osDia != null ? (row.kpis.osDia | number:'1.1-1') : '—' }}<span class="sc-pts" *ngIf="row.kpiPoints?.osDia != null">{{ row.kpiPoints!.osDia | number:'1.1-1' }} pt</span></td>
                       <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.eficiencia === 'above'" [class.sc-kpi--below]="row.kpiStatus.eficiencia === 'below'" [title]="(row.kpiPoints?.eficiencia ?? 0) + ' / 10 pts'">{{ row.kpis.eficiencia != null ? (row.kpis.eficiencia | number:'1.0-0') + '%' : '—' }}<span class="sc-pts" *ngIf="row.kpiPoints?.eficiencia != null">{{ row.kpiPoints!.eficiencia | number:'1.1-1' }} pt</span></td>
@@ -1677,7 +1678,6 @@ type SavedFilterState = {
                       <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.primeiroLogin === 'above'" [class.sc-kpi--below]="row.kpiStatus.primeiroLogin === 'below'" [title]="(row.kpiPoints?.primeiroLogin ?? 0) + ' / 10 pts'">{{ row.kpis.primeiroLogin != null ? (row.kpis.primeiroLogin | number:'1.0-0') : '—' }}<span class="sc-pts" *ngIf="row.kpiPoints?.primeiroLogin != null">{{ row.kpiPoints!.primeiroLogin | number:'1.1-1' }} pt</span></td>
                       <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.primeiroDesloc === 'above'" [class.sc-kpi--below]="row.kpiStatus.primeiroDesloc === 'below'" [title]="(row.kpiPoints?.primeiroDesloc ?? 0) + ' / 10 pts'">{{ row.kpis.primeiroDesloc != null ? (row.kpis.primeiroDesloc | number:'1.0-0') : '—' }}<span class="sc-pts" *ngIf="row.kpiPoints?.primeiroDesloc != null">{{ row.kpiPoints!.primeiroDesloc | number:'1.1-1' }} pt</span></td>
                       <td class="sc-td sc-td-kpi" [class.sc-kpi--above]="row.kpiStatus.retornoBase === 'above'" [class.sc-kpi--below]="row.kpiStatus.retornoBase === 'below'" [title]="(row.kpiPoints?.retornoBase ?? 0) + ' / 5 pts'">{{ row.kpis.retornoBase != null ? (row.kpis.retornoBase | number:'1.0-0') : '—' }}<span class="sc-pts" *ngIf="row.kpiPoints?.retornoBase != null">{{ row.kpiPoints!.retornoBase | number:'1.1-1' }} pt</span></td>
-                      <td class="sc-td sc-td-score" [class.sc-score--good]="row.score >= 85" [class.sc-score--mid]="row.score >= 65 && row.score < 85" [class.sc-score--bad]="row.score < 65" [title]="(row.kpisHit ?? 0) + '/' + (row.totalKpis ?? 9) + ' metas batidas'">{{ row.score | number:'1.1-1' }} pts</td>
                     </tr>
                   </tbody>
                 </table>
@@ -3454,7 +3454,7 @@ type SavedFilterState = {
       }
 
       .sc-th {
-        padding: 11px 12px;
+        padding: 10px 7px;
         background: #f5f7fa;
         font-size: 0.67rem;
         font-weight: 700;
@@ -3480,16 +3480,18 @@ type SavedFilterState = {
 
       .sc-th-team {
         text-align: left;
-        min-width: 170px;
-        padding-left: 18px;
+        width: 1%;
+        white-space: nowrap;
+        padding-left: 12px;
       }
 
       .sc-th-rank {
-        min-width: 48px;
+        width: 1%;
+        white-space: nowrap;
       }
 
       .sc-td {
-        padding: 9px 12px;
+        padding: 8px 7px;
         border-bottom: 1px solid #f0f2f5;
         color: #2d3748;
         vertical-align: middle;
