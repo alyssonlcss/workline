@@ -1409,7 +1409,7 @@ type SavedFilterState = {
                       <div class="osdia-ev-list" *ngIf="analysis.flaggedDays.length > 0; else noLoginEvidence">
                         <ng-template #loginEvTpl let-ev>
                           <div class="osdia-ev-header">
-    <span class="osdia-ev-ordem">{{ ev.date_ref || '—' }}</span>
+    <span class="osdia-ev-ordem">{{ ev.nr_ordem ? 'OS ' + ev.nr_ordem + ' · ' : '' }}{{ ev.date_ref || '—' }}</span>
                                 <ng-container *ngIf="getDynamicIncidenceForOrder(kpi.kpi, analysis.team, ev) as inc">
       <span class="rpt-badge" [class.rpt-badge--warn]="t.color === 'orange'" [class.rpt-badge--info]="t.color !== 'orange'" *ngFor="let t of inc.tags">{{ t.label }}</span>
     </ng-container>
@@ -1580,7 +1580,7 @@ type SavedFilterState = {
                       <div class="osdia-ev-list" *ngIf="analysis.flaggedDays.length > 0; else noRetornoEvidence">
                         <ng-template #retornoEvTpl let-ev>
                           <div class="osdia-ev-header">
-    <span class="osdia-ev-ordem">{{ ev.date_ref || '—' }}</span>
+    <span class="osdia-ev-ordem">{{ ev.nr_ordem ? 'OS ' + ev.nr_ordem + ' · ' : '' }}{{ ev.date_ref || '—' }}</span>
                                 <ng-container *ngIf="getDynamicIncidenceForOrder(kpi.kpi, analysis.team, ev) as inc">
       <span class="rpt-badge" [class.rpt-badge--warn]="t.color === 'orange'" [class.rpt-badge--info]="t.color !== 'orange'" *ngFor="let t of inc.tags">{{ t.label }}</span>
     </ng-container>
@@ -8891,8 +8891,8 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
         if (arr) {
           for (const ev of arr) {
             if (ev.team) {
-              const topOrders = (ev.flaggedOrders || ev.orders || ev.tempoPadraoVazioOrders || ev.missingOrders || []) as any[];
-              const extraOrders = (ev.extraFlaggedOrders || []) as any[];
+              const topOrders = (ev.flaggedOrders || ev.flaggedDays || ev.orders || ev.tempoPadraoVazioOrders || ev.missingOrders || []) as any[];
+              const extraOrders = (ev.extraFlaggedOrders || ev.extraFlaggedDays || []) as any[];
               const groups = this.allDateGroupsForKpi(topOrders, extraOrders);
               for (const grp of groups) {
                 const allItems = [...grp.visibleItems, ...grp.hiddenItems];
@@ -9554,7 +9554,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
 
     let newHref = '';
 
-    const isPrimeiraOs = ev.seq_index === 1 || ev.is_primeira_os_jornada || !ev.prev_liberada;
+    const isPrimeiraOs = kpiKey !== 'Retorno Base' && (ev.seq_index === 1 || ev.is_primeira_os_jornada || !ev.prev_liberada);
     if (isPrimeiraOs) {
       if (inc.baseLat != null && inc.baseLon != null && inc.lat != null && inc.lon != null && canEstimateBase(inc)) {
         const est = getMinsAndSpeed(inc.baseLat, inc.baseLon, inc.lat, inc.lon);

@@ -594,6 +594,7 @@ export interface PrimeiroDeslocTeamAnalysis {
 // ─── Retorno Base ──────────────────────────────────────────────────────────
 export interface RetornoBaseDayEvidence {
   date_ref: string;
+  nr_ordem?: string;
   retorno_base_min: number;
   team_avg_retorno_min: number;
   global_avg_retorno_min: number;

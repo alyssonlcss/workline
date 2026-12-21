@@ -26,6 +26,8 @@ export function analyzeRetornoBase(deslocRows: CsvRow[], kpis: KpiInsight[], glo
     const horaUltimaCol    = deslocAcc.resolve(['Hora Ultima Ordem', 'Hora Última Ordem']);
     const logOffCorCol     = deslocAcc.resolve(['Log Off Corrigido', 'LogOff Corrigido']);
     const fimIntervaloCol  = deslocAcc.resolve(['Fim Intervalo', 'Fim do Intervalo']);
+    const nrOrdemCol       = deslocAcc.resolve(['Nr_Ordem', 'Nr Ordem', 'NR_ORDEM', 'Numero OS', 'Número OS']);
+    const liberadaCol      = deslocAcc.resolve(['Liberada']);
 
     if (!teamCol) return [];
 
@@ -59,12 +61,22 @@ export function analyzeRetornoBase(deslocRows: CsvRow[], kpis: KpiInsight[], glo
       const polo = globalAverages?.teamAverages[team.toUpperCase()]?.polo;
       const limitMin = getLimit('LIMIT_RETORNO_EXCEDENTE_MIN', polo, 60);
 
-      // Deduplicate by date
+      // Deduplicate by date + identifica a última OS liberada de cada dia
       const seenDates = new Set<string>();
       const jornadaRows: CsvRow[] = [];
+      const lastOrderByDate = new Map<string, { nr: string; ts: number }>();
       for (const row of teamRows) {
         const date = dateCol ? String(row[dateCol] ?? '').trim() : '';
         if (!seenDates.has(date)) { seenDates.add(date); jornadaRows.push(row); }
+        if (date && nrOrdemCol) {
+          const nr = String(row[nrOrdemCol] ?? '').trim();
+          if (nr) {
+            const libDt = liberadaCol ? parseDateTimeBr(String(row[liberadaCol] ?? '')) : null;
+            const ts = libDt ? libDt.getTime() : 0;
+            const prev = lastOrderByDate.get(date);
+            if (!prev || ts >= prev.ts) lastOrderByDate.set(date, { nr, ts });
+          }
+        }
       }
 
       const teamRetornoValues: number[] = [];
@@ -120,8 +132,10 @@ export function analyzeRetornoBase(deslocRows: CsvRow[], kpis: KpiInsight[], glo
 
         if (flags.length === 0) continue;
 
+        const dateStr = dateCol ? String(row[dateCol] ?? '').trim() : '';
         flaggedDays.push({
-          date_ref: dateCol ? String(row[dateCol] ?? '').trim() : '',
+          date_ref: dateStr,
+          nr_ordem: lastOrderByDate.get(dateStr)?.nr,
           retorno_base_min: round2(rawRetornoMin ?? 0),
           true_retorno_min: trueRetornoMin ? round2(trueRetornoMin) : undefined,
           team_avg_retorno_min: round2(teamAvgRetorno),

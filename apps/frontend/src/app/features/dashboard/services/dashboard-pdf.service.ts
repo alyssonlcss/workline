@@ -1474,12 +1474,9 @@ export class DashboardPdfService {
             teamItems.push({ stack: [
               {
                 text: [
-                  { text: ev.date_ref || '\u2014', bold: true, fontSize: 7.5, color: DARK },
+                  { text: `${ev.nr_ordem ? 'OS ' + ev.nr_ordem + ' · ' : ''}${ev.date_ref || '\u2014'}`, bold: true, fontSize: 7.5, color: DARK },
                   { text: '    ' },
-                  ...((ev.flags ?? []).flatMap((f: string, i: number) => [
-                    ...(i > 0 ? [{ text: '  |  ', color: MUTED, fontSize: 6.5 }] : []),
-                    { text: helpers.retornoFlagLabel(f), bold: true, color: RED, fontSize: 6.5 },
-                  ])),
+                  ...IncidencePdfFormatter.buildHeaderBadgeRuns((ev.flags ?? []).map((f: string) => helpers.retornoFlagLabel(f)), { blue: BLUE, orange: '#c2410c', red: RED, muted: MUTED }),
                 ],
                 margin: [0, 6, 0, 2],
               },
