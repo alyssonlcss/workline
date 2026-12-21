@@ -118,13 +118,13 @@ export function buildRecurrentWarningIntelligence(
   weekdayPattern?: string;
   directAction?: string;
 } {
-  const targetScore = sc.targetScore ?? 100;
+  const targetScore = 85;
   const pointsLostTotal = round1(
     lostPts(sc, 'osDia') + lostPts(sc, 'eficiencia') + lostPts(sc, 'utilizacao') +
     lostPts(sc, 'taskTime') + lostPts(sc, 'tmrSecundario') + lostPts(sc, 'tmeImp') +
     lostPts(sc, 'primeiroLogin') + lostPts(sc, 'primeiroDesloc') + lostPts(sc, 'retornoBase'),
   );
-  const severity = sc.score < 70 || pointsLostTotal >= 20 ? 'critico' : sc.score < 90 || pointsLostTotal >= 8 ? 'alto' : 'ajuste_fino';
+  const severity = sc.score < 65 || pointsLostTotal >= 20 ? 'critico' : sc.score < 85 || pointsLostTotal >= 8 ? 'alto' : 'ajuste_fino';
   const enrich = computeActionPlanEnrichment(sc.team, sc, allScorecard, kpis, offendingDates);
 
   return {

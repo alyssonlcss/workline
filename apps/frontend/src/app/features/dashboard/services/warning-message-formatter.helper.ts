@@ -19,7 +19,7 @@ export function formatRecurrentDesvioLines(rw: TeamRecurrentWarning): { problemS
     const sevEmoji = rw.severity === 'critico' ? '🔴' : rw.severity === 'alto' ? '🟠' : '🟡';
     const trendTxt = rw.trendLabel ? ` | ${rw.trendLabel}` : '';
     const lostTxt = rw.pointsLostTotal && rw.pointsLostTotal > 0 ? ` (-${fmtBr(rw.pointsLostTotal)} pts)` : '';
-    lines.push(`${L3}${sevEmoji} Score: *${fmtBr(rw.score)} / ${rw.targetScore ?? 100} pts*${lostTxt}${trendTxt}`);
+    lines.push(`${L3}${sevEmoji} Score: *${fmtBr(rw.score)} / ${rw.targetScore ?? 85} pts*${lostTxt}${trendTxt}`);
   }
 
   for (const d of top3) {
