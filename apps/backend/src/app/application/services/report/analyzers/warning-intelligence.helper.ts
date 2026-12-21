@@ -11,6 +11,7 @@ import type {
 } from '../types.js';
 import type { TeamTaskTimeBreakdown } from '../builders/tasktime.helper.js';
 import type { TmrSecundarioTeamAnalysis } from './tmr-secundario.analyzer.js';
+import { type TeamHabitProfile, fmtClockFromMin } from './team-habit-profiler.helper.js';
 import { computeActionPlanEnrichment } from '../builders/action-plan-enrichment.helper.js';
 import { lostPts } from '../builders/action-plan-intelligence.helper.js';
 import { round1 } from '../csv-utils.js';
@@ -39,92 +40,144 @@ export interface ProbableCauseContext {
   loginAna?: PrimeiroLoginTeamAnalysis;
   taskTime?: TeamTaskTimeBreakdown;
   tmrSecAna?: TmrSecundarioTeamAnalysis;
+  habit?: TeamHabitProfile;
 }
 
 export function inferProbableCauseForDesvio(d: EnrichedDesvioItem, ctx: ProbableCauseContext): string | undefined {
-  const { sc, util, retornoAna, tmeAna, deslocAna, loginAna, taskTime, tmrSecAna } = ctx;
+  const { sc, util, tmeAna, deslocAna, loginAna, taskTime, tmrSecAna, habit: h } = ctx;
 
   switch (d.name) {
     case 'TaskTime': {
-      if (!taskTime) return 'baixa conversão da jornada em reparo produtivo (ociosidade, deslocamento ou OS IMP).';
+      if (!taskTime) return undefined;
       const days = Math.max(1, taskTime.workedDays);
       const hd = Math.max(1, taskTime.hdTotalMin);
       const tlPct = Math.round((taskTime.tlTotalMin / hd) * 100);
       const impPct = Math.round((taskTime.trImpMin / hd) * 100);
       const idleMinTotal = Math.max(0, taskTime.hdTotalMin - taskTime.trProdMin - taskTime.tlTotalMin - taskTime.trImpMin);
       const idlePct = Math.round((idleMinTotal / hd) * 100);
+      const idleDay = Math.round(idleMinTotal / days);
+      const tlDay = Math.round(taskTime.tlTotalMin / days);
       const reasons: string[] = [];
       if (idlePct >= tlPct && idlePct >= 15) {
-        const coiDriven = (util?.semOrdemTotalMin ?? 0) > (util?.tempPrepTotalMin ?? 0) * 1.4;
-        reasons.push(coiDriven ? `ociosidade (${idlePct}% da jornada, puxada por espera sem OS [COI])` : `ociosidade elevada (${idlePct}% da jornada, ~${Math.round(idleMinTotal / days)}m/dia parados)`);
+        const semOs = Math.round((util?.semOrdemTotalMin ?? 0) / days);
+        const prep = Math.round((util?.tempPrepTotalMin ?? 0) / days);
+        if (semOs > prep * 1.3 && semOs >= 15) {
+          reasons.push(`perde ~${semOs}m/dia aguardando despacho sem OS [COI] (${idlePct}% do turno ocioso)`);
+        } else {
+          reasons.push(`perde ~${idleDay}m/dia em tempo parado (${idlePct}% da jornada${h && h.daysWaitedFimCalToLogOff >= 2 ? `, encerrando cedo em ${h.daysWaitedFimCalToLogOff}/${h.workedDays}d` : ''})`);
+        }
       } else if (tlPct >= 25) {
-        reasons.push(`alto tempo em deslocamento (${tlPct}% da jornada — possível dispersão de rotas)`);
+        reasons.push(`gasta ~${tlDay}m/dia em deslocamento (${tlPct}% do turno)`);
       }
       if (taskTime.pctImpOrders >= 12 || impPct >= 6) {
-        reasons.push(`${taskTime.impOrders} OS improdutivas (${Math.round(taskTime.pctImpOrders)}% do volume, que zeram TaskTime)`);
+        reasons.push(`${taskTime.impOrders} OS IMP (${Math.round(taskTime.pctImpOrders)}% do volume, que zeram TaskTime)`);
       }
-      return reasons.length > 0 ? reasons.join(' + ') : `deslocamento (${tlPct}%) e ociosidade (${idlePct}%) comprimindo o tempo produtivo`;
+      return reasons.length > 0 ? reasons.join(' + ') : `deslocamento (~${tlDay}m/dia) + ociosidade (~${idleDay}m/dia) consomem ${tlPct + idlePct}% do turno`;
     }
     case 'TMR Secundário': {
-      if (!tmrSecAna) return 'demora em logística/material ou encerramento tardio no E-order nas ordens BT.';
+      if (!tmrSecAna) return undefined;
       const parts: string[] = [];
       if (tmrSecAna.summary.countIntervaloNoReparo > 0) {
-        parts.push(`intervalo de refeição aberto durante o atendimento em ${tmrSecAna.summary.countIntervaloNoReparo} OS`);
+        parts.push(`hábito de abrir intervalo dentro do atendimento (${tmrSecAna.summary.countIntervaloNoReparo} OS infladas)`);
       }
       if (tmrSecAna.summary.countPossivelApontamento > 0) {
-        parts.push(`apontamento tardio de status (TL ≤1m em ${tmrSecAna.summary.countPossivelApontamento} OS)`);
+        parts.push(`marcação tardia de status com TL ≤1m em ${tmrSecAna.summary.countPossivelApontamento} OS`);
       }
       if (tmrSecAna.summary.countImprodutivaBt > 0) {
-        parts.push(`${tmrSecAna.summary.countImprodutivaBt} OS improdutivas BT puxando a média`);
+        parts.push(`${tmrSecAna.summary.countImprodutivaBt} OS improdutivas BT entrando na média`);
       }
       if (parts.length > 0) return parts.join(' + ');
       const topC = tmrSecAna.topCauses[0];
       return tmrSecAna.profile === 'outlier'
-        ? `picos isolados (ex.: ${topC?.causa ?? 'OS críticas'}) — provável espera por material/apoio ou liberação tardia no E-order`
-        : `demora recorrente em ${topC ? `${topC.causa} (${topC.count} OS)` : 'serviços BT'} — revisar kit de viatura, apoio e liberação imediata após conclusão segura`;
+        ? `${tmrSecAna.outliersCount}/${tmrSecAna.totalSecondaryOrders} OS muito longas puxaram a média (ex.: OS ${tmrSecAna.flaggedOrders[0]?.nr_ordem ?? '—'} com ${tmrSecAna.flaggedOrders[0]?.tr_sec_min ?? 0}m em ${topC?.causa ?? 'BT'})`
+        : `concentrado em ${topC ? `${topC.causa} (${topC.count} OS · méd. ${topC.avgTrMin}m)` : 'serviços BT'} — revisar logística/material e liberação no E-order`;
     }
     case '1º Login': {
-      const hasCalErr = util?.flaggedOrders?.some((o) => o.flags?.includes('calendario_errado'));
+      if (h && h.earlyLoginBeforeCalDays >= 2) {
+        return `equipe loga antes da escala em ${h.earlyLoginBeforeCalDays}/${h.workedDays} dias — grade M300 desalinhada [Backoffice]`;
+      }
+      if (h && h.lateLoginDays <= 2 && h.maxLoginMin >= 25) {
+        return `entra no horário na maioria dos dias, mas ${h.lateLoginDays} pico(s) isolado(s) (até ${h.maxLoginMin}m em ${h.maxLoginDate}) distorceram a média`;
+      }
       const worst = [...(loginAna?.flaggedDays ?? [])].sort((a, b) => b.primeiro_login_min - a.primeiro_login_min)[0];
-      if (hasCalErr) return 'divergência na grade de Início Calendário no M300 [Backoffice] ou abertura tardia real do E-order';
-      if (worst && worst.primeiro_login_min >= 30) return `picos severos (até ${Math.round(worst.primeiro_login_min)}m em ${worst.date_ref}) indicando esquecimento de login ou falha no coletor`;
-      return `abertura tardia do E-order após o Início Calendário${worst ? ` (pico ${Math.round(worst.primeiro_login_min)}m em ${worst.date_ref})` : ''}`;
+      if (h && h.lateLoginDays > 0) {
+        return `hábito recorrente de atrasar o login (${h.lateLoginDays}/${h.workedDays} dias >8m; pico ${h.maxLoginMin}m em ${h.maxLoginDate})`;
+      }
+      return worst ? `atraso recorrente no início do turno (pico ${Math.round(worst.primeiro_login_min)}m em ${worst.date_ref})` : undefined;
     }
     case '1º Desloc.': {
       const semDesloc = deslocAna?.summary.countSemDeslocRegistrado ?? 0;
-      if (semDesloc > 0) return `${semDesloc} dia(s) sem marcação de "A Caminho" na 1ª OS + retenção na saída da base`;
-      if (sc.kpiStatus.primeiroLogin === 'below') return 'efeito cascata do atraso no 1º Login somado à retenção matinal na base (checklist/material)';
-      return 'retenção matinal na base após 1º despacho (separação de material/checklist ou demora para acionar "A Caminho")';
+      if (semDesloc > 0) {
+        return `hábito de não marcar "A Caminho" na 1ª OS (${semDesloc}/${h?.workedDays ?? d.count} dias)`;
+      }
+      if (h && h.daysCoIDelayedFirstDesp > h.daysTeamHeldAfterDesp && h.avgPrimeiroDespachoMin >= 12) {
+        d.owner = 'COI';
+        return `gargalo no 1º despacho do COI (méd. ${h.avgPrimeiroDespachoMin}m em ${h.daysCoIDelayedFirstDesp}/${h.workedDays}d) — equipe saiu em ~${h.avgGapDespToDeslocMin}m após receber a OS`;
+      }
+      if (h && h.avgPrimeiroDespachoMin >= 0 && h.avgGapDespToDeslocMin >= 10) {
+        return `COI despachou em ~${h.avgPrimeiroDespachoMin}m, mas equipe reteve a saída na base por ~${h.avgGapDespToDeslocMin}m em ${h.daysTeamHeldAfterDesp}/${h.workedDays} dias`;
+      }
+      if (sc.kpiStatus.primeiroLogin === 'below' && h) {
+        return `efeito cascata do 1º Login (méd. ${h.avgLoginMin}m) atrasando a 1ª saída`;
+      }
+      return h ? `1º despacho médio ${h.avgPrimeiroDespachoMin}m + saída total ${h.avgPrimeiroDeslocMin}m (${d.count}/${h.workedDays} dias acima da meta)` : undefined;
     }
     case 'Retorno a Base': {
-      const hasIntUlt = util?.flaggedOrders?.some((o) => o.flags?.includes('intervalo_por_ultimo'));
-      if (hasIntUlt) return 'intervalo de refeição realizado no fim do turno após a última OS (alonga o retorno em ~60m)';
-      if (d.avgMin >= 80) return 'provável esquecimento de efetuar Log Off ao chegar na base ou última OS muito distante';
-      return 'demora para realizar Log Off na chegada à base ou deslocamento final prolongado';
+      const habits: string[] = [];
+      if (h && h.daysIntAfterLastOs >= 2) {
+        habits.push(`hábito de tirar intervalo após a última OS (${h.daysIntAfterLastOs}/${h.workedDays} dias)`);
+      }
+      if (h && h.daysWaitedFimCalToLogOff >= 2) {
+        habits.push(`encerra última OS cedo (méd. ${fmtClockFromMin(h.avgLastOsHourMin)}) e aguarda Fim Calendário (${fmtClockFromMin(h.avgFimCalHourMin)}) para Log Off em ${h.daysWaitedFimCalToLogOff}/${h.workedDays}d`);
+      }
+      if (h && h.daysForgotLogOffLate >= 2) {
+        habits.push(`esquece Log Off pós-expediente/23:59 em ${h.daysForgotLogOffLate}/${h.workedDays} dias`);
+      }
+      if (habits.length > 0) return habits.join(' + ');
+      return h && h.avgLastOsHourMin > 0
+        ? `encerra última OS em média às ${fmtClockFromMin(h.avgLastOsHourMin)} (fim turno ${fmtClockFromMin(h.avgFimCalHourMin)}) com ${d.avgMin}m até Log Off`
+        : undefined;
     }
     case 'TME IMP': {
       const semDesl = tmeAna?.summary.countSemDeslocamento ?? 0;
-      const causeCounts = new Map<string, number>();
+      const causeStats = new Map<string, { count: number; sum: number }>();
       for (const o of tmeAna?.flaggedOrders ?? []) {
         const c = (o.causa || '').trim();
-        if (c) causeCounts.set(c, (causeCounts.get(c) ?? 0) + 1);
+        if (!c) continue;
+        const cur = causeStats.get(c) ?? { count: 0, sum: 0 };
+        cur.count += 1;
+        cur.sum += o.tme_imp_min || 0;
+        causeStats.set(c, cur);
       }
-      const topCause = [...causeCounts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-      if (semDesl > 0) return `${semDesl} OS IMP sem "A Caminho" registrado (deslocamento somado no reparo)${topCause ? ` · causa: ${topCause}` : ''}`;
-      return `demora para liberar a OS após constatar improdutividade em campo${topCause ? ` (causa frequente: ${topCause})` : ''}`;
+      const top = [...causeStats.entries()].sort((a, b) => b[1].sum - a[1].sum)[0];
+      const topStr = top ? `concentrado em ${top[0]} (${top[1].count} OS · méd. ${Math.round(top[1].sum / top[1].count)}m)` : '';
+      if (semDesl > 0) {
+        return `não marcou "A Caminho" em ${semDesl} OS IMP (deslocamento somado no TME)${topStr ? ` · ${topStr}` : ''}`;
+      }
+      return topStr || undefined;
     }
     case 'Partida': {
-      const partidas = util?.flaggedOrders?.filter((o) => o.flags?.includes('temp_prep_alto')) ?? [];
-      const firstOsCount = partidas.filter((o) => o.is_primeira_os_jornada).length;
-      if (partidas.length > 0 && firstOsCount / partidas.length >= 0.5) {
-        return 'retenção na saída inicial da base entre o 1º despacho e o acionamento de "A Caminho"';
+      if (h && h.avgPartidaFirstOsMin >= h.avgPartidaOtherOsMin + 6 && h.countPartidaFirstOs > 0) {
+        return `concentrado na 1ª saída do turno (méd. ${h.avgPartidaFirstOsMin}m na 1ª OS vs ${h.avgPartidaOtherOsMin}m nas demais)`;
       }
-      return 'espera prolongada após receber despacho para iniciar deslocamento (ou marcação tardia de "A Caminho")';
+      if (h && h.avgPartidaPostIntMin >= h.avgPartidaOtherOsMin + 6 && h.countPartidaPostInt > 0) {
+        return `concentrado na retomada pós-intervalo (méd. ${h.avgPartidaPostIntMin}m após almoço vs ${h.avgPartidaOtherOsMin}m nas demais OS)`;
+      }
+      return h ? `hábito ao longo do turno inteiro (méd. ${h.avgPartidaOtherOsMin}m entre despacho e "A Caminho")` : undefined;
     }
-    case 'Desl. Intervalo':
-      return 'tempo ocioso elevado antes ou após o intervalo de refeição até retomar o deslocamento para a próxima OS';
+    case 'Desl. Intervalo': {
+      if (h && h.daysLongIntervalo >= 2) {
+        return `intervalos acima de 70m em ${h.daysLongIntervalo}/${h.workedDays} dias (méd. ${h.avgIntervaloMin}m) alongando o retorno às OS`;
+      }
+      if (h && h.daysIntAfterLastOs >= 2) {
+        return `intervalo deslocado para o final do turno em ${h.daysIntAfterLastOs}/${h.workedDays} dias`;
+      }
+      return h && h.avgPartidaPostIntMin > 0 ? `retomada lenta pós-intervalo (méd. ${h.avgPartidaPostIntMin}m até "A Caminho")` : undefined;
+    }
     case 'Calendário Errado':
-      return 'horário real de operação divergente da escala cadastrada no M300 — ajustar grade com Backoffice';
+      return h && h.earlyLoginBeforeCalDays > 0
+        ? `equipe inicia operação antes da escala cadastrada em ${h.earlyLoginBeforeCalDays}/${h.workedDays} dias — atualizar grade no M300 [Backoffice]`
+        : 'escala cadastrada no M300 diverge do turno real da equipe [Backoffice]';
     default:
       return undefined;
   }

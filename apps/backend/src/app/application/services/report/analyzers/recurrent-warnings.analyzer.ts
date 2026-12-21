@@ -8,10 +8,12 @@ import {
   PrimeiroDeslocTeamAnalysis,
   PrimeiroLoginTeamAnalysis,
 } from '../types.js';
+import type { CsvRow } from '../csv-utils.js';
 import type { TeamTaskTimeBreakdown } from '../builders/tasktime.helper.js';
 import type { TmrSecundarioTeamAnalysis } from './tmr-secundario.analyzer.js';
 import { getLimit } from '../../../../infrastructure/config/env.js';
 import { lostPts } from '../builders/action-plan-intelligence.helper.js';
+import { buildTeamHabitProfiles } from './team-habit-profiler.helper.js';
 import {
   type EnrichedDesvioItem,
   buildExtraKpiDesvios,
@@ -30,12 +32,14 @@ export function buildRecurrentWarnings(
   kpis: KpiInsight[] = [],
   taskTimeByTeam: Map<string, TeamTaskTimeBreakdown> = new Map(),
   tmrSecAnalysis: TmrSecundarioTeamAnalysis[] = [],
+  deslocRows: CsvRow[] = [],
 ): TeamRecurrentWarning[] {
   const warnings: TeamRecurrentWarning[] = [];
 
   const getSemOsLimit = (polo?: string) => getLimit('LIMIT_SEM_OS_MIN', polo, 10);
   const getCciSemOsLimit = (polo?: string) => getLimit('LIMIT_CCI_SEM_OS_MIN', polo, 15);
   const tmrSecMap = new Map(tmrSecAnalysis.map((a) => [a.team, a]));
+  const habitProfiles = buildTeamHabitProfiles(deslocRows);
 
   for (const sc of teamScorecard) {
     const teamDesvios: EnrichedDesvioItem[] = [];
@@ -142,7 +146,8 @@ export function buildRecurrentWarnings(
       .map((d) => ({ ...d, owner: d.owner ?? resolveDesvioOwner(d.name) }));
 
     recurrentDesvios.push(...buildExtraKpiDesvios(sc, taskTime, tmrSecAna, diasTrab));
-    const causeCtx = { sc, util, retornoAna, tmeAna, deslocAna, loginAna, taskTime, tmrSecAna };
+    const habit = habitProfiles.get(sc.team);
+    const causeCtx = { sc, util, retornoAna, tmeAna, deslocAna, loginAna, taskTime, tmrSecAna, habit };
     for (const d of recurrentDesvios) {
       d.probableCause = inferProbableCauseForDesvio(d, causeCtx);
     }

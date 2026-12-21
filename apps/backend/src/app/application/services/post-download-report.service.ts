@@ -291,7 +291,7 @@ export class PostDownloadReportService {
       eligibilityMeta: eligibility.eligibilityMeta,
       recurrentWarnings: buildRecurrentWarnings(
         teamScorecard, utilizacaoAnalysis, retornoBaseAnalysis, tmeImpAnalysis,
-        primeiroDeslocAnalysis, primeiroLoginAnalysis, kpis, taskTimeAnalytics.byTeam, tmrSecAnalysis,
+        primeiroDeslocAnalysis, primeiroLoginAnalysis, kpis, taskTimeAnalytics.byTeam, tmrSecAnalysis, filtered.deslocamentos,
       ),
       excessiveImpWarnings: analyzeExcessiveImp(filtered.deslocamentos, filtered.resolvedTeams),
       specialAnalysis: {
