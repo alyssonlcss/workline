@@ -132,21 +132,29 @@ import { getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
     }
 
     .ev-clean-days-block {
-      background: var(--bg-2);
-      border: 1px solid var(--border);
-      border-left: 3px solid #22c55e;
+      background: linear-gradient(135deg, rgba(34, 197, 94, 0.15), rgba(16, 185, 129, 0.08));
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      border-left: 4px solid #16a34a;
       border-radius: 8px;
-      padding: 10px 12px;
-      margin-top: 6px;
+      padding: 10px 14px;
+      margin-top: 8px;
       display: grid;
       gap: 10px;
+      box-shadow: 0 1px 4px rgba(22, 163, 74, 0.12);
+      transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .ev-clean-days-block:not(.ev-clean-days-block--expanded):hover {
+      background: linear-gradient(135deg, rgba(34, 197, 94, 0.22), rgba(16, 185, 129, 0.13));
+      border-color: rgba(22, 163, 74, 0.7);
+      box-shadow: 0 2px 8px rgba(22, 163, 74, 0.18);
     }
 
     .ev-clean-days-header {
       width: 100%;
       background: transparent;
       border: none;
-      padding: 0;
+      padding: 2px 0;
       cursor: pointer;
       display: flex;
       align-items: center;
@@ -156,37 +164,36 @@ import { getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
     }
 
     .ev-clean-days-header:hover .ev-clean-days-title {
-      opacity: 0.85;
+      opacity: 0.9;
     }
 
     .ev-clean-days-block--expanded .ev-clean-days-header {
-      padding-bottom: 6px;
-      border-bottom: 1px solid var(--border);
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(34, 197, 94, 0.35);
     }
 
     .ev-clean-days-title {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-size: 0.76rem;
+      font-size: 0.8rem;
       font-weight: 700;
-      color: #15803d;
+      color: #16a34a;
       letter-spacing: 0.02em;
     }
 
     .ev-clean-days-chevron {
-      font-size: 0.85rem;
+      font-size: 0.9rem;
       line-height: 1;
     }
 
     .ev-clean-days-count {
-      font-size: 0.7rem;
+      font-size: 0.72rem;
       font-weight: 700;
-      color: #166534;
-      background: #dcfce7;
-      border: 1px solid #bbf7d0;
+      color: #ffffff;
+      background: #16a34a;
       border-radius: 999px;
-      padding: 1px 8px;
+      padding: 2px 9px;
     }
 
     .ev-clean-days-list {
@@ -195,8 +202,8 @@ import { getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
     }
 
     .ev-clean-day-item {
-      background: var(--bg-1, #ffffff);
-      border: 1px solid var(--border);
+      background: var(--bg-2, #ffffff);
+      border: 1px solid rgba(34, 197, 94, 0.3);
       border-radius: 6px;
       padding: 8px 10px;
       display: grid;
