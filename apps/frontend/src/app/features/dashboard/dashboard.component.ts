@@ -39,7 +39,9 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { TocNavComponent } from '../../shared/toc/toc-nav.component';
 import { DisplayOptionsDropdownComponent, AnalyticDisplayOptions } from './components/display-options-dropdown.component';
 import { OperationalDisplayOptionsDropdownComponent, OperationalDisplayOptions, createDefaultOperationalDisplayOptions } from './components/operational-display-options-dropdown.component';
-import { filterDayOrdersByMode, isOperationalKpiVisible } from '../../shared/utils/operational-display-filter.util';
+import { isOperationalKpiVisible } from '../../shared/utils/operational-display-filter.util';
+import { buildKpiDateGroups, type KpiDateGroup } from '../../shared/utils/kpi-date-groups.util';
+import { KpiDateGroupsListComponent } from './components/kpi-date-groups-list.component';
 import { TmrSecundarioDetailComponent } from './components/tmr-secundario-detail.component';
 import { buildExcessiveImpWarningLegend, buildRecurrentWarningLegend, formatExcessiveImpTeamBlock, formatRecurrentDesvioLines } from './services/warning-message-formatter.helper';
 import { ChartHoverPoint, computeChartTooltipLayout } from './services/analytic-team-trends.helper';
@@ -214,7 +216,7 @@ type SavedFilterState = {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, TocNavComponent, TimelineVisualComponent, DisplayOptionsDropdownComponent, OperationalDisplayOptionsDropdownComponent, TmrSecundarioDetailComponent],
+  imports: [CommonModule, TocNavComponent, TimelineVisualComponent, DisplayOptionsDropdownComponent, OperationalDisplayOptionsDropdownComponent, TmrSecundarioDetailComponent, KpiDateGroupsListComponent],
   template: `
     <main class="shell">
       <!-- Incidencias Loading Banner -->
@@ -965,30 +967,15 @@ type SavedFilterState = {
   </ng-container>
 </ul>
                             </ng-template>
-                            <ng-container *ngFor="let grp of allDateGroupsForKpi(analysis.flaggedOrders || [], analysis.extraFlaggedOrders || []); trackBy: trackByDateRef">
-                              <div class="ev-date-group-header">{{ grp.dateRef }}</div>
-                              <div class="osdia-ev-item" 
-                                   [class.osdia-ev-item--yellow]="getEvidenceColorHelper(ev) === 'yellow'" 
-                                   [class.osdia-ev-item--green]="getEvidenceColorHelper(ev) === 'green'" 
-                                   *ngFor="let ev of getRenderItems(grp, 'OS Dia', analysis.team)">
-                                <ng-container *ngTemplateOutlet="osDiaEvTpl; context: {$implicit: ev}"></ng-container>
-                              </div>
-                              <ng-container *ngIf="grp.hiddenItems && grp.hiddenItems.length > 0">
-                                <button class="ev-ver-mais-btn team-ver-mais" 
-                                        *ngIf="!isDateExpanded('OS Dia', analysis.team, grp.dateRef)"
-                                        [style.background]="getVerMaisGradient(grp.hiddenItems)"
-                                        style="color: #1f2937; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; margin-top: 10px; width: 100%; text-align: center; font-weight: bold;" 
-                                        (click)="toggleDateExpanded('OS Dia', analysis.team, grp.dateRef)">
-                                  ▼ Ver mais {{ grp.hiddenItems.length }} OS
-                                </button>
-                                <button class="ev-ver-menos-btn team-ver-mais" 
-                                        *ngIf="isDateExpanded('OS Dia', analysis.team, grp.dateRef)"
-                                        style="background-color: #e5e7eb; color: #374151; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; margin-top: 10px; width: 100%; text-align: center; font-weight: bold;" 
-                                        (click)="toggleDateExpanded('OS Dia', analysis.team, grp.dateRef)">
-                                  ▲ Mostrar menos
-                                </button>
-                              </ng-container>
-                            </ng-container>
+                            <app-kpi-date-groups-list
+                              [groups]="allDateGroupsForKpi(analysis.flaggedOrders || [], analysis.extraFlaggedOrders || [])"
+                              kpiKey="OS Dia"
+                              [team]="analysis.team"
+                              [itemTemplate]="osDiaEvTpl"
+                              [isDateExpandedFn]="isDateExpandedBound"
+                              [getVerMaisGradientFn]="getVerMaisGradientBound"
+                              (toggleDate)="toggleDateExpanded('OS Dia', analysis.team, $event)">
+                            </app-kpi-date-groups-list>
                           </div>
                         </div>
                       </ng-container>
@@ -1091,30 +1078,15 @@ type SavedFilterState = {
   </ng-container>
 </ul>
                             </ng-template>
-                            <ng-container *ngFor="let grp of allDateGroupsForKpi(analysis.flaggedOrders, analysis.extraFlaggedOrders); trackBy: trackByDateRef">
-                              <div class="ev-date-group-header">{{ grp.dateRef }}</div>
-                              <div class="osdia-ev-item" 
-                                   [class.osdia-ev-item--yellow]="getEvidenceColorHelper(ev) === 'yellow'" 
-                                   [class.osdia-ev-item--green]="getEvidenceColorHelper(ev) === 'green'" 
-                                   *ngFor="let ev of getRenderItems(grp, 'Eficiência', analysis.team)">
-                                <ng-container *ngTemplateOutlet="eficienciaEvTpl; context: {$implicit: ev}"></ng-container>
-                              </div>
-                              <ng-container *ngIf="grp.hiddenItems && grp.hiddenItems.length > 0">
-                                <button class="ev-ver-mais-btn team-ver-mais" 
-                                        *ngIf="!isDateExpanded('Eficiência', analysis.team, grp.dateRef)"
-                                        [style.background]="getVerMaisGradient(grp.hiddenItems)"
-                                        style="color: #1f2937; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; margin-top: 10px; width: 100%; text-align: center; font-weight: bold;" 
-                                        (click)="toggleDateExpanded('Eficiência', analysis.team, grp.dateRef)">
-                                  ▼ Ver mais {{ grp.hiddenItems.length }} OS
-                                </button>
-                                <button class="ev-ver-menos-btn team-ver-mais" 
-                                        *ngIf="isDateExpanded('Eficiência', analysis.team, grp.dateRef)"
-                                        style="background-color: #e5e7eb; color: #374151; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; margin-top: 10px; width: 100%; text-align: center; font-weight: bold;" 
-                                        (click)="toggleDateExpanded('Eficiência', analysis.team, grp.dateRef)">
-                                  ▲ Mostrar menos
-                                </button>
-                              </ng-container>
-                            </ng-container>
+                            <app-kpi-date-groups-list
+                              [groups]="allDateGroupsForKpi(analysis.flaggedOrders, analysis.extraFlaggedOrders)"
+                              kpiKey="Eficiência"
+                              [team]="analysis.team"
+                              [itemTemplate]="eficienciaEvTpl"
+                              [isDateExpandedFn]="isDateExpandedBound"
+                              [getVerMaisGradientFn]="getVerMaisGradientBound"
+                              (toggleDate)="toggleDateExpanded('Eficiência', analysis.team, $event)">
+                            </app-kpi-date-groups-list>
                           </div>
 
                           <!-- Simulação: equipe penalizada por T.Padrão ausente -->
@@ -1217,30 +1189,15 @@ type SavedFilterState = {
   </ng-container>
 </ul>
                               </ng-template>
-                              <ng-container *ngFor="let grp of allDateGroupsForKpi(analysis.flaggedOrders, analysis.extraFlaggedOrders); trackBy: trackByDateRef">
-                                <div class="ev-date-group-header">{{ grp.dateRef }}</div>
-                                <div class="osdia-ev-item" 
-                                     [class.osdia-ev-item--yellow]="getEvidenceColorHelper(ev) === 'yellow'" 
-                                     [class.osdia-ev-item--green]="getEvidenceColorHelper(ev) === 'green'" 
-                                     *ngFor="let ev of getRenderItems(grp, 'Utilização', analysis.team)">
-                                  <ng-container *ngTemplateOutlet="utilizacaoEvTpl; context: {$implicit: ev}"></ng-container>
-                                </div>
-                                <ng-container *ngIf="grp.hiddenItems && grp.hiddenItems.length > 0">
-                                  <button class="ev-ver-mais-btn team-ver-mais" 
-                                          *ngIf="!isDateExpanded('Utilização', analysis.team, grp.dateRef)"
-                                          [style.background]="getVerMaisGradient(grp.hiddenItems)"
-                                          style="color: #1f2937; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; margin-top: 10px; width: 100%; text-align: center; font-weight: bold;" 
-                                          (click)="toggleDateExpanded('Utilização', analysis.team, grp.dateRef)">
-                                    ▼ Ver mais {{ grp.hiddenItems.length }} OS
-                                  </button>
-                                  <button class="ev-ver-menos-btn team-ver-mais" 
-                                          *ngIf="isDateExpanded('Utilização', analysis.team, grp.dateRef)"
-                                          style="background-color: #e5e7eb; color: #374151; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; margin-top: 10px; width: 100%; text-align: center; font-weight: bold;" 
-                                          (click)="toggleDateExpanded('Utilização', analysis.team, grp.dateRef)">
-                                    ▲ Mostrar menos
-                                  </button>
-                                </ng-container>
-                              </ng-container>
+                              <app-kpi-date-groups-list
+                                [groups]="allDateGroupsForKpi(analysis.flaggedOrders, analysis.extraFlaggedOrders)"
+                                kpiKey="Utilização"
+                                [team]="analysis.team"
+                                [itemTemplate]="utilizacaoEvTpl"
+                                [isDateExpandedFn]="isDateExpandedBound"
+                                [getVerMaisGradientFn]="getVerMaisGradientBound"
+                                (toggleDate)="toggleDateExpanded('Utilização', analysis.team, $event)">
+                              </app-kpi-date-groups-list>
                             </div>
                           </div>
                         </ng-container>
@@ -1340,30 +1297,15 @@ type SavedFilterState = {
   </ng-container>
 </ul>
                         </ng-template>
-                        <ng-container *ngFor="let grp of allDateGroupsForKpi(analysis.flaggedOrders, analysis.extraFlaggedOrders); trackBy: trackByDateRef">
-                          <div class="ev-date-group-header">{{ grp.dateRef }}</div>
-                          <div class="osdia-ev-item" 
-                               [class.osdia-ev-item--yellow]="getEvidenceColorHelper(ev) === 'yellow'" 
-                               [class.osdia-ev-item--green]="getEvidenceColorHelper(ev) === 'green'" 
-                               *ngFor="let ev of getRenderItems(grp, 'TME IMP', analysis.team)">
-                            <ng-container *ngTemplateOutlet="tmeImpEvTpl; context: {$implicit: ev}"></ng-container>
-                          </div>
-                          <ng-container *ngIf="grp.hiddenItems && grp.hiddenItems.length > 0">
-                            <button class="ev-ver-mais-btn team-ver-mais" 
-                                    *ngIf="!isDateExpanded('TME IMP', analysis.team, grp.dateRef)"
-                                    [style.background]="getVerMaisGradient(grp.hiddenItems)"
-                                    style="color: #1f2937; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; margin-top: 10px; width: 100%; text-align: center; font-weight: bold;" 
-                                    (click)="toggleDateExpanded('TME IMP', analysis.team, grp.dateRef)">
-                              ▼ Ver mais {{ grp.hiddenItems.length }} OS
-                            </button>
-                            <button class="ev-ver-menos-btn team-ver-mais" 
-                                    *ngIf="isDateExpanded('TME IMP', analysis.team, grp.dateRef)"
-                                    style="background-color: #e5e7eb; color: #374151; border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; margin-top: 10px; width: 100%; text-align: center; font-weight: bold;" 
-                                    (click)="toggleDateExpanded('TME IMP', analysis.team, grp.dateRef)">
-                              ▲ Mostrar menos
-                            </button>
-                          </ng-container>
-                        </ng-container>
+                        <app-kpi-date-groups-list
+                          [groups]="allDateGroupsForKpi(analysis.flaggedOrders, analysis.extraFlaggedOrders)"
+                          kpiKey="TME IMP"
+                          [team]="analysis.team"
+                          [itemTemplate]="tmeImpEvTpl"
+                          [isDateExpandedFn]="isDateExpandedBound"
+                          [getVerMaisGradientFn]="getVerMaisGradientBound"
+                          (toggleDate)="toggleDateExpanded('TME IMP', analysis.team, $event)">
+                        </app-kpi-date-groups-list>
                       </div>
                       <ng-template #noTmeImpEvidence>
                         <p class="rpt-no-data">Nenhuma ordem com TME IMP elevado nos dados filtrados.</p>
@@ -7024,52 +6966,22 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
       .sort((a, b) => parseDate(a.dateRef) - parseDate(b.dateRef));
   }
 
-  /**
-   * Returns date groups from both top flaggedOrders and extraFlaggedOrders.
-   * Dates that only appear in extras get an empty items array so they still render.
-   */
+  protected readonly isDateExpandedBound = (kpiKey: string, team: string, dateRef: string): boolean =>
+    this.isDateExpanded(kpiKey, team, dateRef);
+
+  protected readonly getVerMaisGradientBound = (hiddenItems: any[]): string =>
+    this.getVerMaisGradient(hiddenItems);
+
   protected allDateGroupsForKpi<T extends { date_ref?: string }>(
     top: T[],
     extra: T[] | undefined,
-  ): Array<{ dateRef: string; items: T[]; extraItems: T[]; visibleItems: T[]; hiddenItems: T[] }> {
-    const topGroups = this.groupByDateRef(top);
-    const extraGroups = this.groupByDateRef(extra ?? []);
-
-    const topDates = new Set(topGroups.map(g => g.dateRef));
-    const extraOnlyDates = new Set(
-      extraGroups.map(g => g.dateRef).filter(d => !topDates.has(d)),
+  ): KpiDateGroup<T>[] {
+    return buildKpiDateGroups(
+      top,
+      extra,
+      this.operationalDisplayOptions().osExpansionMode,
+      (ev) => this.getOciosoTotal(ev),
     );
-
-    const parseDate = (s: string): number => {
-      const p = s.split('/');
-      return p.length >= 3 ? +p[2] * 10000 + +p[1] * 100 + +p[0] : 0;
-    };
-
-    const allDates = [...topDates, ...extraOnlyDates];
-
-    const result = allDates.map(d => {
-      const items = topGroups.find(g => g.dateRef === d)?.items || [];
-      const extraItems = extraGroups.find(eg => eg.dateRef === d)?.items || [];
-
-      const allItems = [...items, ...extraItems];
-      allItems.sort((a, b) => {
-        const ocA = this.getOciosoTotal(a) ?? 0;
-        const ocB = this.getOciosoTotal(b) ?? 0;
-        return ocB - ocA;
-      });
-
-      const { visibleItems, hiddenItems } = filterDayOrdersByMode(allItems, this.operationalDisplayOptions().osExpansionMode);
-
-      return {
-        dateRef: d,
-        items,
-        extraItems,
-        visibleItems,
-        hiddenItems
-      };
-    });
-
-    return result.sort((a, b) => parseDate(a.dateRef) - parseDate(b.dateRef));
   }
 
   protected getEvidenceColorHelper(ev: any): string {

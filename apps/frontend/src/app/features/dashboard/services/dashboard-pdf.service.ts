@@ -9,7 +9,7 @@ import { buildAnalyticTrendChartPdfBlock } from './analytic-pdf-chart.builder';
 import { buildActionPlansPdfBlocks, buildEventualTeamsPdfBlock, buildOperationalScorecardPdfTable, buildTaskTimeDrilldownPdfBlocks } from './action-plan-pdf.builder';
 import { buildRoundedBox, buildTmrSecundarioDrilldownPdfBlocks } from './tmr-secundario-pdf.builder';
 import type { OperationalDisplayOptions, OperationalOsExpansionMode } from '../components/operational-display-options-dropdown.component';
-import { filterDayOrdersByMode, isOperationalKpiVisible } from '../../../shared/utils/operational-display-filter.util'; import { buildPdfOsRun } from '../../../shared/utils/incidence-link.util';
+import { filterDayOrdersByMode, isOperationalKpiVisible } from '../../../shared/utils/operational-display-filter.util'; import { buildPdfOsRun } from '../../../shared/utils/incidence-link.util'; import { appendPdfDateHeaderIfChanged, createPdfDateGroupState, sortDateRefsFlaggedFirst } from '../../../shared/utils/kpi-date-groups.util';
 import * as pdfMakeModule from 'pdfmake/build/pdfmake';
 import * as pdfFontsModule from 'pdfmake/build/vfs_fonts';
 const pdfMake: any = (pdfMakeModule as any).default ?? pdfMakeModule;
@@ -72,12 +72,13 @@ export class DashboardPdfService {
     const groups: { [key: string]: any[] } = {};
     for (const ev of all) { const d = ev.date_ref || 'unknown'; if (!groups[d]) groups[d] = []; groups[d].push(ev); }
     const result: any[] = [];
-    for (const d of Object.keys(groups)) {
+    for (const d of sortDateRefsFlaggedFirst(groups)) {
       const items = groups[d];
+      const isCleanDay = !items.some((ev) => getEvidenceColor(ev) !== 'green');
       if (osMode !== 'default') {
         const { visibleItems } = filterDayOrdersByMode(items, osMode);
         visibleItems.sort((a, b) => (this.getOciosoTotal(b) || 0) - (this.getOciosoTotal(a) || 0));
-        result.push(...visibleItems);
+        result.push(...(isCleanDay ? visibleItems.map((ev) => ({ ...ev, _isCleanDay: true })) : visibleItems));
         continue;
       }
       const isExpanded = expandedKeys && kpiName && team && (expandedKeys.has(`${kpiName}|${team}|${d}`) || expandedKeys.has(`${kpiName}|${team}|__extra__`));
@@ -1015,13 +1016,9 @@ export class DashboardPdfService {
           }
           const pdfOrders = this.limitOrdersPerDay(analysis.flaggedOrders, analysis.extraFlaggedOrders, kpi.kpi, analysis.team, expandedKeys, osMode);
           if (pdfOrders.length > 0) {
-            let lastDateRef = '';
+            const pdfDateState = createPdfDateGroupState(pdfOrders);
             pdfOrders.forEach((ev: any, evIdx: number, evArr: any[]) => {
-              const curDateRef = ev.date_ref || 'Sem data';
-              if (curDateRef !== lastDateRef) {
-                teamItems.push({ text: curDateRef, fontSize: 8, bold: true, color: DARK, fillColor: '#e2e8f0', margin: [0, 4, 0, 2], padding: [4, 2, 4, 2] });
-                lastDateRef = curDateRef;
-              }
+              const curDateRef = appendPdfDateHeaderIfChanged(teamItems, ev, pdfDateState, DARK);
               const orderItems: any[] = [];
               const ccParts: string[] = [];
               if (ev.classe) ccParts.push(`Classe: ${ev.classe}`);
@@ -1101,13 +1098,9 @@ export class DashboardPdfService {
           }
           const pdfOrders = this.limitOrdersPerDay(analysis.flaggedOrders, analysis.extraFlaggedOrders, kpi.kpi, analysis.team, expandedKeys, osMode);
           if (pdfOrders.length > 0) {
-            let lastDateRef = '';
+            const pdfDateState = createPdfDateGroupState(pdfOrders);
             pdfOrders.forEach((ev: any, evIdx: number, evArr: any[]) => {
-              const curDateRef = ev.date_ref || 'Sem data';
-              if (curDateRef !== lastDateRef) {
-                teamItems.push({ text: curDateRef, fontSize: 8, bold: true, color: DARK, fillColor: '#e2e8f0', margin: [0, 4, 0, 2], padding: [4, 2, 4, 2] });
-                lastDateRef = curDateRef;
-              }
+              const curDateRef = appendPdfDateHeaderIfChanged(teamItems, ev, pdfDateState, DARK);
               const orderItems: any[] = [];
               const efCcParts: string[] = [];
               if (ev.classe) efCcParts.push(`Classe: ${ev.classe}`);
@@ -1190,13 +1183,9 @@ export class DashboardPdfService {
           }
           const pdfOrders = this.limitOrdersPerDay(analysis.flaggedOrders, analysis.extraFlaggedOrders, kpi.kpi, analysis.team, expandedKeys, osMode);
           if (pdfOrders.length > 0) {
-            let lastDateRef = '';
+            const pdfDateState = createPdfDateGroupState(pdfOrders);
             pdfOrders.forEach((ev: any, evIdx: number, evArr: any[]) => {
-              const curDateRef = ev.date_ref || 'Sem data';
-              if (curDateRef !== lastDateRef) {
-                teamItems.push({ text: curDateRef, fontSize: 8, bold: true, color: DARK, fillColor: '#e2e8f0', margin: [0, 4, 0, 2], padding: [4, 2, 4, 2] });
-                lastDateRef = curDateRef;
-              }
+              const curDateRef = appendPdfDateHeaderIfChanged(teamItems, ev, pdfDateState, DARK);
               const orderItems: any[] = [];
               const utilCcParts: string[] = [];
               if (ev.classe) utilCcParts.push(`Classe: ${ev.classe}`);
@@ -1269,13 +1258,9 @@ export class DashboardPdfService {
           const teamItems: any[] = [chipRow(chips)];
           const pdfOrders = this.limitOrdersPerDay(analysis.flaggedOrders, analysis.extraFlaggedOrders, kpi.kpi, analysis.team, expandedKeys, osMode);
           if (pdfOrders.length > 0) {
-            let lastDateRef = '';
+            const pdfDateState = createPdfDateGroupState(pdfOrders);
             pdfOrders.forEach((ev: any, evIdx: number, evArr: any[]) => {
-              const curDateRef = ev.date_ref || 'Sem data';
-              if (curDateRef !== lastDateRef) {
-                teamItems.push({ text: curDateRef, fontSize: 8, bold: true, color: DARK, fillColor: '#e2e8f0', margin: [0, 4, 0, 2], padding: [4, 2, 4, 2] });
-                lastDateRef = curDateRef;
-              }
+              const curDateRef = appendPdfDateHeaderIfChanged(teamItems, ev, pdfDateState, DARK);
               const orderItems: any[] = [];
               if (ev.classe || ev.causa) {
                 orderItems.push({ text: [ev.classe ? `Classe: ${ev.classe}` : '', ev.classe && ev.causa ? '  \u00b7  ' : '', ev.causa ? `Causa: ${ev.causa}` : ''].join(''), fontSize: 7, color: GRAY, margin: [0, 0, 0, 2] });
