@@ -558,7 +558,7 @@ export interface TeamRecurrentWarning {
   team: string; diasTrab: number; totalOrders: number;
   score?: number; targetScore?: number; pointsLostTotal?: number; severity?: 'critico' | 'alto' | 'ajuste_fino';
   trendStatus?: 'improving' | 'worsening' | 'stable'; trendLabel?: string; weekdayPattern?: string; directAction?: string;
-  desvios: Array<{ name: string; priority: number; avgMin: number; count: number; globalAvg: number; limitMin?: number; owner?: 'Supervisor' | 'COI' | 'Backoffice'; pointsLost?: number; detailTag?: string }>;
+  desvios: Array<{ name: string; priority: number; avgMin: number; count: number; globalAvg: number; limitMin?: number; owner?: 'Supervisor' | 'COI' | 'Backoffice'; pointsLost?: number; detailTag?: string; probableCause?: string }>;
   entreOs?: { count: number; distinctDaysCount: number; avgMin: number; globalAvg: number; sumOver15Min: number; limitMin?: number };
 }
 

@@ -16,6 +16,7 @@ import {
   type EnrichedDesvioItem,
   buildExtraKpiDesvios,
   buildRecurrentWarningIntelligence,
+  inferProbableCauseForDesvio,
   resolveDesvioOwner,
 } from './warning-intelligence.helper.js';
 
@@ -141,6 +142,10 @@ export function buildRecurrentWarnings(
       .map((d) => ({ ...d, owner: d.owner ?? resolveDesvioOwner(d.name) }));
 
     recurrentDesvios.push(...buildExtraKpiDesvios(sc, taskTime, tmrSecAna, diasTrab));
+    const causeCtx = { sc, util, retornoAna, tmeAna, deslocAna, loginAna, taskTime, tmrSecAna };
+    for (const d of recurrentDesvios) {
+      d.probableCause = inferProbableCauseForDesvio(d, causeCtx);
+    }
     recurrentDesvios.sort((a, b) => ((b.pointsLost ?? 0) - (a.pointsLost ?? 0)) || (a.priority - b.priority));
 
     if (recurrentDesvios.length > 0 || entreOsData) {

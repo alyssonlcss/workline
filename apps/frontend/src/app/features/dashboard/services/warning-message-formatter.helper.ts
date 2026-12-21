@@ -39,6 +39,7 @@ export function formatRecurrentDesvioLines(rw: TeamRecurrentWarning): { problemS
 
     if (d.detailTag) {
       lines.push(`${L3}${emoji} *${d.name}:* ${d.detailTag}${ptsTag}${ownerTag}`);
+      if (d.probableCause) lines.push(`${L3}   ↳ _Motivo provável:_ ${d.probableCause}`);
       continue;
     }
 
@@ -54,6 +55,7 @@ export function formatRecurrentDesvioLines(rw: TeamRecurrentWarning): { problemS
     const aboveAvgStr = aboveAvg > 0 ? ` (+${aboveAvg}m base)` : '';
     const avgPart = d.avgMin > 0 ? ` | ⏱️ Média: ${d.avgMin}m${aboveAvgStr}` : '';
     lines.push(`${L3}${emoji} *${d.name}:* ${timesStr}${avgPart}${ptsTag}${ownerTag}`);
+    if (d.probableCause) lines.push(`${L3}   ↳ _Motivo provável:_ ${d.probableCause}`);
   }
 
   if (rw.weekdayPattern) {
