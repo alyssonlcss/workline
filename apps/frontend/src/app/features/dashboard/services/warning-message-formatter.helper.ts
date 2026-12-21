@@ -96,3 +96,30 @@ export function formatExcessiveImpTeamBlock(t: ExcessiveImpWarning): string {
   out += `\n`;
   return out;
 }
+
+export function buildRecurrentWarningLegend(divider: string): string {
+  return (
+    `${divider}\n💡 *Legenda dos Indicadores e Desvios:*\n` +
+    `  ⚡ *TaskTime:* % da jornada em reparo produtivo (meta ≥ 50%; exclui deslocamento e IMP)\n` +
+    `  🔧 *TMR Secundário:* Tempo médio de reparo em ordens secundárias BT (meta ≤ 50 min)\n` +
+    `  🏁 *Partida:* Saída para OS (A Caminho) / preparação com tempo elevado\n` +
+    `  📱 *1º Login:* Atraso no 1º login do dia no E-order (meta ≤ 8 min)\n` +
+    `  🚐 *1º Desloc.:* Atraso para sinalizar o 1º deslocamento (meta ≤ 25 min)\n` +
+    `  ⏸️ *Desl. Intervalo:* Parada prolongada vinculada ao intervalo\n` +
+    `  🔄 *Sem OS:* Ociosidade prolongada entre ordens\n` +
+    `  🏠 *Retorno a Base:* Tempo elevado entre última OS e Log Off (meta ≤ 40 min)\n` +
+    `  ⏱️ *TME IMP:* Tempo de reparo em ordens improdutivas acima da meta (≤ 20 min)\n` +
+    `  📅 *Calendário Errado:* Divergência na grade de turno da equipe no M300 [Backoffice]\n` +
+    `  📈/📉 *Tendência:* Comparativo da 2ª metade vs 1ª metade do período\n`
+  );
+}
+
+export function buildExcessiveImpWarningLegend(divider: string): string {
+  return (
+    `${divider}\n💡 *Legenda:*\n` +
+    `  ⏳ *Perda na jornada (TL+TR):* Soma do deslocamento + tempo no local gastos em OS improdutivas (derruba o TaskTime)\n` +
+    `  ⏱️ *TME IMP:* Tempo médio de reparo em ordens improdutivas (meta ≤ 20 min)\n` +
+    `  🧭 *Triagem COI:* Maioria das causas é de acesso/cadastro/contato prévio\n` +
+    `  ⏱️ *Liberação em Campo:* Demora para liberar a OS no E-order após constatar improdutividade\n`
+  );
+}

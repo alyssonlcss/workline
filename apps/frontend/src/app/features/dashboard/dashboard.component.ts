@@ -39,7 +39,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { TocNavComponent } from '../../shared/toc/toc-nav.component';
 import { DisplayOptionsDropdownComponent, AnalyticDisplayOptions } from './components/display-options-dropdown.component';
 import { TmrSecundarioDetailComponent } from './components/tmr-secundario-detail.component';
-import { formatExcessiveImpTeamBlock, formatRecurrentDesvioLines } from './services/warning-message-formatter.helper';
+import { buildExcessiveImpWarningLegend, buildRecurrentWarningLegend, formatExcessiveImpTeamBlock, formatRecurrentDesvioLines } from './services/warning-message-formatter.helper';
 import { ChartHoverPoint, computeChartTooltipLayout } from './services/analytic-team-trends.helper';
 import { buildKpiDrivers, formatDriversHeading, buildDriverHighlightState, DriverHighlightState, DriverDayStat } from './services/analytic-kpi-drivers.helper';
 import { SpotfireFilter } from '../../models/spotfire-catalog.model';
@@ -6208,16 +6208,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
         });
       }
 
-      // Add concise legend at the end
-      msg += `${DIVIDER}\n💡 *Legenda dos Desvios:*\n`;
-      msg += `  🏁 *Partida:* Saída para OS (A Caminho)/ prep. tempo elevado\n`;
-      msg += `  📱 *1º Login:* Atraso no 1º login do dia\n`;
-      msg += `  🚐 *1º Desloc.:* Atraso na partida do 1º deslocamento\n`;
-      msg += `  ⏸️ *Desl. Intervalo:* Parada em deslocamento prolongada\n`;
-      msg += `  🔄 *Sem OS:* Ociosidade entre ordens prolongada\n`;
-      msg += `  🏠 *Retorno a Base:* Tempo elevado de retorno\n`;
-      msg += `  ⏱️ *TME IMP:* Tempo de reparo em improdutivas acima do padrão\n`;
-      msg += `  📅 *Calendário Errado:* Atividade realizada com o calendário no dia errado\n`;
+      msg += buildRecurrentWarningLegend(DIVIDER);
 
       msg = msg.trimEnd();
 
@@ -6306,6 +6297,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
         }
       });
 
+      msg += buildExcessiveImpWarningLegend(DIVIDER);
       msg = msg.trimEnd();
     }
 
