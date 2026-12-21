@@ -21,7 +21,7 @@ function flagBadgeStyle(flag: TmrSecundarioFlag, o: TmrSecundarioOrderEvidence):
   }
 }
 
-function buildRoundedBox(
+export function buildRoundedBox(
   innerStack: any[],
   width: number,
   fillColor: string,
@@ -30,24 +30,28 @@ function buildRoundedBox(
   leftAccentColor?: string,
   unbreakable = false,
 ): any {
+  const leftW = leftAccentColor ? 2.4 : 0.6;
+  const rightW = 0.6;
+  const lx = leftW / 2;
+  const rx = width - rightW / 2;
   const topSvg = leftAccentColor
-    ? `<svg width="${width}" height="${r}" viewBox="0 0 ${width} ${r}"><path d="M0.5,${r} Q0.5,0.5 ${r},0.5 L${width - r},0.5 Q${width - 0.5},0.5 ${width - 0.5},${r} Z" fill="${fillColor}"/><path d="M${r},0.5 L${width - r},0.5 Q${width - 0.5},0.5 ${width - 0.5},${r}" fill="none" stroke="${borderColor}" stroke-width="0.6"/><path d="M1.2,${r} Q1.2,1.2 ${r},1.2" fill="none" stroke="${leftAccentColor}" stroke-width="2.4"/></svg>`
-    : `<svg width="${width}" height="${r}" viewBox="0 0 ${width} ${r}"><path d="M0.5,${r} Q0.5,0.5 ${r},0.5 L${width - r},0.5 Q${width - 0.5},0.5 ${width - 0.5},${r} Z" fill="${fillColor}"/><path d="M0.5,${r} Q0.5,0.5 ${r},0.5 L${width - r},0.5 Q${width - 0.5},0.5 ${width - 0.5},${r}" fill="none" stroke="${borderColor}" stroke-width="0.5"/></svg>`;
+    ? `<svg width="${width}" height="${r}" viewBox="0 0 ${width} ${r}"><path d="M${lx},${r} Q${lx},${rightW / 2} ${r},${rightW / 2} L${width - r},${rightW / 2} Q${rx},${rightW / 2} ${rx},${r} Z" fill="${fillColor}"/><path d="M${r},${rightW / 2} L${width - r},${rightW / 2} Q${rx},${rightW / 2} ${rx},${r}" fill="none" stroke="${borderColor}" stroke-width="${rightW}"/><path d="M${lx},${r} Q${lx},${lx} ${r},${lx}" fill="none" stroke="${leftAccentColor}" stroke-width="${leftW}"/></svg>`
+    : `<svg width="${width}" height="${r}" viewBox="0 0 ${width} ${r}"><path d="M${lx},${r} Q${lx},${rightW / 2} ${r},${rightW / 2} L${width - r},${rightW / 2} Q${rx},${rightW / 2} ${rx},${r} Z" fill="${fillColor}"/><path d="M${lx},${r} Q${lx},${rightW / 2} ${r},${rightW / 2} L${width - r},${rightW / 2} Q${rx},${rightW / 2} ${rx},${r}" fill="none" stroke="${borderColor}" stroke-width="${rightW}"/></svg>`;
   const botSvg = leftAccentColor
-    ? `<svg width="${width}" height="${r}" viewBox="0 0 ${width} ${r}"><path d="M0.5,0 Q0.5,${r - 0.5} ${r},${r - 0.5} L${width - r},${r - 0.5} Q${width - 0.5},${r - 0.5} ${width - 0.5},0 Z" fill="${fillColor}"/><path d="M${r},${r - 0.5} L${width - r},${r - 0.5} Q${width - 0.5},${r - 0.5} ${width - 0.5},0" fill="none" stroke="${borderColor}" stroke-width="0.6"/><path d="M1.2,0 Q1.2,${r - 1.2} ${r},${r - 1.2}" fill="none" stroke="${leftAccentColor}" stroke-width="2.4"/></svg>`
-    : `<svg width="${width}" height="${r}" viewBox="0 0 ${width} ${r}"><path d="M0.5,0 Q0.5,${r - 0.5} ${r},${r - 0.5} L${width - r},${r - 0.5} Q${width - 0.5},${r - 0.5} ${width - 0.5},0 Z" fill="${fillColor}"/><path d="M0.5,0 Q0.5,${r - 0.5} ${r},${r - 0.5} L${width - r},${r - 0.5} Q${width - 0.5},${r - 0.5} ${width - 0.5},0" fill="none" stroke="${borderColor}" stroke-width="0.5"/></svg>`;
+    ? `<svg width="${width}" height="${r}" viewBox="0 0 ${width} ${r}"><path d="M${lx},0 Q${lx},${r - rightW / 2} ${r},${r - rightW / 2} L${width - r},${r - rightW / 2} Q${rx},${r - rightW / 2} ${rx},0 Z" fill="${fillColor}"/><path d="M${r},${r - rightW / 2} L${width - r},${r - rightW / 2} Q${rx},${r - rightW / 2} ${rx},0" fill="none" stroke="${borderColor}" stroke-width="${rightW}"/><path d="M${lx},0 Q${lx},${r - lx} ${r},${r - lx}" fill="none" stroke="${leftAccentColor}" stroke-width="${leftW}"/></svg>`
+    : `<svg width="${width}" height="${r}" viewBox="0 0 ${width} ${r}"><path d="M${lx},0 Q${lx},${r - rightW / 2} ${r},${r - rightW / 2} L${width - r},${r - rightW / 2} Q${rx},${r - rightW / 2} ${rx},0 Z" fill="${fillColor}"/><path d="M${lx},0 Q${lx},${r - rightW / 2} ${r},${r - rightW / 2} L${width - r},${r - rightW / 2} Q${rx},${r - rightW / 2} ${rx},0" fill="none" stroke="${borderColor}" stroke-width="${rightW}"/></svg>`;
 
   return {
     stack: [
       { svg: topSvg, width, height: r, margin: [0, 0, 0, -0.5] },
       {
         table: {
-          widths: ['*'],
-          body: [[{ stack: innerStack, fillColor, margin: [leftAccentColor ? 8 : 6, 1.5, 6, 1.5] }]],
+          widths: [width - leftW - rightW],
+          body: [[{ stack: innerStack, ...(fillColor && fillColor.toLowerCase() !== '#ffffff' ? { fillColor } : {}), margin: [leftAccentColor ? 8 : 6, 1.5, 6, 1.5] }]],
         },
         layout: {
           hLineWidth: () => 0,
-          vLineWidth: (i: number) => (i === 0 && leftAccentColor ? 2.4 : 0.6),
+          vLineWidth: (i: number) => (i === 0 ? leftW : rightW),
           vLineColor: (i: number) => (i === 0 && leftAccentColor ? leftAccentColor : borderColor),
           paddingTop: () => 0,
           paddingBottom: () => 0,
@@ -123,7 +127,7 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
       });
 
       cardStack.push({
-        ...buildRoundedBox([{ text: causeRuns }], 497, '#f8fafc', '#e2e8f0', 5),
+        ...buildRoundedBox([{ text: causeRuns }], 519, '#f8fafc', '#e2e8f0', 5),
         margin: [0, 0, 0, 6],
       });
     }
@@ -189,14 +193,14 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
       }
 
       cardStack.push({
-        ...buildRoundedBox(orderInner, 497, '#fffafa', '#fee2e2', 5, undefined, true),
+        ...buildRoundedBox(orderInner, 519, '#fffafa', '#fee2e2', 5, undefined, true),
         margin: [0, oIdx === 0 ? 0 : 4, 0, 0],
       });
     });
 
     // Card principal da equipe — espelho de .tmr-sec-card (arredondado, fundo branco, borda esquerda #dc2626)
     blocks.push({
-      ...buildRoundedBox(cardStack, 515, '#ffffff', '#fecdd3', 7, '#dc2626'),
+      ...buildRoundedBox(cardStack, 535, '#ffffff', '#fecdd3', 7, '#dc2626'),
       margin: [0, 0, 0, 8],
     });
   }

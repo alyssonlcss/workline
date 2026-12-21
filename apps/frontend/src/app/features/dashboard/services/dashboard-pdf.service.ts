@@ -7,7 +7,7 @@ import { TimelineSegment, buildTimelineSegments, extractTime, parseDt, tlFlexGro
 import { computeKpiBarWidthPct, computeKpiMetaLinePct, getKpiDescription, getKpiVisualMeta } from '../../../shared/utils/kpi-descriptions.util';
 import { buildAnalyticTrendChartPdfBlock } from './analytic-pdf-chart.builder';
 import { buildActionPlansPdfBlocks, buildEventualTeamsPdfBlock, buildOperationalScorecardPdfTable, buildTaskTimeDrilldownPdfBlocks } from './action-plan-pdf.builder';
-import { buildTmrSecundarioDrilldownPdfBlocks } from './tmr-secundario-pdf.builder';
+import { buildRoundedBox, buildTmrSecundarioDrilldownPdfBlocks } from './tmr-secundario-pdf.builder';
 import * as pdfMakeModule from 'pdfmake/build/pdfmake';
 import * as pdfFontsModule from 'pdfmake/build/vfs_fonts';
 const pdfMake: any = (pdfMakeModule as any).default ?? pdfMakeModule;
@@ -148,8 +148,8 @@ export class DashboardPdfService {
 
     // 1. Larguras proporcionais puras (mesma lógica do flex-grow da web).
     const CHAR_W = 3.8;   // pt/char estimado para Roboto bold 5.5pt (aumentado para evitar quebras)
-    const TOTAL_W = 500;  // Largura ideal da timeline
-    const MAX_PAGE_W = 535; // Largura máxima absoluta da página A4 (595 - 60 de margens)
+    const TOTAL_W = 495;  // Largura ideal da timeline dentro do card arredondado (535pt)
+    const MAX_PAGE_W = 510; // Largura máxima segura dentro do card arredondado (535pt)
     const grows = segs.map(s => tlFlexGrow(s.durationMin));
     const totalGrow = grows.reduce((a, b) => a + b, 0);
     const rawWidths = grows.map(g => (g / totalGrow) * TOTAL_W);
@@ -953,8 +953,8 @@ export class DashboardPdfService {
         };
       };
 
-      const cardDivider = (): any => ({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 0.8, lineColor: '#cbd5e1' }], margin: [0, 4, 0, 4] });
-      const orderDivider = (): any => ({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 0.5, lineColor: '#e2e8f0' }], margin: [0, 3, 0, 3] });
+      const wrapTeamCard = (hdr: any, items: any[], barColor: string): any => ({ ...buildRoundedBox([hdr, ...items], 535, '#ffffff', barColor === BLUE ? '#bfdbfe' : '#fecdd3', 7, barColor), margin: [0, 4, 0, 6] });
+      const orderDivider = (): any => ({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: 512, y2: 0, lineWidth: 0.5, lineColor: '#e2e8f0' }], margin: [0, 3, 0, 3] });
 
       const indentBlock = (items: any[], color: string, indent = 8): any => ({
         table: {
@@ -1082,13 +1082,8 @@ export class DashboardPdfService {
             });
           }
           const osDiaBarColor = isAbove(kpi, analysis.osDiaValue) ? BLUE : RED;
-          const osDiaHdr = cardHeader(analysis.team, `${fmt(analysis.osDiaValue)} OS/Dia`, !isAbove(kpi, analysis.osDiaValue));
-          const osDiaBlock = indentBlock(teamItems, osDiaBarColor, 8);
-          if (analysisIdx === 0 && osDiaDrillHead) {
-            content.push({ stack: [osDiaDrillHead, osDiaHdr, osDiaBlock] });
-          } else {
-            content.push({ stack: [cardDivider(), osDiaHdr, osDiaBlock] });
-          }
+          const osDiaCard = wrapTeamCard(cardHeader(analysis.team, `${fmt(analysis.osDiaValue)} OS/Dia`, !isAbove(kpi, analysis.osDiaValue)), teamItems, osDiaBarColor);
+          content.push(analysisIdx === 0 && osDiaDrillHead ? { stack: [osDiaDrillHead, osDiaCard] } : osDiaCard);
         });
       }
 
@@ -1167,13 +1162,8 @@ export class DashboardPdfService {
           if (analysis.summary?.countTempoPadraoVazio > 0) {
             teamItems.push({ text: `Equipe penalizada por ausência de Tempo Padrão: ${analysis.summary.countTempoPadraoVazio} ordem(ns) sem tempo padrão.${analysis.simulatedEficiencia != null ? ` Simulação com TR médio global: ${analysis.simulatedEficiencia?.toFixed(1)}% vs. atual ${analysis.eficienciaValue}%.` : ''}`, fontSize: 7, color: RED, margin: [0, 3, 0, 2] });
           }
-          const efHdr = cardHeader(analysis.team, `${analysis.eficienciaValue}% efic.`, !isTop);
-          const efBlock = indentBlock(teamItems, teamBarColor, 8);
-          if (analysisIdx === 0 && efDrillHead) {
-            content.push({ stack: [efDrillHead, efHdr, efBlock] });
-          } else {
-            content.push({ stack: [cardDivider(), efHdr, efBlock] });
-          }
+          const efCard = wrapTeamCard(cardHeader(analysis.team, `${analysis.eficienciaValue}% efic.`, !isTop), teamItems, teamBarColor);
+          content.push(analysisIdx === 0 && efDrillHead ? { stack: [efDrillHead, efCard] } : efCard);
         });
       }
 
@@ -1267,13 +1257,8 @@ export class DashboardPdfService {
             });
           }
           const utilizacaoBarColor = (analysis.utilizacaoValue ?? 0) >= (analysis.metaTarget ?? 0) ? BLUE : RED;
-          const utilHdr = cardHeader(analysis.team, `Gap ${analysis.gap?.toFixed(1)}%`, true);
-          const utilBlock = indentBlock(teamItems, utilizacaoBarColor, 8);
-          if (analysisIdx === 0 && utilDrillHead) {
-            content.push({ stack: [utilDrillHead, utilHdr, utilBlock] });
-          } else {
-            content.push({ stack: [cardDivider(), utilHdr, utilBlock] });
-          }
+          const utilCard = wrapTeamCard(cardHeader(analysis.team, `Gap ${analysis.gap?.toFixed(1)}%`, true), teamItems, utilizacaoBarColor);
+          content.push(analysisIdx === 0 && utilDrillHead ? { stack: [utilDrillHead, utilCard] } : utilCard);
         });
       }
 
@@ -1335,13 +1320,8 @@ export class DashboardPdfService {
             });
           }
           const tmeBarColor = (analysis.gap ?? 1) <= 0 ? BLUE : RED;
-          const tmeHdr = cardHeader(analysis.team, `${analysis.gap > 0 ? '+' : ''}${analysis.gap?.toFixed(0)} min s/meta`, true);
-          const tmeBlock = indentBlock(teamItems, tmeBarColor, 8);
-          if (analysisIdx === 0 && tmeDrillHead) {
-            content.push({ stack: [tmeDrillHead, tmeHdr, tmeBlock] });
-          } else {
-            content.push({ stack: [cardDivider(), tmeHdr, tmeBlock] });
-          }
+          const tmeCard = wrapTeamCard(cardHeader(analysis.team, `${analysis.gap > 0 ? '+' : ''}${analysis.gap?.toFixed(0)} min s/meta`, true), teamItems, tmeBarColor);
+          content.push(analysisIdx === 0 && tmeDrillHead ? { stack: [tmeDrillHead, tmeCard] } : tmeCard);
         });
       }
 
@@ -1398,13 +1378,8 @@ export class DashboardPdfService {
             if (evIdx < evArr.length - 1) teamItems.push(orderDivider());
           });
           const loginBarColor = (analysis.gap ?? 1) <= 0 ? BLUE : RED;
-          const loginHdr = cardHeader(analysis.team, `${analysis.gap > 0 ? '+' : ''}${analysis.gap?.toFixed(0)} min s/meta`, true);
-          const loginBlock = indentBlock(teamItems, loginBarColor, 8);
-          if (analysisIdx === 0 && loginDrillHead) {
-            content.push({ stack: [loginDrillHead, loginHdr, loginBlock] });
-          } else {
-            content.push({ stack: [cardDivider(), loginHdr, loginBlock] });
-          }
+          const loginCard = wrapTeamCard(cardHeader(analysis.team, `${analysis.gap > 0 ? '+' : ''}${analysis.gap?.toFixed(0)} min s/meta`, true), teamItems, loginBarColor);
+          content.push(analysisIdx === 0 && loginDrillHead ? { stack: [loginDrillHead, loginCard] } : loginCard);
         });
       }
 
@@ -1465,13 +1440,8 @@ export class DashboardPdfService {
             if (evIdx < evArr.length - 1) teamItems.push(orderDivider());
           });
           const deslocBarColor = (analysis.gap ?? 1) <= 0 ? BLUE : RED;
-          const deslocHdr = cardHeader(analysis.team, `${analysis.gap > 0 ? '+' : ''}${analysis.gap?.toFixed(0)} min s/meta`, true);
-          const deslocBlock = indentBlock(teamItems, deslocBarColor, 8);
-          if (analysisIdx === 0 && deslocDrillHead) {
-            content.push({ stack: [deslocDrillHead, deslocHdr, deslocBlock] });
-          } else {
-            content.push({ stack: [cardDivider(), deslocHdr, deslocBlock] });
-          }
+          const deslocCard = wrapTeamCard(cardHeader(analysis.team, `${analysis.gap > 0 ? '+' : ''}${analysis.gap?.toFixed(0)} min s/meta`, true), teamItems, deslocBarColor);
+          content.push(analysisIdx === 0 && deslocDrillHead ? { stack: [deslocDrillHead, deslocCard] } : deslocCard);
         });
       }
 
@@ -1528,13 +1498,8 @@ export class DashboardPdfService {
             if (evIdx < evArr.length - 1) teamItems.push(orderDivider());
           });
           const retornoBarColor = (analysis.gap ?? 1) <= 0 ? BLUE : RED;
-          const retornoHdr = cardHeader(analysis.team, `${analysis.gap > 0 ? '+' : ''}${analysis.gap?.toFixed(0)} min s/meta`, true);
-          const retornoBlock = indentBlock(teamItems, retornoBarColor, 8);
-          if (analysisIdx === 0 && retornoDrillHead) {
-            content.push({ stack: [retornoDrillHead, retornoHdr, retornoBlock] });
-          } else {
-            content.push({ stack: [cardDivider(), retornoHdr, retornoBlock] });
-          }
+          const retornoCard = wrapTeamCard(cardHeader(analysis.team, `${analysis.gap > 0 ? '+' : ''}${analysis.gap?.toFixed(0)} min s/meta`, true), teamItems, retornoBarColor);
+          content.push(analysisIdx === 0 && retornoDrillHead ? { stack: [retornoDrillHead, retornoCard] } : retornoCard);
         });
       }
       if (kpi.kpi === 'TaskTime' && kpi.taskTimeAnalysis?.length) { content.push(...buildTaskTimeDrilldownPdfBlocks(kpi.taskTimeAnalysis, fmt, { red: RED, blue: BLUE, gray: GRAY, dark: DARK, muted: MUTED, bg: BG })); }

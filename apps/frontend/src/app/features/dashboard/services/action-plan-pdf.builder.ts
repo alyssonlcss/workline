@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 // Software proprietário e confidencial. Uso não autorizado é proibido.
 import type { EventualTeamSummary, ReportActionPlan, TaskTimeTeamAnalysis, TeamKpiScorecard } from '../../../core/api/scanner-api.service';
+import { buildRoundedBox } from './tmr-secundario-pdf.builder';
 
 export interface PdfThemeColors {
   red: string;
@@ -54,7 +55,7 @@ export function buildTaskTimeDrilldownPdfBlocks(
       : '';
 
     blocks.push({
-      stack: [
+      ...buildRoundedBox([
         {
           text: [
             { text: a.team, bold: true, fontSize: 8.5, color: c.dark },
@@ -92,9 +93,8 @@ export function buildTaskTimeDrilldownPdfBlocks(
           color: c.gray,
           italics: true,
         },
-      ],
+      ], 535, '#ffffff', '#fecdd3', 7, '#dc2626', true),
       margin: [0, 0, 0, 8],
-      unbreakable: true,
     });
   }
   return blocks;
@@ -140,23 +140,24 @@ export function buildOperationalScorecardPdfTable(
     ['Score', '100p', ...scorecard.map((r) => fmt(r.score, 1))],
     ['Dias', ...scorecard.map((r) => `${r.diasTrabalhados ?? '–'}`)],
     ['OS/Dia', '4,4·15p', ...scorecard.map((r) => fmt(r.kpis.osDia, 1))],
-    ['Efic.', '100%·10p', ...scorecard.map((r) => (r.kpis.eficiencia != null ? `${fmt(r.kpis.eficiencia, 0)}%` : '–'))],
-    ['Util.', '85%·10p', ...scorecard.map((r) => (r.kpis.utilizacao != null ? `${fmt(r.kpis.utilizacao, 0)}%` : '–'))],
-    ['TaskT.', '50%·15p', ...scorecard.map((r) => (r.kpis.taskTime != null ? `${fmt(r.kpis.taskTime, 1)}%` : '–'))],
-    ['TMR Sec', '50m·15p', ...scorecard.map((r) => fmt(r.kpis.tmrSecundario, 1))],
-    ['TME', '20m·10p', ...scorecard.map((r) => fmt(r.kpis.tmeImp, 0))],
-    ['Login', '8m·10p', ...scorecard.map((r) => fmt(r.kpis.primeiroLogin, 0))],
-    ['Desloc', '25m·10p', ...scorecard.map((r) => fmt(r.kpis.primeiroDesloc, 0))],
-    ['Ret.', '40m·5p', ...scorecard.map((r) => fmt(r.kpis.retornoBase, 0))],
+    ['Eficiência', '100%·10p', ...scorecard.map((r) => (r.kpis.eficiencia != null ? `${fmt(r.kpis.eficiencia, 0)}%` : '–'))],
+    ['Utilização', '85%·10p', ...scorecard.map((r) => (r.kpis.utilizacao != null ? `${fmt(r.kpis.utilizacao, 0)}%` : '–'))],
+    ['TaskTime', '50%·15p', ...scorecard.map((r) => (r.kpis.taskTime != null ? `${fmt(r.kpis.taskTime, 1)}%` : '–'))],
+    ['TMR Secund.', '50m·15p', ...scorecard.map((r) => fmt(r.kpis.tmrSecundario, 1))],
+    ['TME IMP', '20m·10p', ...scorecard.map((r) => fmt(r.kpis.tmeImp, 0))],
+    ['1º Login', '8m·10p', ...scorecard.map((r) => fmt(r.kpis.primeiroLogin, 0))],
+    ['1º Desloc.', '25m·10p', ...scorecard.map((r) => fmt(r.kpis.primeiroDesloc, 0))],
+    ['Ret. Base', '40m·5p', ...scorecard.map((r) => fmt(r.kpis.retornoBase, 0))],
   ];
 
   const minWidths = colTextSamples.map((samples, idx) => {
     const maxLen = samples.reduce((mx, s) => Math.max(mx, String(s ?? '').length), 1);
-    const charW = idx === 0 ? 4.2 : 3.65;
-    return Math.max(idx === 1 ? 15 : 18, Math.ceil(maxLen * charW) + (idx === 0 ? 6 : 4));
+    const charW = idx === 0 ? 4.1 : 3.45;
+    return Math.max(idx === 1 ? 14 : 18, Math.ceil(maxLen * charW) + (idx === 0 ? 5 : 3));
   });
 
-  const usablePdfWidth = 515 - colTextSamples.length * 3; // 1.5pt padding cada lado
+  const padX = 0.8;
+  const usablePdfWidth = 535 - colTextSamples.length * (padX * 2); // A4 útil (535pt) - padding mínimo entre colunas
   const rawSum = minWidths.reduce((s, w) => s + w, 0);
   const widths = minWidths.map((w, idx) => {
     if (rawSum <= 0) return 'auto';
@@ -181,14 +182,14 @@ export function buildOperationalScorecardPdfTable(
           hdr('Score', '100p'),
           hdr('Dias'),
           hdr('OS/Dia', '4,4·15p'),
-          hdr('Efic.', '100%·10p'),
-          hdr('Util.', '85%·10p'),
-          hdr('TaskT.', '50%·15p'),
-          hdr('TMR Sec', '50m·15p'),
-          hdr('TME', '20m·10p'),
-          hdr('Login', '8m·10p'),
-          hdr('Desloc', '25m·10p'),
-          hdr('Ret.', '40m·5p'),
+          hdr('Eficiência', '100%·10p'),
+          hdr('Utilização', '85%·10p'),
+          hdr('TaskTime', '50%·15p'),
+          hdr('TMR Secund.', '50m·15p'),
+          hdr('TME IMP', '20m·10p'),
+          hdr('1º Login', '8m·10p'),
+          hdr('1º Desloc.', '25m·10p'),
+          hdr('Ret. Base', '40m·5p'),
         ],
         ...scorecard.map((row) => [
           {
@@ -228,8 +229,8 @@ export function buildOperationalScorecardPdfTable(
       hLineWidth: (i: number) => (i === 1 ? 0.9 : 0.4),
       vLineWidth: () => 0,
       hLineColor: (i: number) => (i === 1 ? '#cbd5e1' : '#e2e8f0'),
-      paddingLeft: () => 1.5,
-      paddingRight: () => 1.5,
+      paddingLeft: () => padX,
+      paddingRight: () => padX,
       paddingTop: () => 1,
       paddingBottom: () => 1,
     },
@@ -271,20 +272,22 @@ export function buildEventualTeamsPdfBlock(
 function buildRoundedCardWrapper(innerStack: any[], cardWidth: number, fillColor: string, borderColor: string): any {
   const r = 7;
   const w = cardWidth;
-  const topSvg = `<svg width="${w}" height="${r}" viewBox="0 0 ${w} ${r}"><path d="M0.5,${r} Q0.5,0.5 ${r},0.5 L${w - r},0.5 Q${w - 0.5},0.5 ${w - 0.5},${r} Z" fill="${fillColor}"/><path d="M0.5,${r} Q0.5,0.5 ${r},0.5 L${w - r},0.5 Q${w - 0.5},0.5 ${w - 0.5},${r}" fill="none" stroke="${borderColor}" stroke-width="0.7"/></svg>`;
-  const botSvg = `<svg width="${w}" height="${r}" viewBox="0 0 ${w} ${r}"><path d="M0.5,0 Q0.5,${r - 0.5} ${r},${r - 0.5} L${w - r},${r - 0.5} Q${w - 0.5},${r - 0.5} ${w - 0.5},0 Z" fill="${fillColor}"/><path d="M0.5,0 Q0.5,${r - 0.5} ${r},${r - 0.5} L${w - r},${r - 0.5} Q${w - 0.5},${r - 0.5} ${w - 0.5},0" fill="none" stroke="${borderColor}" stroke-width="0.7"/></svg>`;
+  const bw = 0.7;
+  const h = bw / 2;
+  const topSvg = `<svg width="${w}" height="${r}" viewBox="0 0 ${w} ${r}"><path d="M${h},${r} Q${h},${h} ${r},${h} L${w - r},${h} Q${w - h},${h} ${w - h},${r} Z" fill="${fillColor}"/><path d="M${h},${r} Q${h},${h} ${r},${h} L${w - r},${h} Q${w - h},${h} ${w - h},${r}" fill="none" stroke="${borderColor}" stroke-width="${bw}"/></svg>`;
+  const botSvg = `<svg width="${w}" height="${r}" viewBox="0 0 ${w} ${r}"><path d="M${h},0 Q${h},${r - h} ${r},${r - h} L${w - r},${r - h} Q${w - h},${r - h} ${w - h},0 Z" fill="${fillColor}"/><path d="M${h},0 Q${h},${r - h} ${r},${r - h} L${w - r},${r - h} Q${w - h},${r - h} ${w - h},0" fill="none" stroke="${borderColor}" stroke-width="${bw}"/></svg>`;
 
   return {
     stack: [
       { svg: topSvg, width: w, height: r, margin: [0, 0, 0, -0.5] },
       {
         table: {
-          widths: ['*'],
+          widths: [w - bw * 2],
           body: [[{ stack: innerStack, fillColor, margin: [7, 2, 7, 2] }]],
         },
         layout: {
           hLineWidth: () => 0,
-          vLineWidth: () => 0.7,
+          vLineWidth: () => bw,
           vLineColor: () => borderColor,
           paddingTop: () => 0,
           paddingBottom: () => 0,
@@ -443,7 +446,7 @@ export function buildActionPlansPdfBlocks(
   c: PdfThemeColors,
 ): any[] {
   const blocks: any[] = [];
-  const colWidth = 253; // A4 útil (515pt) = 253 + 9 (gap) + 253
+  const colWidth = 263; // A4 útil (535pt) = 263 + 9 (gap) + 263
 
   for (let i = 0; i < plans.length; i += 2) {
     const leftCard = buildSingleActionPlanCard(plans[i], fmt, c, colWidth);

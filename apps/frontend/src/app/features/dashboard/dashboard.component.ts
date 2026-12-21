@@ -1657,7 +1657,7 @@ type SavedFilterState = {
                       <th class="sc-th">OS/Dia<br><span class="sc-meta">meta 4,4 · 15pt</span></th>
                       <th class="sc-th">Eficiência<br><span class="sc-meta">meta 100% · 10pt</span></th>
                       <th class="sc-th">Utilização<br><span class="sc-meta">meta 85% · 10pt</span></th>
-                      <th class="sc-th">TaskTime<br><span class="sc-meta">meta 50% · 15pt</span></th><th class="sc-th">TMR Sec.<br><span class="sc-meta">meta 50m · 15pt</span></th>
+                      <th class="sc-th">TaskTime<br><span class="sc-meta">meta 50% · 15pt</span></th><th class="sc-th">TMR Secund.<br><span class="sc-meta">meta 50m · 15pt</span></th>
                       <th class="sc-th">TME IMP<br><span class="sc-meta">meta 20 · 10pt</span></th>
                       <th class="sc-th">1º Login<br><span class="sc-meta">meta 8min · 10pt</span></th>
                       <th class="sc-th">1º Desloc.<br><span class="sc-meta">meta 25min · 10pt</span></th>
@@ -3454,7 +3454,8 @@ type SavedFilterState = {
       }
 
       .sc-th {
-        padding: 10px 7px;
+        padding: 9px 5px;
+        white-space: nowrap;
         background: #f5f7fa;
         font-size: 0.67rem;
         font-weight: 700;
@@ -3491,7 +3492,7 @@ type SavedFilterState = {
       }
 
       .sc-td {
-        padding: 8px 7px;
+        padding: 8px 5px;
         border-bottom: 1px solid #f0f2f5;
         color: #2d3748;
         vertical-align: middle;
