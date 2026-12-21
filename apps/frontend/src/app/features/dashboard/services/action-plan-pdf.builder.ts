@@ -12,11 +12,11 @@ export interface PdfThemeColors {
   bg: string;
 }
 
-function ownerBadgeColor(owner: string | undefined): string {
-  if (!owner) return '#c0122d';
-  if (owner.includes('Despacho')) return '#1d4ed8';
-  if (owner.includes('Engenharia') || owner.includes('Backoffice')) return '#6d28d9';
-  return '#c2410c';
+function ownerBadgeStyle(owner: string | undefined): { color: string; bg: string } {
+  if (!owner) return { color: '#c0122d', bg: '#fef2f2' };
+  if (owner.includes('Despacho')) return { color: '#1d4ed8', bg: '#eff6ff' };
+  if (owner.includes('Engenharia') || owner.includes('Backoffice')) return { color: '#6d28d9', bg: '#f5f3ff' };
+  return { color: '#c2410c', bg: '#fff7ed' };
 }
 
 /**
@@ -202,8 +202,174 @@ export function buildEventualTeamsPdfBlock(
   };
 }
 
+function buildRoundedCardWrapper(innerStack: any[], cardWidth: number, fillColor: string, borderColor: string): any {
+  const r = 7;
+  const w = cardWidth;
+  const topSvg = `<svg width="${w}" height="${r}" viewBox="0 0 ${w} ${r}"><path d="M0.5,${r} Q0.5,0.5 ${r},0.5 L${w - r},0.5 Q${w - 0.5},0.5 ${w - 0.5},${r} Z" fill="${fillColor}"/><path d="M0.5,${r} Q0.5,0.5 ${r},0.5 L${w - r},0.5 Q${w - 0.5},0.5 ${w - 0.5},${r}" fill="none" stroke="${borderColor}" stroke-width="0.7"/></svg>`;
+  const botSvg = `<svg width="${w}" height="${r}" viewBox="0 0 ${w} ${r}"><path d="M0.5,0 Q0.5,${r - 0.5} ${r},${r - 0.5} L${w - r},${r - 0.5} Q${w - 0.5},${r - 0.5} ${w - 0.5},0 Z" fill="${fillColor}"/><path d="M0.5,0 Q0.5,${r - 0.5} ${r},${r - 0.5} L${w - r},${r - 0.5} Q${w - 0.5},${r - 0.5} ${w - 0.5},0" fill="none" stroke="${borderColor}" stroke-width="0.7"/></svg>`;
+
+  return {
+    stack: [
+      { svg: topSvg, width: w, height: r, margin: [0, 0, 0, -0.5] },
+      {
+        table: {
+          widths: ['*'],
+          body: [[{ stack: innerStack, fillColor, margin: [7, 2, 7, 2] }]],
+        },
+        layout: {
+          hLineWidth: () => 0,
+          vLineWidth: () => 0.7,
+          vLineColor: () => borderColor,
+          paddingTop: () => 0,
+          paddingBottom: () => 0,
+          paddingLeft: () => 0,
+          paddingRight: () => 0,
+        },
+      },
+      { svg: botSvg, width: w, height: r, margin: [0, -0.5, 0, 0] },
+    ],
+    unbreakable: true,
+  };
+}
+
+function buildSingleActionPlanCard(
+  plan: ReportActionPlan,
+  fmt: (v: number | undefined | null, dec?: number) => string,
+  c: PdfThemeColors,
+  cardWidth: number,
+): any {
+  const innerWidth = cardWidth - 16;
+  const leftTitleRuns: any[] = [{ text: plan.team, bold: true, fontSize: 8.8, color: c.red }];
+  if (plan.rankPosition) {
+    leftTitleRuns.push({ text: `  #${plan.rankPosition}${plan.totalTeams ? '/' + plan.totalTeams : ''} `, bold: true, fontSize: 6.4, color: c.dark, background: '#f1f5f9' });
+  }
+  if (plan.currentScore != null) {
+    leftTitleRuns.push({ text: ' ', fontSize: 6 });
+    leftTitleRuns.push({ text: ` ${fmt(plan.currentScore, 1)}/${fmt(plan.targetScore ?? 100, 0)} pts `, bold: true, fontSize: 6.4, color: '#1d4ed8', background: '#eff6ff' });
+  }
+
+  const headerRow: any = {
+    columns: [
+      { text: leftTitleRuns, width: '*' },
+      ...(plan.potentialGainPts && plan.potentialGainPts > 0
+        ? [{ text: ` +${fmt(plan.potentialGainPts, 1)} pts `, bold: true, fontSize: 6.3, color: '#15803d', background: '#dcfce7', width: 'auto', alignment: 'right' as const }]
+        : []),
+    ],
+    margin: [0, 0, 0, 3],
+  };
+
+  const cardStack: any[] = [headerRow];
+
+  if (plan.primaryBottleneck || plan.trendLabel) {
+    const focusRuns: any[] = [];
+    if (plan.primaryBottleneck) {
+      focusRuns.push({ text: 'Foco: ', bold: true, fontSize: 6.5, color: c.gray });
+      focusRuns.push({ text: plan.primaryBottleneck, bold: true, fontSize: 6.5, color: c.dark });
+    }
+    if (plan.trendLabel) {
+      const cleanTrend = plan.trendLabel.replace(/^[📈📉]\s*/, '');
+      const isUp = plan.trendStatus === 'improving';
+      focusRuns.push({ text: '  ', fontSize: 6 });
+      focusRuns.push({
+        text: ` ${isUp ? '(+) ' : '(-) '}${cleanTrend} `,
+        bold: true,
+        fontSize: 6,
+        color: isUp ? '#15803d' : '#b91c1c',
+        background: isUp ? '#dcfce7' : '#fef2f2',
+      });
+    }
+    cardStack.push({ text: focusRuns, margin: [0, 0, 0, 4] });
+  }
+
+  const intelLines: any[] = [];
+  if (plan.quickWinSummary) {
+    intelLines.push({ text: [{ text: 'Atalho: ', bold: true, color: '#15803d' }, { text: plan.quickWinSummary, color: '#334155' }], fontSize: 6.2, margin: [0, 0, 0, 1] });
+  }
+  if (plan.peerBenchmark) {
+    intelLines.push({ text: [{ text: 'Base: ', bold: true, color: '#1d4ed8' }, { text: plan.peerBenchmark, color: '#334155' }], fontSize: 6.2, margin: [0, 0, 0, 1] });
+  }
+  if (plan.weekdayPattern) {
+    intelLines.push({ text: [{ text: 'Padrao: ', bold: true, color: '#c2410c' }, { text: plan.weekdayPattern, color: '#334155' }], fontSize: 6.2 });
+  }
+  if (intelLines.length > 0) {
+    cardStack.push({
+      table: { widths: ['*'], body: [[{ stack: intelLines, fillColor: '#f8fafc', margin: [5, 3, 5, 3] }]] },
+      layout: { hLineWidth: () => 0.4, vLineWidth: () => 0.4, hLineColor: () => '#e2e8f0', vLineColor: () => '#e2e8f0' },
+      margin: [0, 0, 0, 4],
+    });
+  }
+
+  cardStack.push({
+    canvas: [{ type: 'line', x1: 0, y1: 0, x2: innerWidth, y2: 0, lineWidth: 0.5, lineColor: '#f3d0d6' }],
+    margin: [0, 0, 0, 4],
+  });
+
+  if (plan.items && plan.items.length > 0) {
+    plan.items.forEach((item, idx) => {
+      const isCrit = item.severity === 'critico';
+      const leftBorderColor = isCrit ? '#c0122d' : '#d97706';
+      const itemFill = isCrit ? '#fff5f6' : '#ffffff';
+      const ownerStyle = ownerBadgeStyle(item.owner);
+
+      const metaRuns: any[] = [
+        { text: ` ${item.priority}o `, bold: true, fontSize: 6.1, color: '#b91c3a', background: '#fee2e2' },
+        { text: ` ${item.title} `, bold: true, fontSize: 6.8, color: c.dark },
+        { text: ` ${item.owner} `, bold: true, fontSize: 5.9, color: ownerStyle.color, background: ownerStyle.bg },
+      ];
+      if (item.pointsLost > 0) {
+        metaRuns.push({ text: `  -${fmt(item.pointsLost, 1)}pt`, bold: true, fontSize: 6, color: '#b91c3a' });
+      }
+
+      const actionBox: any = {
+        table: {
+          widths: ['*'],
+          body: [[{
+            text: [{ text: '-> Acao: ', bold: true, color: '#0f172a' }, { text: item.action, color: '#1e293b' }],
+            fontSize: 6.2,
+            fillColor: '#f1f5f9',
+            margin: [4, 2.5, 4, 2.5],
+          }]],
+        },
+        layout: 'noBorders',
+        margin: [0, 2, 0, 0],
+      };
+
+      cardStack.push({
+        table: {
+          widths: ['*'],
+          body: [[{
+            stack: [
+              { text: metaRuns, margin: [0, 0, 0, 2] },
+              {
+                text: [{ text: 'Diag.: ', bold: true, color: c.dark }, { text: item.diagnosis, color: '#334155' }],
+                fontSize: 6.2,
+                lineHeight: 1.2,
+              },
+              actionBox,
+            ],
+            fillColor: itemFill,
+            margin: [5, 3.5, 5, 3.5],
+          }]],
+        },
+        layout: {
+          hLineWidth: () => 0.4,
+          vLineWidth: (i: number) => (i === 0 ? 2.4 : 0.4),
+          hLineColor: () => '#e2d9d5',
+          vLineColor: (i: number) => (i === 0 ? leftBorderColor : '#e2d9d5'),
+        },
+        margin: [0, idx === 0 ? 0 : 4, 0, 0],
+      });
+    });
+  } else {
+    plan.issues.forEach((iss) => cardStack.push({ text: `! ${iss}`, fontSize: 6.5, color: c.red, margin: [0, 0, 0, 1.5] }));
+    plan.recommendations.forEach((rec) => cardStack.push({ text: `> ${rec}`, fontSize: 6.3, color: c.dark, margin: [3, 0, 0, 1.5] }));
+  }
+
+  return buildRoundedCardWrapper(cardStack, cardWidth, '#fffcfc', '#f3c6ce');
+}
+
 /**
- * Monta os cards inteligentes de Plano de Ação por Equipe no PDF (espelhando 100% a Web).
+ * Monta os cards inteligentes de Plano de Ação por Equipe no PDF em grid 2 colunas com cantos arredondados.
  */
 export function buildActionPlansPdfBlocks(
   plans: ReportActionPlan[],
@@ -211,107 +377,21 @@ export function buildActionPlansPdfBlocks(
   c: PdfThemeColors,
 ): any[] {
   const blocks: any[] = [];
+  const colWidth = 253; // A4 útil (515pt) = 253 + 9 (gap) + 253
 
-  for (const plan of plans) {
-    const headerBadges: any[] = [{ text: plan.team, bold: true, fontSize: 9.5, color: c.red }];
-    if (plan.rankPosition) {
-      headerBadges.push({ text: `   #${plan.rankPosition}${plan.totalTeams ? '/' + plan.totalTeams : ''}`, bold: true, fontSize: 7.5, color: c.gray });
-    }
-    if (plan.currentScore != null) {
-      headerBadges.push({ text: `   •   Score: ${fmt(plan.currentScore, 1)} / ${fmt(plan.targetScore ?? 100, 0)} pts`, bold: true, fontSize: 7.5, color: c.dark });
-    }
-    if (plan.potentialGainPts && plan.potentialGainPts > 0) {
-      headerBadges.push({ text: `   (+${fmt(plan.potentialGainPts, 1)} pts até a meta)`, bold: true, fontSize: 7.5, color: '#15803d' });
-    }
-
-    const cardStack: any[] = [{ text: headerBadges, margin: [0, 0, 0, 2] }];
-
-    if (plan.primaryBottleneck) {
-      cardStack.push({
-        text: [
-          { text: 'Foco Principal: ', bold: true, fontSize: 7, color: c.gray },
-          { text: plan.primaryBottleneck, bold: true, fontSize: 7, color: c.dark },
-          ...(plan.trendLabel ? [{ text: `   •   ${plan.trendLabel.replace(/^[📈📉]\s*/, '')}`, bold: true, fontSize: 6.8, color: plan.trendStatus === 'improving' ? '#15803d' : c.red }] : []),
-        ],
-        margin: [0, 0, 0, 3],
-      });
-    }
-    if (plan.quickWinSummary) {
-      cardStack.push({
-        text: [{ text: 'Atalho 100 pts: ', bold: true, color: '#15803d' }, { text: plan.quickWinSummary, color: c.dark }],
-        fontSize: 6.7,
-        margin: [0, 0, 0, 1.5],
-      });
-    }
-    if (plan.peerBenchmark) {
-      cardStack.push({
-        text: [{ text: 'Referencia da Base: ', bold: true, color: c.blue }, { text: plan.peerBenchmark, color: c.dark }],
-        fontSize: 6.7,
-        margin: [0, 0, 0, 1.5],
-      });
-    }
-    if (plan.weekdayPattern) {
-      cardStack.push({
-        text: [{ text: 'Padrao Semanal: ', bold: true, color: '#c2410c' }, { text: plan.weekdayPattern, color: c.dark }],
-        fontSize: 6.7,
-        margin: [0, 0, 0, 4],
-      });
-    }
-
-    if (plan.items && plan.items.length > 0) {
-      plan.items.forEach((item, idx) => {
-        const ownerColor = ownerBadgeColor(item.owner);
-        const metaLine: any[] = [
-          { text: `${item.priority}. ${item.title}`, bold: true, fontSize: 7.8, color: c.dark },
-          { text: `   [${item.owner}]`, bold: true, fontSize: 6.8, color: ownerColor },
-        ];
-        if (item.recurrence) {
-          metaLine.push({ text: `   • ${item.recurrence}`, fontSize: 6.6, color: c.gray });
-        }
-        if (item.pointsLost > 0) {
-          metaLine.push({ text: `   • -${fmt(item.pointsLost, 1)} pts (${item.impactKpis.join(', ')})`, bold: true, fontSize: 6.6, color: c.red });
-        }
-
-        cardStack.push({
-          stack: [
-            { text: metaLine, margin: [0, idx === 0 ? 0 : 4, 0, 1.5] },
-            {
-              text: [
-                { text: 'Diagnóstico: ', bold: true, color: c.red },
-                { text: item.diagnosis, color: c.dark },
-              ],
-              fontSize: 7,
-              margin: [6, 0, 0, 1.5],
-            },
-            {
-              text: [
-                { text: 'Ação / Meta: ', bold: true, color: ownerColor },
-                { text: item.action, color: c.dark },
-              ],
-              fontSize: 7,
-              margin: [6, 0, 0, 2],
-            },
-          ],
-        });
-      });
-    } else {
-      plan.issues.forEach((iss) => cardStack.push({ text: `! ${iss}`, fontSize: 7.3, color: c.red, margin: [0, 0, 0, 2] }));
-      plan.recommendations.forEach((rec) => cardStack.push({ text: `> ${rec}`, fontSize: 7, color: c.dark, margin: [4, 0, 0, 2] }));
-    }
+  for (let i = 0; i < plans.length; i += 2) {
+    const leftCard = buildSingleActionPlanCard(plans[i], fmt, c, colWidth);
+    const rightCard = plans[i + 1]
+      ? buildSingleActionPlanCard(plans[i + 1], fmt, c, colWidth)
+      : { text: '', width: colWidth };
 
     blocks.push({
-      table: {
-        widths: ['*'],
-        body: [[{ stack: cardStack, fillColor: '#fff8f8', margin: [8, 6, 8, 6] }]],
-      },
-      layout: {
-        hLineWidth: () => 0.6,
-        vLineWidth: () => 0.6,
-        hLineColor: () => '#fecdd3',
-        vLineColor: () => '#fecdd3',
-      },
+      columns: [
+        { ...leftCard, width: colWidth },
+        { ...rightCard, width: colWidth },
+      ],
+      columnGap: 9,
       margin: [0, 0, 0, 8],
-      unbreakable: true,
     });
   }
 
