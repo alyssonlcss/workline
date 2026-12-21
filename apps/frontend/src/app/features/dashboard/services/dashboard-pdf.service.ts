@@ -4,7 +4,7 @@ import { IncidencePdfFormatter } from '../utils/incidence-pdf-formatter.util';
 import { Injectable } from '@angular/core';
 import type { GeneratedReport, ReportKpiInsight } from '../../../core/api/scanner-api.service';
 import { TimelineSegment, buildTimelineSegments, extractTime, parseDt, tlFlexGrow, getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
-import { getKpiDescription, getKpiVisualMeta } from '../../../shared/utils/kpi-descriptions.util';
+import { computeKpiBarWidthPct, computeKpiMetaLinePct, getKpiDescription, getKpiVisualMeta } from '../../../shared/utils/kpi-descriptions.util';
 import { buildAnalyticTrendChartPdfBlock } from './analytic-pdf-chart.builder';
 import { buildActionPlansPdfBlocks, buildEventualTeamsPdfBlock, buildOperationalScorecardPdfTable, buildTaskTimeDrilldownPdfBlocks } from './action-plan-pdf.builder';
 import { buildTmrSecundarioDrilldownPdfBlocks } from './tmr-secundario-pdf.builder';
@@ -535,19 +535,8 @@ export class DashboardPdfService {
   buildPdfDocDef(section: PdfSection, helpers: PdfHelpers, expandedKeys?: Set<string>): any {
     const { report, title, subtitle, dateRangeLabel } = section;
 
-    const barPct = (value: number, kpi: ReportKpiInsight): number => {
-      const cfg = kpi.chartConfig;
-      if (!cfg || !Number.isFinite(value)) return 2;
-      const pct = cfg.direction === 'h'
-        ? (value - cfg.worst) / (cfg.best - cfg.worst) * 100
-        : (cfg.worst - value) / (cfg.worst - cfg.best) * 100;
-      return Math.max(2, Math.min(100, pct));
-    };
-
-    const metaLinePct = (kpi: ReportKpiInsight): number => {
-      const cfg = kpi.chartConfig;
-      return cfg ? barPct(cfg.meta, kpi) : 50;
-    };
+    const barPct = (value: number, kpi: ReportKpiInsight): number => computeKpiBarWidthPct(value, kpi);
+    const metaLinePct = (kpi: ReportKpiInsight): number => computeKpiMetaLinePct(kpi.metaTarget, kpi);
 
     const isAbove = (kpi: { kpi: string; direction: string; metaTarget: number }, value: number): boolean =>
       kpi.direction === 'higher-is-better' ? value >= kpi.metaTarget : value <= kpi.metaTarget;
@@ -655,8 +644,9 @@ export class DashboardPdfService {
             { text: dirUp ? '(+) Maior e melhor' : '(-) Menor e melhor', fontSize: 7.5, bold: true, color: dirUp ? '#15803d' : RED },
             { text: `Meta: ${fmt(kpi.metaTarget, dec)}${suffix}   Media: ${fmt(kpi.average, dec)}${suffix}${weightText}`, fontSize: 7.5, color: GRAY },
           ],
-          margin: [0, 0, 0, 10],
+          margin: [0, 0, 0, dirUp ? 10 : 4],
         },
+        ...(!dirUp ? [{ text: `Escala natural: barra curta (esquerda da linha) = dentro da meta (<= ${fmt(kpi.metaTarget, dec)}${suffix})  |  barra longa (ultrapassa a linha) = acima da meta`, fontSize: 6.6, color: MUTED, italics: true, margin: [0, 0, 0, 6] }] : []),
       ];
 
       let _prevGroup = '';

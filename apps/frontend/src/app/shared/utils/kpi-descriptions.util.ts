@@ -126,3 +126,51 @@ export function formatKpiValue(value: number | null | undefined, kpiName: string
   const formatted = value.toFixed(dec).replace('.', ',');
   return `${formatted}${meta?.unit ?? ''}`;
 }
+
+export interface KpiBarScaleInput {
+  direction?: string;
+  metaTarget?: number;
+  average?: number;
+  topTeams?: Array<{ value: number }>;
+  opportunityTeams?: Array<{ value: number }>;
+  chartConfig?: { worst: number; best: number; direction: 'h' | 'l'; meta?: number };
+}
+
+function getLowerIsBetterScaleMax(kpi: KpiBarScaleInput): number {
+  const cfg = kpi.chartConfig;
+  const meta = cfg?.meta ?? kpi.metaTarget ?? 0;
+  const worst = cfg?.worst ?? meta * 1.4;
+  const vals = [
+    worst,
+    meta * 1.35,
+    kpi.average ?? 0,
+    ...(kpi.topTeams ?? []).map((t) => t.value),
+    ...(kpi.opportunityTeams ?? []).map((t) => t.value),
+  ].filter((v) => Number.isFinite(v) && v >= 0);
+  const peak = vals.length > 0 ? Math.max(...vals) : 100;
+  return Math.max(peak * 1.08, 1);
+}
+
+/**
+ * Calcula largura da barra (2..100%) com leitura intuitiva:
+ * - Maior é melhor ('h'): escala worst -> best (barra longa = melhor).
+ * - Menor é melhor ('l'): escala natural 0 -> max (barra curta antes da linha da Meta = melhor;
+ *   barra longa ultrapassando a Meta = pior).
+ */
+export function computeKpiBarWidthPct(value: number, kpi?: KpiBarScaleInput): number {
+  const cfg = kpi?.chartConfig;
+  if (!cfg || !Number.isFinite(value)) return 2;
+  if (cfg.direction === 'l') {
+    const maxScale = getLowerIsBetterScaleMax(kpi);
+    const pct = (Math.max(0, value) / maxScale) * 100;
+    return Math.max(2, Math.min(100, pct));
+  }
+  const span = cfg.best - cfg.worst;
+  const pct = span !== 0 ? ((value - cfg.worst) / span) * 100 : 50;
+  return Math.max(2, Math.min(100, pct));
+}
+
+export function computeKpiMetaLinePct(metaTarget: number, kpi?: KpiBarScaleInput): number {
+  const target = kpi?.chartConfig?.meta ?? metaTarget;
+  return computeKpiBarWidthPct(target, kpi);
+}

@@ -3,7 +3,7 @@
 import { CommonModule } from '@angular/common';
 import { buildTimelineSegments, getEvidenceColor } from '../../shared/utils/timeline-segment.utils';
 import { haversineDistance } from '../../shared/utils/dashboard-presentation.utils';
-import { formatKpiValue, getKpiDescription, getKpiVisualMeta } from '../../shared/utils/kpi-descriptions.util';
+import { computeKpiBarWidthPct, computeKpiMetaLinePct, formatKpiValue, getKpiDescription, getKpiVisualMeta } from '../../shared/utils/kpi-descriptions.util';
 import { IncidencePdfFormatter } from './utils/incidence-pdf-formatter.util';
 import { TimelineVisualComponent } from '../../shared/components/timeline-visual/timeline-visual.component';
 import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
@@ -810,6 +810,7 @@ type SavedFilterState = {
                   </div>
                 </div>
                 <div class="kpi-chart-block">
+                  <div class="kpi-scale-hint" *ngIf="kpi.direction !== 'higher-is-better'" style="font-size:10.5px;color:#64748b;margin-bottom:6px;display:flex;justify-content:space-between"><span>✓ Barra curta (à esquerda da linha) = dentro da meta (≤ {{ fmtKpiVal(kpi.metaTarget, kpi.kpi) }})</span><span>⚠ Barra longa (ultrapassa a linha) = acima da meta →</span></div>
                   <div class="kpi-chart-group-label kpi-group-good" *ngIf="kpi.topTeams.length > 0">🏆 Top Performers</div>
                   <div class="kpi-cr kpi-cr--good" *ngFor="let t of kpi.topTeams; let i = index">
                     <span class="kpi-cr-pos">{{ i + 1 }}</span>
@@ -5965,21 +5966,11 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     }
   }
 
-  protected barWidthPct(value: number, kpiName: string, kpi?: { chartConfig?: { worst: number; best: number; direction: 'h' | 'l' } }): number {
-    const cfg = kpi?.chartConfig;
-    if (!cfg || !Number.isFinite(value)) return 0;
-    const pct = cfg.direction === 'h'
-      ? (value - cfg.worst) / (cfg.best - cfg.worst) * 100
-      : (cfg.worst - value) / (cfg.worst - cfg.best) * 100;
-    return Math.max(2, Math.min(100, pct));
-  }
-
+  protected barWidthPct(value: number, _kpiName: string, kpi?: any): number { return computeKpiBarWidthPct(value, kpi); }
   protected kpiDescription(kpiName: string): string { return getKpiDescription(kpiName); }
   protected kpiWeight(kpiName: string) { return getKpiVisualMeta(kpiName); }
   protected fmtKpiVal(value: number | null | undefined, kpiName: string): string { return formatKpiValue(value, kpiName); }
-  protected kpiMetaPct(kpiName: string, metaTarget: number, kpi?: { chartConfig?: { worst: number; best: number; direction: 'h' | 'l' } }): number {
-    return this.barWidthPct(metaTarget, kpiName, kpi);
-  }
+  protected kpiMetaPct(_kpiName: string, metaTarget: number, kpi?: any): number { return computeKpiMetaLinePct(metaTarget, kpi); }
 
   protected exportPdf(): void {
     this.openExportModal();
