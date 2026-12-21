@@ -38,6 +38,8 @@ import { DashboardChartService } from './services/dashboard-chart.service';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { TocNavComponent } from '../../shared/toc/toc-nav.component';
 import { DisplayOptionsDropdownComponent, AnalyticDisplayOptions } from './components/display-options-dropdown.component';
+import { OperationalDisplayOptionsDropdownComponent, OperationalDisplayOptions, createDefaultOperationalDisplayOptions } from './components/operational-display-options-dropdown.component';
+import { filterDayOrdersByMode, isOperationalKpiVisible } from '../../shared/utils/operational-display-filter.util';
 import { TmrSecundarioDetailComponent } from './components/tmr-secundario-detail.component';
 import { buildExcessiveImpWarningLegend, buildRecurrentWarningLegend, formatExcessiveImpTeamBlock, formatRecurrentDesvioLines } from './services/warning-message-formatter.helper';
 import { ChartHoverPoint, computeChartTooltipLayout } from './services/analytic-team-trends.helper';
@@ -212,7 +214,7 @@ type SavedFilterState = {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, TocNavComponent, TimelineVisualComponent, DisplayOptionsDropdownComponent, TmrSecundarioDetailComponent],
+  imports: [CommonModule, TocNavComponent, TimelineVisualComponent, DisplayOptionsDropdownComponent, OperationalDisplayOptionsDropdownComponent, TmrSecundarioDetailComponent],
   template: `
     <main class="shell">
       <!-- Incidencias Loading Banner -->
@@ -485,6 +487,7 @@ type SavedFilterState = {
                 <button class="rpt-export-btn" (click)="openExportModal()">Exportar PDF</button>
                 <button class="rpt-export-btn rpt-export-btn-blue" (click)="openWarningModal()">Enviar Aviso</button>
                 <app-display-options-dropdown *ngIf="reportType() === 'analitico'" [options]="displayOptions()" (optionsChange)="displayOptions.set($event)" />
+                <app-operational-display-options-dropdown *ngIf="reportType() === 'operacional'" [availableKpis]="availableOperationalKpiNames(report.kpis)" [options]="operationalDisplayOptions()" (optionsChange)="operationalDisplayOptions.set($event)" />
               </div>
             </div>
 
@@ -728,10 +731,8 @@ type SavedFilterState = {
             <ng-container *ngIf="reportType() === 'operacional'">
 
             <!-- TOC Scroll Spy sidebar -->
-            <app-toc-nav [kpis]="report.kpis" />
-
-            <!-- Executive Summary -->
-            <div class="exec-summary anim-el" *ngIf="report.executiveSummary as es">
+            <app-toc-nav [kpis]="visibleOperationalKpis(report.kpis)" />
+            <div class="exec-summary anim-el" *ngIf="operationalDisplayOptions().showExecutiveSummary && report.executiveSummary as es">
 
               <!-- Row 1: stat counters -->
               <div class="exec-stats-row">
@@ -794,7 +795,7 @@ type SavedFilterState = {
 
             <!-- KPI sections with bar charts -->
             <ng-container *ngIf="report.kpis.length > 0">
-              <section class="kpi-section" [id]="'kpi-' + i" *ngFor="let kpi of report.kpis; let i = index">
+              <section class="kpi-section" [id]="'kpi-' + i" *ngFor="let kpi of visibleOperationalKpis(report.kpis); let i = index">
                 <div class="kpi-section-header">
                   <div class="kpi-title-col">
                     <div class="kpi-title-row">
@@ -1643,7 +1644,7 @@ type SavedFilterState = {
             </ng-container>
 
             <!-- Scorecard por Equipe -->
-            <section class="rpt-section anim-el" *ngIf="report.teamScorecard && report.teamScorecard.length > 0">
+            <section class="rpt-section anim-el" *ngIf="operationalDisplayOptions().showScorecard && report.teamScorecard && report.teamScorecard.length > 0">
               <h2 class="rpt-section-title">🏅 Scorecard & Ranking Ponderado por Equipe</h2>
               <p class="rpt-section-desc">Pontuação oficial ponderada (85 pts batendo todas as metas · até 111,2 pts no teto máximo). Verde = meta atingida, vermelho = abaixo da meta.</p>
               <div class="scorecard-scroll-wrap">
@@ -1713,7 +1714,7 @@ type SavedFilterState = {
               </div>
             </section>
             <!-- Plano de Ação -->
-            <section class="rpt-section anim-el" *ngIf="report.specialAnalysis.actionPlan.length > 0">
+            <section class="rpt-section anim-el" *ngIf="operationalDisplayOptions().showActionPlan && report.specialAnalysis.actionPlan.length > 0">
               <h2 class="rpt-section-title">📋 Plano de Ação Inteligente por Equipe</h2>
               <p class="rpt-section-desc">Diagnóstico consolidado por causa raiz (sem repetição), priorizado pelos pontos recuperáveis no Ranking Oficial e endereçado ao responsável direto.</p>
               <div class="rpt-action-grid">
@@ -5631,6 +5632,9 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   }
   protected readonly warningModalOpen = signal(false);
   protected readonly displayOptions = signal<AnalyticDisplayOptions>({ mediaGlobal: true, mediaParceira: false, mediaPropria: false });
+  protected readonly operationalDisplayOptions = signal<OperationalDisplayOptions>(createDefaultOperationalDisplayOptions());
+  protected availableOperationalKpiNames(kpis: GeneratedReport['kpis']): string[] { return (kpis ?? []).map((k) => k.kpi); }
+  protected visibleOperationalKpis(kpis: GeneratedReport['kpis']): GeneratedReport['kpis'] { const opts = this.operationalDisplayOptions(); return (kpis ?? []).filter((k) => isOperationalKpiVisible(k.kpi, opts)); }
   protected readonly hoveredChartPoint = signal<ChartHoverPoint | null>(null);
   protected readonly selectedDriverPerKpi = signal<Record<string, string | null>>({});
   protected readonly warningTeamTypeFilter = signal<'todas' | 'propria' | 'parceira'>('todas');
@@ -6956,6 +6960,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
       retornoAlertBody: (flag: string, ev: any) => this.retornoAlertBody(flag, ev),
       getAlerts: (kpi: string, ev: any) => this.getAlerts(kpi, ev),
       getDynamicIncidenceForOrder: (kpi: string, team: string, ev: any) => this.getDynamicIncidenceForOrder(kpi, team, ev),
+      operationalDisplayOptions: this.operationalDisplayOptions(),
     };
   }
 
@@ -7055,18 +7060,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
         return ocB - ocA;
       });
 
-      let visibleItems: T[] = [];
-      let hiddenItems: T[] = [];
-
-      if (allDates.length === 1 && false /* placeholder for pdf logic if needed */) {
-        visibleItems = allItems;
-      } else {
-        const nonGreenItems = allItems.filter(ev => this.getEvidenceColorHelper(ev) !== 'green');
-        const greenItems = allItems.filter(ev => this.getEvidenceColorHelper(ev) === 'green');
-
-        visibleItems = nonGreenItems.slice(0, 3);
-        hiddenItems = [...nonGreenItems.slice(3), ...greenItems];
-      }
+      const { visibleItems, hiddenItems } = filterDayOrdersByMode(allItems, this.operationalDisplayOptions().osExpansionMode);
 
       return {
         dateRef: d,

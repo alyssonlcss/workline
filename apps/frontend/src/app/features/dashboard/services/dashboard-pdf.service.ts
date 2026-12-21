@@ -8,6 +8,8 @@ import { computeKpiBarWidthPct, computeKpiMetaLinePct, getKpiDescription, getKpi
 import { buildAnalyticTrendChartPdfBlock } from './analytic-pdf-chart.builder';
 import { buildActionPlansPdfBlocks, buildEventualTeamsPdfBlock, buildOperationalScorecardPdfTable, buildTaskTimeDrilldownPdfBlocks } from './action-plan-pdf.builder';
 import { buildRoundedBox, buildTmrSecundarioDrilldownPdfBlocks } from './tmr-secundario-pdf.builder';
+import type { OperationalDisplayOptions, OperationalOsExpansionMode } from '../components/operational-display-options-dropdown.component';
+import { filterDayOrdersByMode, isOperationalKpiVisible } from '../../../shared/utils/operational-display-filter.util';
 import * as pdfMakeModule from 'pdfmake/build/pdfmake';
 import * as pdfFontsModule from 'pdfmake/build/vfs_fonts';
 const pdfMake: any = (pdfMakeModule as any).default ?? pdfMakeModule;
@@ -42,6 +44,7 @@ export interface PdfHelpers {
   retornoAlertBody: (flag: string, ev: { alertTexts?: Record<string, string> }) => string;
   getAlerts: (kpi: string, ev: any) => any[];
     getDynamicIncidenceForOrder?: (kpi: string, team: string, ev: any) => import('../../../core/api/scanner-api.service').EnrichedIncidence | undefined;
+  operationalDisplayOptions?: OperationalDisplayOptions;
 }
 
 export interface SemOsDetail {
@@ -63,38 +66,23 @@ export interface SemOsDetail {
 @Injectable({ providedIn: 'root' })
 export class DashboardPdfService {
 
-  private limitOrdersPerDay(orders: any[], extraOrders: any[], kpiName?: string, team?: string, expandedKeys?: Set<string>): any[] {
+  private limitOrdersPerDay(orders: any[], extraOrders: any[], kpiName?: string, team?: string, expandedKeys?: Set<string>, osMode: OperationalOsExpansionMode = 'default'): any[] {
     const all = [...(orders || []), ...(extraOrders || [])];
     if (all.length === 0) return [];
-    
-    // Group by date_ref
     const groups: { [key: string]: any[] } = {};
-    for (const ev of all) {
-      const d = ev.date_ref || 'unknown';
-      if (!groups[d]) groups[d] = [];
-      groups[d].push(ev);
-    }
-    
-    const dates = Object.keys(groups);
+    for (const ev of all) { const d = ev.date_ref || 'unknown'; if (!groups[d]) groups[d] = []; groups[d].push(ev); }
     const result: any[] = [];
-    
-    for (const d of dates) {
+    for (const d of Object.keys(groups)) {
       const items = groups[d];
+      if (osMode !== 'default') {
+        const { visibleItems } = filterDayOrdersByMode(items, osMode);
+        visibleItems.sort((a, b) => (this.getOciosoTotal(b) || 0) - (this.getOciosoTotal(a) || 0));
+        result.push(...visibleItems);
+        continue;
+      }
       const isExpanded = expandedKeys && kpiName && team && (expandedKeys.has(`${kpiName}|${team}|${d}`) || expandedKeys.has(`${kpiName}|${team}|__extra__`));
-      
-      const validItems = items.filter((ev) => {
-        const color = getEvidenceColor(ev);
-        if (color === 'green') return false;
-        if (isExpanded) return true;
-        return color === 'red';
-      });
-      
-      validItems.sort((a, b) => {
-        const oA = this.getOciosoTotal(a) || 0;
-        const oB = this.getOciosoTotal(b) || 0;
-        return oB - oA;
-      });
-      
+      const validItems = items.filter((ev) => { const color = getEvidenceColor(ev); if (color === 'green') return false; return isExpanded ? true : color === 'red'; });
+      validItems.sort((a, b) => (this.getOciosoTotal(b) || 0) - (this.getOciosoTotal(a) || 0));
       result.push(...validItems);
     }
     return result;
@@ -570,7 +558,9 @@ export class DashboardPdfService {
     const content: any[] = [...cover.filter(Boolean)];
 
     // Executive summary
-    if (es) {
+    const opOpts = helpers.operationalDisplayOptions;
+    const osMode: OperationalOsExpansionMode = opOpts?.osExpansionMode ?? 'default';
+    if (es && opOpts?.showExecutiveSummary !== false) {
       content.push(
         { text: 'Resumo Executivo', style: 'sectionHeader', margin: [0, 0, 0, 10] },
         {
@@ -622,7 +612,7 @@ export class DashboardPdfService {
     }
 
     // KPI sections
-    report.kpis.filter((kpi) => kpi.topTeams.length > 0 || kpi.opportunityTeams.length > 0).forEach((kpi) => {
+    report.kpis.filter((kpi) => isOperationalKpiVisible(kpi.kpi, opOpts) && (kpi.topTeams.length > 0 || kpi.opportunityTeams.length > 0)).forEach((kpi) => {
       const dec = ['OS Dia', 'Eficiência', 'Utilização', 'TaskTime', 'TMR Secundário'].includes(kpi.kpi) ? 1 : 0;
       const dirUp = kpi.direction === 'higher-is-better';
       const suffix = kpi.kpi === 'Eficiência' || kpi.kpi === 'Utilização' || kpi.kpi === 'TaskTime' ? '%' : '';
@@ -1023,7 +1013,7 @@ export class DashboardPdfService {
               ...(analysis.idleAnalysis.horasExtras > 0 ? [`Horas Extras Méd/dia: ${Math.round(analysis.idleAnalysis.horasExtras)} min`] : []),
             ]));
           }
-          const pdfOrders = this.limitOrdersPerDay(analysis.flaggedOrders, analysis.extraFlaggedOrders, kpi.kpi, analysis.team, expandedKeys);
+          const pdfOrders = this.limitOrdersPerDay(analysis.flaggedOrders, analysis.extraFlaggedOrders, kpi.kpi, analysis.team, expandedKeys, osMode);
           if (pdfOrders.length > 0) {
             let lastDateRef = '';
             pdfOrders.forEach((ev: any, evIdx: number, evArr: any[]) => {
@@ -1109,7 +1099,7 @@ export class DashboardPdfService {
               ...(analysis.flags.includes('short_displacement') ? [`TL curto: ${analysis.avgDeslocamentoMin?.toFixed(0)} min (\u2264 ${(analysis.globalAvgDeslocamentoMin * 0.25)?.toFixed(0)} min – 25% global)`] : []),
             ]));
           }
-          const pdfOrders = this.limitOrdersPerDay(analysis.flaggedOrders, analysis.extraFlaggedOrders, kpi.kpi, analysis.team, expandedKeys);
+          const pdfOrders = this.limitOrdersPerDay(analysis.flaggedOrders, analysis.extraFlaggedOrders, kpi.kpi, analysis.team, expandedKeys, osMode);
           if (pdfOrders.length > 0) {
             let lastDateRef = '';
             pdfOrders.forEach((ev: any, evIdx: number, evArr: any[]) => {
@@ -1198,7 +1188,7 @@ export class DashboardPdfService {
               ...(analysis.idleAnalysis.horasExtras > 0 ? [`Horas Extras Méd/dia: ${Math.round(analysis.idleAnalysis.horasExtras)} min`] : []),
             ]));
           }
-          const pdfOrders = this.limitOrdersPerDay(analysis.flaggedOrders, analysis.extraFlaggedOrders, kpi.kpi, analysis.team, expandedKeys);
+          const pdfOrders = this.limitOrdersPerDay(analysis.flaggedOrders, analysis.extraFlaggedOrders, kpi.kpi, analysis.team, expandedKeys, osMode);
           if (pdfOrders.length > 0) {
             let lastDateRef = '';
             pdfOrders.forEach((ev: any, evIdx: number, evArr: any[]) => {
@@ -1277,7 +1267,7 @@ export class DashboardPdfService {
           if (analysis.summary?.countTmeMuitoAlto > 0) chips.push(`TME\u22651.5\u00d7avg: ${analysis.summary.countTmeMuitoAlto}`);
           if (analysis.summary?.countSemDeslocamento > 0) chips.push(`Sem desloc.: ${analysis.summary.countSemDeslocamento}`);
           const teamItems: any[] = [chipRow(chips)];
-          const pdfOrders = this.limitOrdersPerDay(analysis.flaggedOrders, analysis.extraFlaggedOrders, kpi.kpi, analysis.team, expandedKeys);
+          const pdfOrders = this.limitOrdersPerDay(analysis.flaggedOrders, analysis.extraFlaggedOrders, kpi.kpi, analysis.team, expandedKeys, osMode);
           if (pdfOrders.length > 0) {
             let lastDateRef = '';
             pdfOrders.forEach((ev: any, evIdx: number, evArr: any[]) => {
@@ -1508,11 +1498,11 @@ export class DashboardPdfService {
     });
 
     // Scorecard table
-    if (report.teamScorecard.length > 0) {
+    if (opOpts?.showScorecard !== false && report.teamScorecard.length > 0) {
       content.push(
         { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 0.8, lineColor: '#cbd5e1' }], margin: [0, 14, 0, 0] },
         { text: 'Scorecard por Equipe (Ranking Ponderado Oficial)', style: 'sectionHeader', margin: [0, 16, 0, 6] },
-        { text: 'Pontuacao ponderada pela tabela oficial (85 pts na meta / ate 111,2 pts no maximo). Azul = meta atingida, vermelho = abaixo.', fontSize: 7.5, color: GRAY, margin: [0, 0, 0, 8] },
+        { text: 'Pontuacao ponderada pela tabela oficial (100 pts na meta / ate 130 pts no maximo). Azul = meta atingida, vermelho = abaixo.', fontSize: 7.5, color: GRAY, margin: [0, 0, 0, 8] },
         buildOperationalScorecardPdfTable(report.teamScorecard, fmt, th, td, { red: RED, blue: BLUE, gray: GRAY, dark: DARK, muted: MUTED, bg: BG }),
       );
       const evBlock = buildEventualTeamsPdfBlock(report.eventualTeams, report.eligibilityMeta, { red: RED, blue: BLUE, gray: GRAY, dark: DARK, muted: MUTED, bg: BG });
@@ -1565,7 +1555,7 @@ export class DashboardPdfService {
     }
 
     // Action plan
-    if (report.specialAnalysis.actionPlan.length > 0) {
+    if (opOpts?.showActionPlan !== false && report.specialAnalysis.actionPlan.length > 0) {
       content.push(
         { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 0.8, lineColor: '#cbd5e1' }], margin: [0, 14, 0, 0] },
         { text: 'Plano de Acao Inteligente por Equipe', style: 'sectionHeader', margin: [0, 16, 0, 4] },
@@ -1617,7 +1607,9 @@ export class DashboardPdfService {
     const content: any[] = [...cover.filter(Boolean)];
 
     // Executive summary
-    if (es) {
+    const opOpts = helpers.operationalDisplayOptions;
+    const osMode: OperationalOsExpansionMode = opOpts?.osExpansionMode ?? 'default';
+    if (es && opOpts?.showExecutiveSummary !== false) {
       content.push(
         { text: 'Resumo Executivo', style: 'sectionHeader', margin: [0, 0, 0, 10] },
         {

@@ -87,7 +87,7 @@ export function buildTimelineSegments(ev: any, hidePartida: boolean, trimToACami
   
   const intStartTs = ev.inicio_intervalo ? parseDt(ev.inicio_intervalo) : 0;
   const intEndTs = ev.fim_intervalo ? parseDt(ev.fim_intervalo) : 0;
-  if (!prevLibTs || intEndTs > prevLibTs || (intEndTs === 0 && intStartTs > prevLibTs)) {
+  if (ev._keepAdjacentInterval || !prevLibTs || intEndTs > prevLibTs || (intEndTs === 0 && intStartTs > prevLibTs)) {
     addPt('inicio_intervalo', ev.inicio_intervalo, 'Início Intervalo');
     addPt('fim_intervalo', ev.fim_intervalo, 'Fim Intervalo');
   }
@@ -103,13 +103,23 @@ export function buildTimelineSegments(ev: any, hidePartida: boolean, trimToACami
   if (trimToACaminho) {
     const aCaminhoPt = uniquePts.find(p => p.key === 'a_caminho');
     if (aCaminhoPt) {
-      const idx = uniquePts.indexOf(aCaminhoPt);
-      uniquePts.splice(0, idx);
+      let cutStart = uniquePts.indexOf(aCaminhoPt);
+      if (ev._keepAdjacentInterval) {
+        const iniIdx = uniquePts.findIndex(p => p.key === 'inicio_intervalo');
+        if (iniIdx !== -1 && iniIdx < cutStart) cutStart = iniIdx;
+      }
+      uniquePts.splice(0, cutStart);
     }
-    // Also trim everything after 'liberada' so intervals/log-off don't appear
     const liberadaIdx = uniquePts.findIndex(p => p.key === 'liberada');
     if (liberadaIdx !== -1) {
-      uniquePts.splice(liberadaIdx + 1);
+      let cutEnd = liberadaIdx + 1;
+      if (ev._keepAdjacentInterval) {
+        const fimIdx = uniquePts.findIndex(p => p.key === 'fim_intervalo');
+        const iniIdx = uniquePts.findIndex(p => p.key === 'inicio_intervalo');
+        if (fimIdx >= liberadaIdx) cutEnd = fimIdx + 1;
+        else if (iniIdx >= liberadaIdx) cutEnd = iniIdx + 1;
+      }
+      uniquePts.splice(cutEnd);
     }
   }
 
