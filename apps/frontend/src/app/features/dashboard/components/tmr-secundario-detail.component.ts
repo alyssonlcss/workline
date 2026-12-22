@@ -8,23 +8,41 @@ import { TimelineVisualComponent } from '../../../shared/components/timeline-vis
 import { buildIncidenceDetailUrl } from '../../../shared/utils/incidence-link.util';
 import { parseDateRefSortable } from '../../../shared/utils/kpi-date-groups.util';
 
+interface TmrDateGroup {
+  dateRef: string;
+  dayTmrMin?: number;
+  dayOrdersCount?: number;
+  items: TmrSecundarioOrderEvidence[];
+}
+
 @Component({
   selector: 'app-tmr-secundario-detail',
   standalone: true,
   imports: [CommonModule, TimelineVisualComponent],
   template: `
     <div class="tmr-sec-wrap" *ngIf="analyses && analyses.length > 0">
-      <div class="tmr-sec-drill-head">🔍 Análise Detalhada — Equipes Acima da Meta de TMR Secundário (50 min)</div>
+      <div class="tmr-sec-drill-head">🔍 Análise Detalhada — Equipes Acima da Meta Diária de TMR Secundário (≤50 min/dia)</div>
       <div class="tmr-sec-grid">
-        <div class="tmr-sec-card" *ngFor="let a of analyses">
+        <div class="tmr-sec-card" [class.tmr-sec-card--complex]="a.profile === 'complexidade'" *ngFor="let a of analyses">
           <div class="tmr-sec-head">
             <span class="tmr-sec-team">{{ a.team }}</span>
             <span class="tmr-badge tmr-badge--danger">TMR Sec. {{ a.tmrSecundarioValue | number:'1.1-1' }} min (+{{ a.gap | number:'1.1-1' }}m)</span>
-            <span class="tmr-badge" [class.tmr-badge--warn]="a.profile === 'outlier'" [class.tmr-badge--danger]="a.profile === 'cronico'"
-                  title="OS acima do dobro da mediana da equipe (picos fora da curva que distorcem a média)">
-              {{ a.profile === 'outlier' ? '⚡ Picos Isolados' : '🔁 Execução Lenta Contínua' }}<ng-container *ngIf="a.outliersCount != null && a.outliersCount > 0"> ({{ a.outliersCount }}/{{ a.totalSecondaryOrders }} OS &gt;2× med. · {{ a.outliersPct ?? 0 | number:'1.0-0' }}%)</ng-container> · Mediana {{ a.medianMin | number:'1.1-1' }}m
+            <span class="tmr-badge"
+                  [class.tmr-badge--info]="a.profile === 'complexidade'"
+                  [class.tmr-badge--warn]="a.profile === 'outlier'"
+                  [class.tmr-badge--danger]="a.profile === 'cronico'"
+                  title="Classificação do comportamento diário de TMR Secundário considerando o Tempo Padrão das atividades">
+              <ng-container *ngIf="a.profile === 'complexidade'">🧩 Carteira Complexa (dentro do T. Padrão)</ng-container>
+              <ng-container *ngIf="a.profile === 'outlier'">⚡ Picos Isolados</ng-container>
+              <ng-container *ngIf="a.profile === 'cronico'">🔁 Execução Lenta Contínua</ng-container>
+              · Mediana diária {{ a.medianMin | number:'1.1-1' }}m
             </span>
-            <span class="tmr-badge tmr-badge--info">📅 {{ a.workedDays }}d · {{ a.ordersAboveMeta }}/{{ a.totalSecondaryOrders }} OS &gt;50m ({{ a.pctAboveMeta | number:'1.0-0' }}%)</span>
+            <span class="tmr-badge tmr-badge--info">
+              📅 {{ a.daysAboveMeta ?? a.workedDays }}/{{ a.workedDays }} dias &gt;{{ a.metaTarget }}m ({{ a.pctDaysAboveMeta ?? a.pctAboveMeta | number:'1.0-0' }}%)
+            </span>
+            <span class="tmr-badge tmr-badge--std" *ngIf="(a.ordersAboveTempoPadrao ?? 0) > 0">
+              {{ a.ordersAboveTempoPadrao }} OS &gt; T. Padrão
+            </span>
           </div>
 
           <div class="tmr-sec-causes" *ngIf="a.topCauses && a.topCauses.length > 0">
@@ -36,16 +54,30 @@ import { parseDateRefSortable } from '../../../shared/utils/kpi-date-groups.util
 
           <div class="tmr-sec-orders" *ngIf="a.flaggedOrders && a.flaggedOrders.length > 0">
             <ng-container *ngFor="let grp of groupOrdersByDate(a.flaggedOrders)">
-              <div class="ev-date-group-header">{{ grp.dateRef }}</div>
-              <div class="tmr-sec-order" *ngFor="let o of grp.items">
+              <div class="ev-date-group-header">
+                <span>{{ grp.dateRef }}</span>
+                <span class="tmr-day-pill"
+                      *ngIf="grp.dayTmrMin != null"
+                      [class.tmr-day-pill--danger]="grp.dayTmrMin > a.metaTarget + 5"
+                      [class.tmr-day-pill--warn]="grp.dayTmrMin > a.metaTarget && grp.dayTmrMin <= a.metaTarget + 5"
+                      [class.tmr-day-pill--ok]="grp.dayTmrMin <= a.metaTarget">
+                  TMR do dia: {{ grp.dayTmrMin | number:'1.1-1' }}m ({{ grp.dayOrdersCount ?? grp.items.length }} OS · meta ≤{{ a.metaTarget }}m)
+                </span>
+              </div>
+              <div class="tmr-sec-order" [class.tmr-sec-order--ok]="isOrderWithinStandard(o)" *ngFor="let o of grp.items">
                 <div class="tmr-sec-order-head">
                   <a *ngIf="osUrl(o.nr_ordem) as url; else plainTmrOs" class="tmr-sec-os tmr-sec-os--link" [href]="url" target="_blank" rel="noopener noreferrer">OS {{ o.nr_ordem }}</a><ng-template #plainTmrOs><span class="tmr-sec-os">OS {{ o.nr_ordem }}</span></ng-template>
-                  <span class="tmr-badge tmr-badge--danger" [title]="'Tempo de Reparo acima da meta de TMR Secundário (' + a.metaTarget + ' min)'">TR {{ o.tr_sec_min | number:'1.0-0' }}m (Meta ≤{{ a.metaTarget }}m)</span>
+                  <span class="tmr-badge" [class.tmr-badge--danger]="hasTimeRedFlag(o)" [class.tmr-badge--info]="!hasTimeRedFlag(o)">
+                    TR {{ o.tr_sec_min | number:'1.0-0' }}m
+                  </span>
+                  <span class="tmr-badge tmr-badge--ok" *ngIf="o.within_tempo_padrao" title="Ordem executada dentro do Tempo Padrão da atividade">
+                    ✓ Dentro do T. Padrão
+                  </span>
                   <span class="tmr-badge tmr-badge--info" *ngIf="o.no_local && o.liberada">🕒 {{ shortTime(o.no_local) }}→{{ shortTime(o.liberada) }}</span>
                   <ng-container *ngFor="let t of openviewTags(a.team, o)">
                     <span class="tmr-badge" [ngClass]="tagClass(t)">{{ t.label }}</span>
                   </ng-container>
-                  <span *ngFor="let f of o.flags" class="tmr-badge" [ngClass]="flagClass(f)" [title]="flagTitle(f, o, a.metaTarget)">{{ flagLabel(f, o, a.metaTarget) }}</span>
+                  <span *ngFor="let f of o.flags" class="tmr-badge" [ngClass]="flagClass(f)" [title]="flagTitle(f, o)">{{ flagLabel(f, o) }}</span>
                 </div>
                 <p class="osdia-ev-causa" *ngIf="o.classe || o.causa">
                   <span *ngIf="o.classe"><strong>Classe:</strong> {{ o.classe }}</span>
@@ -53,9 +85,9 @@ import { parseDateRefSortable } from '../../../shared/utils/kpi-date-groups.util
                   <span *ngIf="o.causa"><strong>Causa:</strong> {{ o.causa }}</span>
                 </p>
                 <app-timeline-visual *ngIf="o.a_caminho || (o.no_local && o.liberada)" [ev]="o" [hidePartida]="true" [trimToACaminho]="true"></app-timeline-visual>
-                <ul class="osdia-ev-alerts" *ngIf="o.tr_sec_min > a.metaTarget + 5 || o.flags.length > 0 || openviewFlags(a.team, o).length > 0">
-                  <li class="osdia-ev-alert" *ngIf="o.tr_sec_min > a.metaTarget + 5 && !o.flags.includes('tr_critico')">
-                    <strong>Tempo de Reparo acima da meta (TMR Sec.):</strong> <span [innerHTML]="highlightMin(metaExceededText(o, a.metaTarget))"></span>
+                <ul class="osdia-ev-alerts" *ngIf="o.flags.length > 0 || (o.within_tempo_padrao && o.tr_sec_min > a.metaTarget) || openviewFlags(a.team, o).length > 0">
+                  <li class="osdia-ev-alert osdia-ev-alert--info" *ngIf="o.within_tempo_padrao && o.tr_sec_min > a.metaTarget && o.flags.length === 0">
+                    <strong>Atividade complexa dentro do Tempo Padrão:</strong> reparo de {{ o.tr_sec_min | number:'1.0-0' }} min respeitou a referência da atividade, mas elevou a média diária do TMR Secundário pela complexidade da ocorrência.
                   </li>
                   <li class="osdia-ev-alert" [class.osdia-ev-alert--warn]="isWarnFlag(f)" *ngFor="let f of o.flags">
                     <strong>{{ alertTitle(f) }}</strong> <span [innerHTML]="highlightMin(o.alertTexts[f] || '')"></span>
@@ -68,22 +100,28 @@ import { parseDateRefSortable } from '../../../shared/utils/kpi-date-groups.util
             </ng-container>
           </div>
 
-          <!-- Bloco recolhido para estouros marginais (+1 a +5 min sem Red Flag) -->
+          <!-- Bloco recolhido para dias com média diária marginal (51–55 min · sem Red Flag) -->
           <div class="tmr-marginal-block" [class.tmr-marginal-block--expanded]="isMarginalExpanded(a.team)" *ngIf="a.marginalOrders && a.marginalOrders.length > 0">
             <button type="button" class="tmr-marginal-header" [attr.aria-expanded]="isMarginalExpanded(a.team)" (click)="toggleMarginal(a.team)">
               <span class="tmr-marginal-title">
                 <span>{{ isMarginalExpanded(a.team) ? '▾' : '▸' }}</span>
-                ✓ Estouros marginais ({{ a.metaTarget + 1 }}–{{ a.metaTarget + 5 }} min · sem Red Flag)
+                ✓ Dias em faixa marginal ({{ a.metaTarget + 1 }}–{{ a.metaTarget + 5 }} min na média diária · sem Red Flag)
               </span>
               <span class="tmr-marginal-count">{{ a.marginalOrders.length }} OS</span>
             </button>
             <div class="tmr-sec-orders" *ngIf="isMarginalExpanded(a.team)">
               <ng-container *ngFor="let grp of groupOrdersByDate(a.marginalOrders)">
-                <div class="ev-date-group-header">{{ grp.dateRef }}</div>
+                <div class="ev-date-group-header">
+                  <span>{{ grp.dateRef }}</span>
+                  <span class="tmr-day-pill tmr-day-pill--ok" *ngIf="grp.dayTmrMin != null">
+                    TMR do dia: {{ grp.dayTmrMin | number:'1.1-1' }}m ({{ grp.dayOrdersCount ?? grp.items.length }} OS)
+                  </span>
+                </div>
                 <div class="tmr-sec-order tmr-sec-order--marginal" *ngFor="let o of grp.items">
                   <div class="tmr-sec-order-head">
                     <a *ngIf="osUrl(o.nr_ordem) as url; else plainMargOs" class="tmr-sec-os tmr-sec-os--link" [href]="url" target="_blank" rel="noopener noreferrer">OS {{ o.nr_ordem }}</a><ng-template #plainMargOs><span class="tmr-sec-os">OS {{ o.nr_ordem }}</span></ng-template>
-                    <span class="tmr-badge tmr-badge--marginal">TR {{ o.tr_sec_min | number:'1.0-0' }}m (+{{ o.tr_sec_min - a.metaTarget | number:'1.0-0' }}m marginal)</span>
+                    <span class="tmr-badge tmr-badge--ok">TR {{ o.tr_sec_min | number:'1.0-0' }}m</span>
+                    <span class="tmr-badge tmr-badge--ok" *ngIf="o.within_tempo_padrao">✓ Dentro do T. Padrão</span>
                     <span class="tmr-badge tmr-badge--info" *ngIf="o.no_local && o.liberada">🕒 {{ shortTime(o.no_local) }}→{{ shortTime(o.liberada) }}</span>
                     <ng-container *ngFor="let t of openviewTags(a.team, o)">
                       <span class="tmr-badge" [ngClass]="tagClass(t)">{{ t.label }}</span>
@@ -113,6 +151,7 @@ import { parseDateRefSortable } from '../../../shared/utils/kpi-date-groups.util
     .tmr-sec-drill-head { font-size: 12px; font-weight: 700; color: #1e293b; margin-bottom: 8px; }
     .tmr-sec-grid { display: flex; flex-direction: column; gap: 10px; }
     .tmr-sec-card { background: #fff; border: 1px solid #fecdd3; border-left: 3px solid #dc2626; border-radius: 8px; padding: 10px 12px; }
+    .tmr-sec-card--complex { border-color: #bfdbfe; border-left-color: #2563eb; }
     .tmr-sec-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
     .tmr-sec-team { font-size: 13px; font-weight: 800; color: #0f172a; margin-right: 2px; }
     .tmr-badge { display: inline-flex; align-items: center; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; border: 1px solid transparent; }
@@ -120,19 +159,19 @@ import { parseDateRefSortable } from '../../../shared/utils/kpi-date-groups.util
     .tmr-badge--std { background: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
     .tmr-badge--warn { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
     .tmr-badge--info { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
-    .tmr-badge--marginal { background: #f0fdf4; color: #166534; border-color: #bbf7d0; }
-    .tmr-marginal-block { background: linear-gradient(135deg, rgba(34, 197, 94, 0.14), rgba(16, 185, 129, 0.08)); border: 1px solid rgba(34, 197, 94, 0.45); border-left: 4px solid #16a34a; border-radius: 8px; padding: 8px 12px; margin-top: 8px; display: grid; gap: 8px; }
-    .tmr-marginal-header { width: 100%; background: transparent; border: none; padding: 2px 0; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; }
-    .tmr-marginal-block--expanded .tmr-marginal-header { padding-bottom: 6px; border-bottom: 1px solid rgba(34, 197, 94, 0.35); }
-    .tmr-marginal-title { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 700; color: #16a34a; }
-    .tmr-marginal-count { font-size: 0.7rem; font-weight: 700; color: #fff; background: #16a34a; border-radius: 999px; padding: 2px 8px; }
-    .tmr-sec-order--marginal { background: #ffffff; border-color: rgba(34, 197, 94, 0.35); }
+    .tmr-badge--ok { background: #f0fdf4; color: #166534; border-color: #bbf7d0; }
     .tmr-sec-causes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; background: #f8fafc; border-radius: 6px; margin-bottom: 8px; }
     .tmr-sec-causes-title { font-size: 11px; font-weight: 700; color: #334155; }
     .tmr-sec-cause-chip { font-size: 10.5px; color: #1e293b; background: #fff; border: 1px solid #e2e8f0; border-radius: 5px; padding: 2px 6px; }
     .tmr-sec-orders { display: flex; flex-direction: column; gap: 6px; }
-    .ev-date-group-header { font-size: 0.72rem; font-weight: 700; color: var(--muted-strong, #6b7280); text-transform: uppercase; letter-spacing: 0.05em; padding: 6px 8px 2px; border-top: 1px solid var(--border, #e5e7eb); margin-top: 4px; }
+    .ev-date-group-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 0.72rem; font-weight: 700; color: var(--muted-strong, #6b7280); text-transform: uppercase; letter-spacing: 0.05em; padding: 6px 8px 2px; border-top: 1px solid var(--border, #e5e7eb); margin-top: 4px; }
+    .tmr-day-pill { text-transform: none; letter-spacing: 0; font-size: 10.5px; font-weight: 700; padding: 1px 8px; border-radius: 999px; border: 1px solid transparent; }
+    .tmr-day-pill--danger { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+    .tmr-day-pill--warn { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
+    .tmr-day-pill--ok { background: #f0fdf4; color: #166534; border-color: #bbf7d0; }
     .tmr-sec-order { background: #fffafa; border: 1px solid #fee2e2; border-radius: 6px; padding: 8px 10px; display: grid; gap: 6px; }
+    .tmr-sec-order--ok { background: #f8fafc; border-color: #e2e8f0; }
+    .tmr-sec-order--marginal { background: #ffffff; border-color: rgba(34, 197, 94, 0.35); }
     .tmr-sec-order-head { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
     .tmr-sec-os { font-size: 0.85rem; font-weight: 700; color: var(--text, #0f172a); }
     .tmr-sec-os--link { color: #1d4ed8; text-decoration: underline; text-underline-offset: 2px; }
@@ -150,16 +189,20 @@ import { parseDateRefSortable } from '../../../shared/utils/kpi-date-groups.util
     ::ng-deep .osdia-ev-alert--info { color: inherit; }
     ::ng-deep .osdia-ev-alert--info b, ::ng-deep .osdia-ev-alert--info strong { color: #1d4ed8 !important; }
     ::ng-deep .hl-min { font-weight: 700; color: #b91c3a; }
+    .tmr-marginal-block { background: linear-gradient(135deg, rgba(34, 197, 94, 0.14), rgba(16, 185, 129, 0.08)); border: 1px solid rgba(34, 197, 94, 0.45); border-left: 4px solid #16a34a; border-radius: 8px; padding: 8px 12px; margin-top: 8px; display: grid; gap: 8px; }
+    .tmr-marginal-header { width: 100%; background: transparent; border: none; padding: 2px 0; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; }
+    .tmr-marginal-block--expanded .tmr-marginal-header { padding-bottom: 6px; border-bottom: 1px solid rgba(34, 197, 94, 0.35); }
+    .tmr-marginal-title { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 700; color: #16a34a; }
+    .tmr-marginal-count { font-size: 0.7rem; font-weight: 700; color: #fff; background: #16a34a; border-radius: 999px; padding: 2px 8px; }
   `],
 })
 export class TmrSecundarioDetailComponent {
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly expandedMarginalTeams = new Set<string>();
 
   @Input() analyses?: TmrSecundarioTeamAnalysis[];
   @Input() getIncidence?: (team: string, ev: TmrSecundarioOrderEvidence) => EnrichedIncidence | undefined;
   @Input() incidenceUrlTemplate?: string;
-
-  private readonly expandedMarginalTeams = new Set<string>();
 
   isMarginalExpanded(team: string): boolean {
     return this.expandedMarginalTeams.has(team);
@@ -170,11 +213,19 @@ export class TmrSecundarioDetailComponent {
     else this.expandedMarginalTeams.add(team);
   }
 
+  hasTimeRedFlag(o: TmrSecundarioOrderEvidence): boolean {
+    return o.flags.includes('estouro_padrao') || o.flags.includes('tr_critico');
+  }
+
+  isOrderWithinStandard(o: TmrSecundarioOrderEvidence): boolean {
+    return Boolean(o.within_tempo_padrao) && !this.hasTimeRedFlag(o);
+  }
+
   osUrl(nrOrdem: string): string | null {
     return buildIncidenceDetailUrl(this.incidenceUrlTemplate, nrOrdem);
   }
 
-  groupOrdersByDate(orders: TmrSecundarioOrderEvidence[]): Array<{ dateRef: string; items: TmrSecundarioOrderEvidence[] }> {
+  groupOrdersByDate(orders: TmrSecundarioOrderEvidence[]): TmrDateGroup[] {
     const map = new Map<string, TmrSecundarioOrderEvidence[]>();
     for (const o of orders ?? []) {
       const key = (o.date_ref ?? '').trim() || '—';
@@ -184,7 +235,14 @@ export class TmrSecundarioDetailComponent {
     return Array.from(map.entries())
       .map(([dateRef, items]) => ({
         dateRef,
-        items: [...items].sort((a, b) => (b.tr_sec_min ?? 0) - (a.tr_sec_min ?? 0)),
+        dayTmrMin: items[0]?.day_tmr_min,
+        dayOrdersCount: items[0]?.day_orders_count,
+        items: [...items].sort((a, b) => {
+          const aRed = this.hasTimeRedFlag(a) ? 1 : 0;
+          const bRed = this.hasTimeRedFlag(b) ? 1 : 0;
+          if (aRed !== bRed) return bRed - aRed;
+          return (b.tr_sec_min ?? 0) - (a.tr_sec_min ?? 0);
+        }),
       }))
       .sort((a, b) => parseDateRefSortable(a.dateRef) - parseDateRefSortable(b.dateRef));
   }
@@ -205,20 +263,14 @@ export class TmrSecundarioDetailComponent {
     return this.sanitizer.bypassSecurityTrustHtml(highlighted);
   }
 
-  metaExceededText(order: TmrSecundarioOrderEvidence, metaTarget = 50): string {
-    const tr = Math.round(order.tr_sec_min);
-    const excess = Math.max(1, Math.round(order.tr_sec_min - metaTarget));
-    return `Reparo de ${tr} min superou a meta de ${metaTarget} min (+${excess} min acima da meta).`;
-  }
-
   isWarnFlag(flag: TmrSecundarioFlag): boolean {
     return flag === 'possivel_apontamento' || flag === 'improdutiva_bt' || flag === 'intervalo_no_reparo' || flag === 'multi_equipe';
   }
 
   alertTitle(flag: TmrSecundarioFlag): string {
     switch (flag) {
-      case 'tr_critico': return 'Tempo de Reparo crítico (>2× Meta):';
       case 'estouro_padrao': return 'Tempo de Reparo acima do Tempo Padrão:';
+      case 'tr_critico': return 'Tempo de Reparo elevado (sem T. Padrão):';
       case 'possivel_apontamento': return 'Possível Apontamento tardio:';
       case 'improdutiva_bt': return 'OS Improdutiva em BT:';
       case 'intervalo_no_reparo': return 'Intervalo durante o Reparo:';
@@ -252,7 +304,7 @@ export class TmrSecundarioDetailComponent {
     return 'tmr-badge--danger';
   }
 
-  flagLabel(flag: TmrSecundarioFlag, order: TmrSecundarioOrderEvidence, metaTarget = 50): string {
+  flagLabel(flag: TmrSecundarioFlag, order: TmrSecundarioOrderEvidence): string {
     switch (flag) {
       case 'estouro_padrao': {
         if (order.tempo_padrao_min != null && order.tempo_padrao_min > 0) {
@@ -263,25 +315,20 @@ export class TmrSecundarioDetailComponent {
         }
         return '> T. Padrão';
       }
-      case 'tr_critico':
-        return `Meta TMR > 2× (>${metaTarget * 2}m)`;
-      case 'possivel_apontamento':
-        return 'Possível Apontamento';
-      case 'improdutiva_bt':
-        return 'IMP';
-      case 'intervalo_no_reparo':
-        return 'Intervalo no Reparo';
-      case 'multi_equipe':
-        return `Multi-equipe (${order.qtd_equipes ?? 2})`;
+      case 'tr_critico': return 'TR Elevado (sem T. Padrão)';
+      case 'possivel_apontamento': return 'Possível Apontamento';
+      case 'improdutiva_bt': return 'IMP';
+      case 'intervalo_no_reparo': return 'Intervalo no Reparo';
+      case 'multi_equipe': return `Multi-equipe (${order.qtd_equipes ?? 2})`;
     }
   }
 
-  flagTitle(flag: TmrSecundarioFlag, order: TmrSecundarioOrderEvidence, metaTarget = 50): string {
+  flagTitle(flag: TmrSecundarioFlag, order: TmrSecundarioOrderEvidence): string {
     switch (flag) {
       case 'estouro_padrao':
         return 'Tempo de Reparo superou o Tempo Padrão cadastrado para esta atividade (nível calculado proporcionalmente à referência histórica)';
       case 'tr_critico':
-        return `Tempo de Reparo superou o dobro da meta de TMR Secundário (${metaTarget * 2} min)`;
+        return 'Tempo de Reparo elevado em OS sem Tempo Padrão cadastrado';
       case 'possivel_apontamento':
         return 'Deslocamento muito curto (≤1 min) — possível marcação tardia de A Caminho/No Local';
       case 'improdutiva_bt':

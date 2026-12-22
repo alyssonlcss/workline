@@ -17,7 +17,7 @@ function flagBadgeStyle(flag: TmrSecundarioFlag, o: TmrSecundarioOrderEvidence, 
       return { label, color: '#6d28d9', bg: '#f5f3ff' };
     }
     case 'tr_critico':
-      return { label: `Meta TMR > 2x (>${metaTarget * 2}m)`, color: '#b91c1c', bg: '#fef2f2' };
+      return { label: 'TR Elevado (sem T. Padrao)', color: '#b91c1c', bg: '#fef2f2' };
     case 'possivel_apontamento':
       return { label: 'Possivel Apontamento', color: '#c2410c', bg: '#fff7ed' };
     case 'improdutiva_bt':
@@ -75,7 +75,7 @@ export function buildRoundedBox(
 
 function pdfAlertTitle(flag: TmrSecundarioFlag): { title: string; isWarn: boolean } {
   switch (flag) {
-    case 'tr_critico': return { title: 'Tempo de Reparo critico (>2x Meta): ', isWarn: false };
+    case 'tr_critico': return { title: 'Tempo de Reparo elevado (sem T. Padrao): ', isWarn: false };
     case 'estouro_padrao': return { title: 'Tempo de Reparo acima do Tempo Padrao: ', isWarn: false };
     case 'possivel_apontamento': return { title: 'Possivel Apontamento tardio: ', isWarn: true };
     case 'improdutiva_bt': return { title: 'OS Improdutiva em BT: ', isWarn: true };
@@ -118,15 +118,13 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
   if (!analyses || analyses.length === 0) return [];
 
   const blocks: any[] = [
-    { text: 'Analise Detalhada — Equipes Acima da Meta de TMR Secundario (50 min)', bold: true, fontSize: 8.5, color: '#1e293b', margin: [0, 8, 0, 6] },
+    { text: 'Analise Detalhada — Equipes Acima da Meta Diaria de TMR Secundario (<=50 min/dia)', bold: true, fontSize: 8.5, color: '#1e293b', margin: [0, 8, 0, 6] },
   ];
 
   for (const a of analyses) {
+    const isComplex = a.profile === 'complexidade';
     const isOutlier = a.profile === 'outlier';
-    const profileLabel = isOutlier ? 'Picos Isolados' : 'Execucao Lenta Continua';
-    const outliersSuffix = a.outliersCount && a.outliersCount > 0
-      ? ` (${a.outliersCount}/${a.totalSecondaryOrders} OS >2x med. · ${fmt(a.outliersPct ?? 0, 0)}%)`
-      : '';
+    const profileLabel = isComplex ? 'Carteira Complexa (dentro do T. Padrao)' : isOutlier ? 'Picos Isolados' : 'Execucao Lenta Continua';
 
     const cardStack: any[] = [
       {
@@ -135,20 +133,23 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
           { text: ` TMR Sec. ${fmt(a.tmrSecundarioValue, 1)} min (+${fmt(a.gap, 1)}m) `, bold: true, fontSize: 6.8, color: '#b91c1c', background: '#fef2f2' },
           { text: '  ', fontSize: 6.5 },
           {
-            text: ` ${profileLabel}${outliersSuffix} · Mediana ${fmt(a.medianMin, 1)}m `,
+            text: ` ${profileLabel} · Mediana diaria ${fmt(a.medianMin, 1)}m `,
             bold: true,
             fontSize: 6.8,
-            color: isOutlier ? '#c2410c' : '#b91c1c',
-            background: isOutlier ? '#fff7ed' : '#fef2f2',
+            color: isComplex ? '#1d4ed8' : isOutlier ? '#c2410c' : '#b91c1c',
+            background: isComplex ? '#eff6ff' : isOutlier ? '#fff7ed' : '#fef2f2',
           },
           { text: '  ', fontSize: 6.5 },
           {
-            text: ` ${a.workedDays}d · ${a.ordersAboveMeta}/${a.totalSecondaryOrders} OS >50m (${fmt(a.pctAboveMeta, 0)}%) `,
+            text: ` ${a.daysAboveMeta ?? a.workedDays}/${a.workedDays} dias >${a.metaTarget}m (${fmt(a.pctDaysAboveMeta ?? a.pctAboveMeta, 0)}%) `,
             bold: true,
             fontSize: 6.8,
             color: '#1d4ed8',
             background: '#eff6ff',
           },
+          ...((a.ordersAboveTempoPadrao ?? 0) > 0
+            ? [{ text: '  ', fontSize: 6.5 }, { text: ` ${a.ordersAboveTempoPadrao} OS > T. Padrao `, bold: true, fontSize: 6.8, color: '#6d28d9', background: '#f5f3ff' }]
+            : []),
         ],
         margin: [0, 0, 0, 5],
       },
@@ -183,14 +184,22 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
       const curDateRef = (o.date_ref ?? '').trim() || 'Sem data';
       const isNewDate = curDateRef !== lastDateRef;
       if (isNewDate) {
-        cardStack.push({ text: curDateRef, fontSize: 8, bold: true, color: c.dark, fillColor: '#e2e8f0', margin: [0, 4, 0, 2], padding: [4, 2, 4, 2] });
+        const dayBadge = o.day_tmr_min != null
+          ? `  ·  TMR do dia: ${fmt(o.day_tmr_min, 1)}m (${o.day_orders_count ?? 1} OS · meta <=${a.metaTarget}m)`
+          : '';
+        cardStack.push({ text: `${curDateRef}${dayBadge}`, fontSize: 7.8, bold: true, color: c.dark, fillColor: '#e2e8f0', margin: [0, 4, 0, 2], padding: [4, 2, 4, 2] });
         lastDateRef = curDateRef;
       }
+      const hasTimeRed = o.flags.includes('estouro_padrao') || o.flags.includes('tr_critico');
       const headerRuns: any[] = [
         buildPdfOsRun('OS ', o.nr_ordem, incidenceUrlTemplate, { bold: true, fontSize: 7.5, color: '#0f172a' }),
         { text: '  ', fontSize: 6.5 },
-        { text: ` TR ${fmt(o.tr_sec_min, 0)}m (Meta <=${a.metaTarget}m) `, bold: true, fontSize: 6.5, color: '#b91c1c', background: '#fef2f2' },
+        { text: ` TR ${fmt(o.tr_sec_min, 0)}m `, bold: true, fontSize: 6.5, color: hasTimeRed ? '#b91c1c' : '#1d4ed8', background: hasTimeRed ? '#fef2f2' : '#eff6ff' },
       ];
+      if (o.within_tempo_padrao) {
+        headerRuns.push({ text: ' ', fontSize: 6.5 });
+        headerRuns.push({ text: ' Dentro do T. Padrao ', bold: true, fontSize: 6.4, color: '#166534', background: '#f0fdf4' });
+      }
       if (o.no_local && o.liberada) {
         headerRuns.push({ text: ' ', fontSize: 6.5 });
         headerRuns.push({ text: ` ${shortTimePdf(o.no_local)}->${shortTimePdf(o.liberada)} `, bold: true, fontSize: 6.5, color: '#1d4ed8', background: '#eff6ff' });
@@ -212,15 +221,16 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
       }
 
       const alertStack: any[] = [];
-      if (o.tr_sec_min > a.metaTarget + 5 && !o.flags.includes('tr_critico')) {
-        const excess = Math.max(1, Math.round(o.tr_sec_min - a.metaTarget));
-        alertStack.push(
-          buildPdfAlertRuns(
-            'Tempo de Reparo acima da meta (TMR Sec.): ',
-            `Reparo de ${Math.round(o.tr_sec_min)} min superou a meta de ${a.metaTarget} min (+${excess} min acima da meta).`,
-            false,
-          ),
-        );
+      if (o.within_tempo_padrao && o.tr_sec_min > a.metaTarget && o.flags.length === 0) {
+        alertStack.push({
+          text: [
+            { text: 'Atividade complexa dentro do Tempo Padrao: ', bold: true, color: '#1d4ed8' },
+            { text: `reparo de ${Math.round(o.tr_sec_min)} min respeitou a referencia da atividade, mas elevou a media diaria do TMR Secundario pela complexidade da ocorrencia.`, color: '#334155' },
+          ],
+          fontSize: 6.4,
+          lineHeight: 1.25,
+          margin: [0, 0, 0, 1.5],
+        });
       }
       for (const f of o.flags) {
         const txt = o.alertTexts[f];

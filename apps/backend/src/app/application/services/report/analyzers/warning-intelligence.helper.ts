@@ -223,17 +223,19 @@ export function buildExtraKpiDesvios(
   if (sc.kpiStatus.tmrSecundario === 'below' && sc.kpis.tmrSecundario != null) {
     const pts = lostPts(sc, 'tmrSecundario');
     const profileTag = tmrSec
-      ? tmrSec.profile === 'outlier'
-        ? `Picos Isolados (${tmrSec.outliersCount}/${tmrSec.totalSecondaryOrders} OS >2× med.)`
-        : `Execução Lenta (mediana ${tmrSec.medianMin.toFixed(1).replace('.', ',')}m)`
-      : 'Acima da meta (≤50m)';
+      ? tmrSec.profile === 'complexidade'
+        ? `Carteira Complexa (${tmrSec.daysAboveMeta}/${tmrSec.workedDays} dias >50m · 0 OS > T. Padrão)`
+        : tmrSec.profile === 'outlier'
+          ? `Picos Isolados (${tmrSec.daysAboveMeta}/${tmrSec.workedDays} dias >50m${tmrSec.ordersAboveTempoPadrao > 0 ? ` · ${tmrSec.ordersAboveTempoPadrao} OS > T. Padrão` : ''})`
+          : `Execução Lenta (${tmrSec.daysAboveMeta}/${tmrSec.workedDays} dias >50m · med. diária ${tmrSec.medianMin.toFixed(1).replace('.', ',')}m)`
+      : 'Acima da meta diária (≤50m)';
     extras.push({
       name: 'TMR Secundário',
       priority: 2.5,
       avgMin: Math.round(sc.kpis.tmrSecundario),
-      count: tmrSec?.ordersAboveMeta ?? diasTrab,
+      count: tmrSec?.daysAboveMeta ?? diasTrab,
       globalAvg: 50,
-      owner: 'Supervisor',
+      owner: tmrSec?.profile === 'complexidade' ? 'COI' : 'Supervisor',
       pointsLost: pts,
       detailTag: `${sc.kpis.tmrSecundario.toFixed(1).replace('.', ',')}m · ${profileTag}`,
     });
@@ -274,8 +276,11 @@ export function buildDirectRecurrentAction(
       return 'Reduzir janelas ociosas e tempo parado entre atendimentos para elevar tempo produtivo a 50% da jornada.';
     }
     case 'TMR Secundário':
+      if (tmrSec?.profile === 'complexidade') {
+        return '[COI] Média diária impactada por OS BT complexas executadas dentro do Tempo Padrão — balancear carteira diária de despacho com serviços BT mais rápidos (sem apressar execução segura).';
+      }
       return tmrSec?.profile === 'outlier'
-        ? `Auditar picos isolados (ex.: OS ${tmrSec.flaggedOrders[0]?.nr_ordem ?? 'críticas'}) — foco em logística/material e liberação imediata no E-order após conclusão segura.`
+        ? `Auditar dias >50m e OS acima do Tempo Padrão (ex.: OS ${tmrSec.flaggedOrders[0]?.nr_ordem ?? 'críticas'}) — foco em logística/material e liberação imediata no E-order após conclusão segura.`
         : `Atacar gargalos de logística, material, apoio e liberação no E-order em ${tmrSec?.topCauses[0]?.causa ?? 'serviços BT'} (preservando sempre a segurança).`;
     case '1º Login':
       if (habit && habit.earlyLoginBeforeCalDays >= 2) {

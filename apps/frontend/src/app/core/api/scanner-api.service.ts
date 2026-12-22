@@ -67,12 +67,13 @@ export interface TmrSecundarioOrderEvidence {
   nr_ordem: string; date_ref: string; classe: string; causa: string;
   tr_sec_min: number; tl_ordem_min?: number; tempo_padrao_min?: number;
   a_caminho?: string; no_local?: string; liberada?: string; inicio_intervalo?: string; fim_intervalo?: string; qtd_equipes?: number; is_improdutiva?: boolean;
+  within_tempo_padrao?: boolean; day_tmr_min?: number; day_orders_count?: number;
   flags: TmrSecundarioFlag[]; alertTexts: Partial<Record<TmrSecundarioFlag, string>>;
 }
 export interface TmrSecundarioTeamAnalysis {
   team: string; tmrSecundarioValue: number; medianMin: number; metaTarget: number; gap: number;
-  profile: 'outlier' | 'cronico'; workedDays: number;
-  totalSecondaryOrders: number; ordersAboveMeta: number; pctAboveMeta: number; outliersCount?: number; outliersPct?: number;
+  profile: 'outlier' | 'cronico' | 'complexidade'; workedDays: number; daysAboveMeta?: number; pctDaysAboveMeta?: number;
+  totalSecondaryOrders: number; ordersAboveMeta: number; pctAboveMeta: number; ordersAboveTempoPadrao?: number; ordersWithinTempoPadraoHighTr?: number; outliersCount?: number; outliersPct?: number;
   topCauses: TmrSecundarioCauseSummary[]; flaggedOrders: TmrSecundarioOrderEvidence[]; marginalOrders?: TmrSecundarioOrderEvidence[];
   summary: { countEstouroPadrao: number; countTrCritico: number; countPossivelApontamento: number; countImprodutivaBt: number; countIntervaloNoReparo: number; countMultiEquipe: number };
 }

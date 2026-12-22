@@ -28,13 +28,19 @@ export interface TmrSecundarioOrderEvidence {
   tr_sec_min: number;
   tl_ordem_min?: number;
   tempo_padrao_min?: number;
+  a_caminho?: string;
   no_local?: string;
   liberada?: string;
-  a_caminho?: string;
   inicio_intervalo?: string;
   fim_intervalo?: string;
   qtd_equipes?: number;
   is_improdutiva?: boolean;
+  /** True quando a OS tem Tempo Padrão cadastrado e foi executada dentro dele (+ tolerância marginal). */
+  within_tempo_padrao?: boolean;
+  /** TMR médio secundário do dia (date_ref) considerando todas as OS secundárias do dia. */
+  day_tmr_min?: number;
+  /** Total de OS secundárias da equipe naquele dia. */
+  day_orders_count?: number;
   flags: TmrSecundarioFlag[];
   alertTexts: Partial<Record<TmrSecundarioFlag, string>>;
 }
@@ -45,11 +51,16 @@ export interface TmrSecundarioTeamAnalysis {
   medianMin: number;
   metaTarget: number;
   gap: number;
-  profile: 'outlier' | 'cronico';
+  profile: 'outlier' | 'cronico' | 'complexidade';
   workedDays: number;
+  /** Dias em que a média diária de TMR Secundário superou a meta (50 min). */
+  daysAboveMeta: number;
+  pctDaysAboveMeta: number;
   totalSecondaryOrders: number;
   ordersAboveMeta: number;
   pctAboveMeta: number;
+  ordersAboveTempoPadrao: number;
+  ordersWithinTempoPadraoHighTr: number;
   outliersCount: number;
   outliersPct: number;
   topCauses: TmrSecundarioCauseSummary[];
@@ -129,13 +140,41 @@ export function analyzeTmrSecundario(deslocRows: CsvRow[], kpis: KpiInsight[], l
     const teamRows = deslocRows.filter((r) => normalizeToken(String(r[teamCol] ?? '').trim()) === teamNorm);
     if (teamRows.length === 0) continue;
 
-    const dates = new Set<string>();
-    const allTrValues: number[] = [];
+    // 1. Agrupa todas as OS secundárias por dia para calcular o TMR Secundário DIÁRIO (meta ≤ 50 min aplicada ao dia)
+    const dayStats = new Map<string, { sumTr: number; count: number; avgTr: number }>();
+    const parsedRows: Array<{ row: CsvRow; dateStr: string; trSec: number }> = [];
+
+    for (const row of teamRows) {
+      const rawSec = String(row[secCol] ?? '').trim();
+      if (!rawSec) continue;
+      const trSec = parseNumber(rawSec);
+      if (trSec === null || !Number.isFinite(trSec) || trSec < 0) continue;
+      const dateStr = (dateCol ? String(row[dateCol] ?? '').trim() : '') || '—';
+      parsedRows.push({ row, dateStr, trSec });
+      const cur = dayStats.get(dateStr) ?? { sumTr: 0, count: 0, avgTr: 0 };
+      cur.sumTr += trSec;
+      cur.count += 1;
+      dayStats.set(dateStr, cur);
+    }
+
+    if (parsedRows.length === 0) continue;
+
+    const dailyAverages: number[] = [];
+    let daysAboveMeta = 0;
+    for (const st of dayStats.values()) {
+      st.avgTr = round1(st.sumTr / st.count);
+      dailyAverages.push(st.avgTr);
+      if (st.avgTr > meta) daysAboveMeta += 1;
+    }
+
+    const allTrValues = parsedRows.map((p) => p.trSec);
     const causeMap = new Map<string, { count: number; sumTr: number; sumTp: number; countTp: number; excessMin: number }>();
     const flagged: TmrSecundarioOrderEvidence[] = [];
     const marginal: TmrSecundarioOrderEvidence[] = [];
 
     let ordersAboveMeta = 0;
+    let ordersAboveTempoPadrao = 0;
+    let ordersWithinTempoPadraoHighTr = 0;
     let countEstouroPadrao = 0;
     let countTrCritico = 0;
     let countPossivelApontamento = 0;
@@ -143,19 +182,8 @@ export function analyzeTmrSecundario(deslocRows: CsvRow[], kpis: KpiInsight[], l
     let countIntervaloNoReparo = 0;
     let countMultiEquipe = 0;
 
-    for (const row of teamRows) {
-      const dateStr = dateCol ? String(row[dateCol] ?? '').trim() : '';
-      if (dateStr) dates.add(dateStr);
-
-      const rawSec = String(row[secCol] ?? '').trim();
-      if (!rawSec) continue;
-      const trSec = parseNumber(rawSec);
-      if (trSec === null || !Number.isFinite(trSec) || trSec < 0) continue;
-
-      allTrValues.push(trSec);
-      if (trSec <= meta) continue;
-
-      ordersAboveMeta += 1;
+    for (const { row, dateStr, trSec } of parsedRows) {
+      const daySt = dayStats.get(dateStr)!;
       const nrOrdem = nrOrdemCol ? String(row[nrOrdemCol] ?? '').trim() : '—';
       const classe = classeCol ? String(row[classeCol] ?? '').trim() : '';
       const causa = (causaCol ? String(row[causaCol] ?? '').trim() : '') || 'Não informada';
@@ -169,49 +197,61 @@ export function analyzeTmrSecundario(deslocRows: CsvRow[], kpis: KpiInsight[], l
       const iniIntRaw = iniIntCol ? String(row[iniIntCol] ?? '').trim() : '';
       const fimIntRaw = fimIntCol ? String(row[fimIntCol] ?? '').trim() : '';
 
-      const cEntry = causeMap.get(causa) ?? { count: 0, sumTr: 0, sumTp: 0, countTp: 0, excessMin: 0 };
-      cEntry.count += 1;
-      cEntry.sumTr += trSec;
-      cEntry.excessMin += trSec - meta;
-      if (tpVal !== null && Number.isFinite(tpVal) && tpVal > 0) {
-        cEntry.sumTp += tpVal;
-        cEntry.countTp += 1;
-      }
-      causeMap.set(causa, cEntry);
+      const hasTp = tpVal !== null && Number.isFinite(tpVal) && tpVal > 0;
+      const exceedsTp = hasTp && trSec > tpVal! + TMR_SEC_MARGINAL_TOLERANCE;
+      const withinTp = hasTp && !exceedsTp;
+
+      if (trSec > meta) ordersAboveMeta += 1;
+      if (exceedsTp) ordersAboveTempoPadrao += 1;
+      if (withinTp && trSec > meta) ordersWithinTempoPadraoHighTr += 1;
 
       const flags: TmrSecundarioFlag[] = [];
       const alertTexts: Partial<Record<TmrSecundarioFlag, string>> = {};
       const isImp = isRowImprodutiva(status, causa);
 
-      if (tpVal !== null && Number.isFinite(tpVal) && tpVal > 0 && trSec > tpVal) {
+      if (exceedsTp) {
         flags.push('estouro_padrao');
         countEstouroPadrao += 1;
-        alertTexts.estouro_padrao = `Tempo registrado (${round1(trSec)} min) acima da referência histórica da atividade — verificar logística/material, apoio ou demora na liberação no E-order (preservando sempre a execução segura).`;
-      }
-      if (trSec > TMR_SEC_CRITICO) {
+        alertTexts.estouro_padrao = `Tempo registrado (${round1(trSec)} min) acima do Tempo Padrão cadastrado para esta atividade — verificar logística/material, apoio ou demora na liberação no E-order (preservando sempre a execução segura).`;
+      } else if (!hasTp && trSec > TMR_SEC_CRITICO) {
         flags.push('tr_critico');
         countTrCritico += 1;
-        alertTexts.tr_critico = `TR crítico de ${round1(trSec)} min (>2× a meta de ${meta} min), puxando fortemente a média da equipe.`;
+        alertTexts.tr_critico = `TR elevado de ${round1(trSec)} min (sem Tempo Padrão cadastrado), puxando fortemente o TMR Secundário do dia (${daySt.avgTr} min).`;
       }
-      if (tlVal !== null && Number.isFinite(tlVal) && tlVal <= 1) {
+
+      if (tlVal !== null && Number.isFinite(tlVal) && tlVal <= 1 && (daySt.avgTr > meta || exceedsTp)) {
         flags.push('possivel_apontamento');
         countPossivelApontamento += 1;
         alertTexts.possivel_apontamento = `Deslocamento de apenas ${round1(tlVal)} min sugere marcação tardia de "A Caminho"/"No Local", podendo distorcer o TR.`;
       }
-      if (isImp) {
+      if (isImp && (daySt.avgTr > meta || trSec > meta)) {
         flags.push('improdutiva_bt');
         countImprodutivaBt += 1;
-        alertTexts.improdutiva_bt = `OS improdutiva em BT contabilizada no TMR Secundário — penalizou simultaneamente TMR Secundário e TME IMP.`;
+        alertTexts.improdutiva_bt = `OS improdutiva em BT contabilizada no TMR Secundário — elevou a média do dia (${daySt.avgTr} min) e penalizou o TME IMP.`;
       }
-      if (hasIntervalOverlap(noLocalRaw, liberadaRaw, iniIntRaw, fimIntRaw)) {
+      const intervalOverlap = hasIntervalOverlap(noLocalRaw, liberadaRaw, iniIntRaw, fimIntRaw);
+      if (intervalOverlap && (daySt.avgTr > meta || exceedsTp)) {
         flags.push('intervalo_no_reparo');
         countIntervaloNoReparo += 1;
         alertTexts.intervalo_no_reparo = `Intervalo de refeição (${formatTimeOnly(iniIntRaw)}–${formatTimeOnly(fimIntRaw)}) ocorreu dentro da janela No Local → Liberada, inflando o TR.`;
       }
-      if (qtdEqVal !== null && Number.isFinite(qtdEqVal) && qtdEqVal > 1) {
+      if (qtdEqVal !== null && Number.isFinite(qtdEqVal) && qtdEqVal > 1 && (daySt.avgTr > meta || exceedsTp)) {
         flags.push('multi_equipe');
         countMultiEquipe += 1;
         alertTexts.multi_equipe = `Ocorrência atendida por ${Math.round(qtdEqVal)} equipes (maior complexidade operacional).`;
+      }
+
+      // Causas ofensoras: prioriza OS que estouraram Tempo Padrão ou que puxaram dias acima de 50m
+      if (exceedsTp || (daySt.avgTr > meta && trSec > meta)) {
+        const cEntry = causeMap.get(causa) ?? { count: 0, sumTr: 0, sumTp: 0, countTp: 0, excessMin: 0 };
+        cEntry.count += 1;
+        cEntry.sumTr += trSec;
+        cEntry.excessMin += hasTp ? Math.max(0, trSec - tpVal!) + (trSec > meta ? (trSec - meta) * 0.25 : 0) : Math.max(0, trSec - meta);
+        if (hasTp) {
+          cEntry.sumTp += tpVal!;
+          cEntry.countTp += 1;
+        }
+        causeMap.set(causa, cEntry);
       }
 
       const evidence: TmrSecundarioOrderEvidence = {
@@ -221,29 +261,36 @@ export function analyzeTmrSecundario(deslocRows: CsvRow[], kpis: KpiInsight[], l
         causa,
         tr_sec_min: round1(trSec),
         tl_ordem_min: tlVal !== null && Number.isFinite(tlVal) ? round1(tlVal) : undefined,
-        tempo_padrao_min: tpVal !== null && Number.isFinite(tpVal) && tpVal > 0 ? round1(tpVal) : undefined,
+        tempo_padrao_min: hasTp ? round1(tpVal!) : undefined,
         a_caminho: aCaminhoRaw || undefined,
         no_local: noLocalRaw || undefined,
         liberada: liberadaRaw || undefined,
-        inicio_intervalo: hasIntervalOverlap(noLocalRaw, liberadaRaw, iniIntRaw, fimIntRaw) ? (iniIntRaw || undefined) : undefined,
-        fim_intervalo: hasIntervalOverlap(noLocalRaw, liberadaRaw, iniIntRaw, fimIntRaw) ? (fimIntRaw || undefined) : undefined,
+        inicio_intervalo: intervalOverlap ? (iniIntRaw || undefined) : undefined,
+        fim_intervalo: intervalOverlap ? (fimIntRaw || undefined) : undefined,
         qtd_equipes: qtdEqVal !== null && Number.isFinite(qtdEqVal) && qtdEqVal > 1 ? Math.round(qtdEqVal) : undefined,
         is_improdutiva: isImp || undefined,
+        within_tempo_padrao: withinTp || undefined,
+        day_tmr_min: daySt.avgTr,
+        day_orders_count: daySt.count,
         flags,
         alertTexts,
       };
-      if (trSec <= meta + TMR_SEC_MARGINAL_TOLERANCE && flags.length === 0) {
-        marginal.push(evidence);
-      } else {
+
+      const hasRedFlag = flags.includes('estouro_padrao') || flags.includes('tr_critico') || flags.includes('improdutiva_bt') || flags.includes('intervalo_no_reparo') || flags.includes('possivel_apontamento');
+      const isDayRelevant = daySt.avgTr > meta + TMR_SEC_MARGINAL_TOLERANCE;
+
+      if (hasRedFlag || (isDayRelevant && trSec > meta)) {
         flagged.push(evidence);
+      } else if (daySt.avgTr > meta && trSec > meta) {
+        // Dia em faixa marginal (51–55 min de média diária) sem Red Flag na OS → recolhido
+        marginal.push(evidence);
       }
     }
 
-    if (allTrValues.length === 0) continue;
-
-    const medianMin = round1(computeMedian(allTrValues));
-    const outlierCutoff = Math.max(meta, medianMin * 2);
+    const medianMin = round1(computeMedian(dailyAverages));
+    const outlierCutoff = Math.max(meta, computeMedian(allTrValues) * 2);
     const outliersCount = allTrValues.filter((v) => v > outlierCutoff).length;
+
     const topCauses: TmrSecundarioCauseSummary[] = [...causeMap.entries()]
       .sort((a, b) => b[1].excessMin - a[1].excessMin)
       .slice(0, 3)
@@ -254,8 +301,21 @@ export function analyzeTmrSecundario(deslocRows: CsvRow[], kpis: KpiInsight[], l
         avgTempoPadraoMin: c.countTp > 0 ? round1(c.sumTp / c.countTp) : undefined,
       }));
 
-    flagged.sort((a, b) => b.tr_sec_min - a.tr_sec_min);
+    flagged.sort((a, b) => {
+      const aRed = a.flags.includes('estouro_padrao') || a.flags.includes('tr_critico') ? 1 : 0;
+      const bRed = b.flags.includes('estouro_padrao') || b.flags.includes('tr_critico') ? 1 : 0;
+      if (aRed !== bRed) return bRed - aRed;
+      return b.tr_sec_min - a.tr_sec_min;
+    });
     marginal.sort((a, b) => b.tr_sec_min - a.tr_sec_min);
+
+    const workedDays = dayStats.size;
+    const profile: TmrSecundarioTeamAnalysis['profile'] =
+      ordersAboveTempoPadrao === 0 && ordersWithinTempoPadraoHighTr > 0 && countTrCritico === 0
+        ? 'complexidade'
+        : medianMin <= meta
+          ? 'outlier'
+          : 'cronico';
 
     results.push({
       team: target.team,
@@ -263,15 +323,19 @@ export function analyzeTmrSecundario(deslocRows: CsvRow[], kpis: KpiInsight[], l
       medianMin,
       metaTarget: meta,
       gap: round1(Math.max(0, target.rawValue - meta)),
-      profile: medianMin <= meta ? 'outlier' : 'cronico',
-      workedDays: dates.size,
+      profile,
+      workedDays,
+      daysAboveMeta,
+      pctDaysAboveMeta: workedDays > 0 ? round1((daysAboveMeta / workedDays) * 100) : 0,
       totalSecondaryOrders: allTrValues.length,
       ordersAboveMeta,
       pctAboveMeta: round1((ordersAboveMeta / allTrValues.length) * 100),
+      ordersAboveTempoPadrao,
+      ordersWithinTempoPadraoHighTr,
       outliersCount,
       outliersPct: round1((outliersCount / allTrValues.length) * 100),
       topCauses,
-      flaggedOrders: flagged.slice(0, 8),
+      flaggedOrders: flagged.slice(0, 12),
       marginalOrders: marginal.length > 0 ? marginal : undefined,
       summary: {
         countEstouroPadrao,
