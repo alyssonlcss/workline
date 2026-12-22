@@ -4,6 +4,7 @@ import type { EnrichedIncidence, TmrSecundarioFlag, TmrSecundarioOrderEvidence, 
 import type { PdfThemeColors } from './action-plan-pdf.builder';
 import { IncidencePdfFormatter } from '../utils/incidence-pdf-formatter.util';
 import { buildPdfOsRun } from '../../../shared/utils/incidence-link.util';
+import { parseDateRefSortable } from '../../../shared/utils/kpi-date-groups.util';
 
 function flagBadgeStyle(flag: TmrSecundarioFlag, o: TmrSecundarioOrderEvidence): { label: string; color: string; bg: string } {
   switch (flag) {
@@ -141,12 +142,22 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
       });
     }
 
-    // Sub-cards de OS Críticas — espelho de .tmr-sec-order
-    (a.flaggedOrders ?? []).forEach((o, oIdx) => {
+    // Sub-cards de OS Críticas agrupados por Data Referência (mesmo padrão dos demais KPIs)
+    const sortedOrders = [...(a.flaggedOrders ?? [])].sort((x, y) => {
+      const dateDiff = parseDateRefSortable(x.date_ref) - parseDateRefSortable(y.date_ref);
+      return dateDiff !== 0 ? dateDiff : (y.tr_sec_min ?? 0) - (x.tr_sec_min ?? 0);
+    });
+    let lastDateRef = '';
+    sortedOrders.forEach((o) => {
+      const curDateRef = (o.date_ref ?? '').trim() || 'Sem data';
+      const isNewDate = curDateRef !== lastDateRef;
+      if (isNewDate) {
+        cardStack.push({ text: curDateRef, fontSize: 8, bold: true, color: c.dark, fillColor: '#e2e8f0', margin: [0, 4, 0, 2], padding: [4, 2, 4, 2] });
+        lastDateRef = curDateRef;
+      }
       const headerRuns: any[] = [
         buildPdfOsRun('OS ', o.nr_ordem, incidenceUrlTemplate, { bold: true, fontSize: 7.2, color: '#0f172a' }),
-        { text: `  ${o.date_ref}  `, fontSize: 6.6, color: '#64748b' },
-        { text: `${o.causa}  `, bold: true, fontSize: 6.8, color: '#334155' },
+        { text: '  ', fontSize: 6.5 },
         { text: ` TR ${fmt(o.tr_sec_min, 0)} min `, bold: true, fontSize: 6.5, color: '#b91c1c', background: '#fef2f2' },
       ];
       if (o.no_local && o.liberada) {
@@ -182,8 +193,14 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
         }
       }
 
+      const ccParts: string[] = [];
+      if (o.classe) ccParts.push(`Classe: ${o.classe}`);
+      if (o.classe && o.causa) ccParts.push('  \u00b7  ');
+      if (o.causa) ccParts.push(`Causa: ${o.causa}`);
+
       const tlBlock = buildTimelinePdf && (o.a_caminho || (o.no_local && o.liberada)) ? buildTimelinePdf(o) : null;
-      const orderInner: any[] = [{ text: headerRuns, margin: [0, 0, 0, tlBlock || alertStack.length > 0 ? 3 : 0] }];
+      const orderInner: any[] = [{ text: headerRuns, margin: [0, 0, 0, ccParts.length > 0 || tlBlock || alertStack.length > 0 ? 2 : 0] }];
+      if (ccParts.length > 0) orderInner.push({ text: ccParts.join(''), fontSize: 7, color: c.gray, margin: [0, 0, 0, 2] });
       if (tlBlock) orderInner.push(tlBlock);
       if (alertStack.length > 0) {
         orderInner.push({
@@ -205,7 +222,7 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
 
       cardStack.push({
         ...buildRoundedBox(orderInner, 519, '#fffafa', '#fee2e2', 5, undefined, true),
-        margin: [0, oIdx === 0 ? 0 : 4, 0, 0],
+        margin: [0, isNewDate ? 2 : 4, 0, 0],
       });
     });
 

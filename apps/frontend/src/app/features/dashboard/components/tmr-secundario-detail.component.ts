@@ -6,6 +6,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import type { EnrichedIncidence, IncidenceTag, TmrSecundarioFlag, TmrSecundarioOrderEvidence, TmrSecundarioTeamAnalysis } from '../../../core/api/scanner-api.service';
 import { TimelineVisualComponent } from '../../../shared/components/timeline-visual/timeline-visual.component';
 import { buildIncidenceDetailUrl } from '../../../shared/utils/incidence-link.util';
+import { parseDateRefSortable } from '../../../shared/utils/kpi-date-groups.util';
 
 @Component({
   selector: 'app-tmr-secundario-detail',
@@ -34,26 +35,32 @@ import { buildIncidenceDetailUrl } from '../../../shared/utils/incidence-link.ut
           </div>
 
           <div class="tmr-sec-orders" *ngIf="a.flaggedOrders && a.flaggedOrders.length > 0">
-            <div class="tmr-sec-order" *ngFor="let o of a.flaggedOrders">
-              <div class="tmr-sec-order-head">
-                <a *ngIf="osUrl(o.nr_ordem) as url; else plainTmrOs" class="tmr-sec-os tmr-sec-os--link" [href]="url" target="_blank" rel="noopener noreferrer">OS {{ o.nr_ordem }}</a><ng-template #plainTmrOs><span class="tmr-sec-os">OS {{ o.nr_ordem }}</span></ng-template>
-                <span class="tmr-sec-date">{{ o.date_ref }}</span>
-                <span class="tmr-sec-causa">{{ o.causa }}</span>
-                <span class="tmr-badge tmr-badge--danger">TR {{ o.tr_sec_min | number:'1.0-0' }} min</span>
-                <span class="tmr-badge tmr-badge--info" *ngIf="o.no_local && o.liberada">🕒 {{ shortTime(o.no_local) }}→{{ shortTime(o.liberada) }}</span>
-                <ng-container *ngFor="let t of openviewTags(a.team, o)">
-                  <span class="tmr-badge" [ngClass]="tagClass(t)">{{ t.label }}</span>
-                </ng-container>
-                <span *ngFor="let f of o.flags" class="tmr-badge" [ngClass]="flagClass(f)">{{ flagLabel(f, o) }}</span>
+            <ng-container *ngFor="let grp of groupOrdersByDate(a.flaggedOrders)">
+              <div class="ev-date-group-header">{{ grp.dateRef }}</div>
+              <div class="tmr-sec-order" *ngFor="let o of grp.items">
+                <div class="tmr-sec-order-head">
+                  <a *ngIf="osUrl(o.nr_ordem) as url; else plainTmrOs" class="tmr-sec-os tmr-sec-os--link" [href]="url" target="_blank" rel="noopener noreferrer">OS {{ o.nr_ordem }}</a><ng-template #plainTmrOs><span class="tmr-sec-os">OS {{ o.nr_ordem }}</span></ng-template>
+                  <span class="tmr-badge tmr-badge--danger">TR {{ o.tr_sec_min | number:'1.0-0' }} min</span>
+                  <span class="tmr-badge tmr-badge--info" *ngIf="o.no_local && o.liberada">🕒 {{ shortTime(o.no_local) }}→{{ shortTime(o.liberada) }}</span>
+                  <ng-container *ngFor="let t of openviewTags(a.team, o)">
+                    <span class="tmr-badge" [ngClass]="tagClass(t)">{{ t.label }}</span>
+                  </ng-container>
+                  <span *ngFor="let f of o.flags" class="tmr-badge" [ngClass]="flagClass(f)">{{ flagLabel(f, o) }}</span>
+                </div>
+                <p class="osdia-ev-causa" *ngIf="o.classe || o.causa">
+                  <span *ngIf="o.classe"><strong>Classe:</strong> {{ o.classe }}</span>
+                  <span class="osdia-ev-causa-sep" *ngIf="o.classe && o.causa"> · </span>
+                  <span *ngIf="o.causa"><strong>Causa:</strong> {{ o.causa }}</span>
+                </p>
+                <app-timeline-visual *ngIf="o.a_caminho || (o.no_local && o.liberada)" [ev]="o" [hidePartida]="true" [trimToACaminho]="true"></app-timeline-visual>
+                <ul class="osdia-ev-alerts" *ngIf="o.flags.length > 0 || openviewFlags(a.team, o).length > 0">
+                  <li class="osdia-ev-alert" *ngFor="let f of o.flags">{{ o.alertTexts[f] }}</li>
+                  <li *ngFor="let flag of openviewFlags(a.team, o)" class="osdia-ev-alert" [class.osdia-ev-alert--info]="flag.color === 'blue'">
+                    <span [innerHTML]="sanitizeHtml(flag.html)"></span>
+                  </li>
+                </ul>
               </div>
-              <app-timeline-visual *ngIf="o.a_caminho || (o.no_local && o.liberada)" [ev]="o" [hidePartida]="true" [trimToACaminho]="true"></app-timeline-visual>
-              <ul class="osdia-ev-alerts" *ngIf="o.flags.length > 0 || openviewFlags(a.team, o).length > 0">
-                <li class="osdia-ev-alert" *ngFor="let f of o.flags">{{ o.alertTexts[f] }}</li>
-                <li *ngFor="let flag of openviewFlags(a.team, o)" class="osdia-ev-alert" [class.osdia-ev-alert--info]="flag.color === 'blue'">
-                  <span [innerHTML]="sanitizeHtml(flag.html)"></span>
-                </li>
-              </ul>
-            </div>
+            </ng-container>
           </div>
         </div>
       </div>
@@ -74,13 +81,15 @@ import { buildIncidenceDetailUrl } from '../../../shared/utils/incidence-link.ut
     .tmr-sec-causes-title { font-size: 11px; font-weight: 700; color: #334155; }
     .tmr-sec-cause-chip { font-size: 10.5px; color: #1e293b; background: #fff; border: 1px solid #e2e8f0; border-radius: 5px; padding: 2px 6px; }
     .tmr-sec-orders { display: flex; flex-direction: column; gap: 6px; }
+    .ev-date-group-header { font-size: 0.72rem; font-weight: 700; color: var(--muted-strong, #6b7280); text-transform: uppercase; letter-spacing: 0.05em; padding: 6px 8px 2px; border-top: 1px solid var(--border, #e5e7eb); margin-top: 4px; }
     .tmr-sec-order { background: #fffafa; border: 1px solid #fee2e2; border-radius: 6px; padding: 8px 10px; display: grid; gap: 6px; }
     .tmr-sec-order-head { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
     .tmr-sec-os { font-size: 11.5px; font-weight: 800; color: #0f172a; }
     .tmr-sec-os--link { color: #1d4ed8; text-decoration: underline; text-underline-offset: 2px; }
     .tmr-sec-os--link:hover { color: #1e40af; }
-    .tmr-sec-date { font-size: 10.5px; color: #64748b; }
-    .tmr-sec-causa { font-size: 11px; font-weight: 600; color: #334155; }
+    .osdia-ev-causa { margin: 0; font-size: 0.74rem; color: var(--muted-strong, #475569); line-height: 1.4; }
+    .osdia-ev-causa strong { color: var(--text, #0f172a); font-weight: 600; }
+    .osdia-ev-causa-sep { opacity: 0.55; }
     .osdia-ev-alerts { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
     .osdia-ev-alert { font-size: 0.76rem; color: var(--text, #1e293b); line-height: 1.5; padding-left: 14px; position: relative; }
     .osdia-ev-alert::before { content: '⚠'; position: absolute; left: 0; color: #b91c3a; font-size: 0.7rem; top: 2px; }
@@ -98,6 +107,21 @@ export class TmrSecundarioDetailComponent {
 
   osUrl(nrOrdem: string): string | null {
     return buildIncidenceDetailUrl(this.incidenceUrlTemplate, nrOrdem);
+  }
+
+  groupOrdersByDate(orders: TmrSecundarioOrderEvidence[]): Array<{ dateRef: string; items: TmrSecundarioOrderEvidence[] }> {
+    const map = new Map<string, TmrSecundarioOrderEvidence[]>();
+    for (const o of orders ?? []) {
+      const key = (o.date_ref ?? '').trim() || '—';
+      if (!map.has(key)) map.set(key, []);
+      map.get(key)!.push(o);
+    }
+    return Array.from(map.entries())
+      .map(([dateRef, items]) => ({
+        dateRef,
+        items: [...items].sort((a, b) => (b.tr_sec_min ?? 0) - (a.tr_sec_min ?? 0)),
+      }))
+      .sort((a, b) => parseDateRefSortable(a.dateRef) - parseDateRefSortable(b.dateRef));
   }
 
   shortTime(raw?: string): string {
