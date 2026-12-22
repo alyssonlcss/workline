@@ -97,12 +97,12 @@ interface TmrDateGroup {
             </ng-container>
           </div>
 
-          <!-- Bloco recolhido para dias com média diária marginal (51–55 min · sem Red Flag) -->
+          <!-- Bloco recolhido para dias marginais (51–55 min) ou OS ≤50 min (mesmo acima do T. Padrão) -->
           <div class="tmr-marginal-block" [class.tmr-marginal-block--expanded]="isMarginalExpanded(a.team)" *ngIf="a.marginalOrders && a.marginalOrders.length > 0">
             <button type="button" class="tmr-marginal-header" [attr.aria-expanded]="isMarginalExpanded(a.team)" (click)="toggleMarginal(a.team)">
               <span class="tmr-marginal-title">
                 <span>{{ isMarginalExpanded(a.team) ? '▾' : '▸' }}</span>
-                ✓ Dias em faixa marginal ({{ a.metaTarget + 1 }}–{{ a.metaTarget + 5 }} min na média diária · sem Red Flag)
+                ✓ Recolhidos (dias marginais ≤{{ a.metaTarget + 5 }}m ou OS ≤{{ a.metaTarget }}m)
               </span>
               <span class="tmr-marginal-count">{{ a.marginalOrders.length }} OS</span>
             </button>
@@ -122,6 +122,7 @@ interface TmrDateGroup {
                     <ng-container *ngFor="let t of openviewTags(a.team, o)">
                       <span class="tmr-badge" [ngClass]="tagClass(t)">{{ t.label }}</span>
                     </ng-container>
+                    <span *ngFor="let f of o.flags" class="tmr-badge" [ngClass]="flagClass(f)" [title]="flagTitle(f, o)">{{ flagLabel(f, o) }}</span>
                   </div>
                   <p class="osdia-ev-causa" *ngIf="o.classe || o.causa">
                     <span *ngIf="o.classe"><strong>Classe:</strong> {{ o.classe }}</span>
@@ -129,7 +130,10 @@ interface TmrDateGroup {
                     <span *ngIf="o.causa"><strong>Causa:</strong> {{ o.causa }}</span>
                   </p>
                   <app-timeline-visual *ngIf="o.a_caminho || (o.no_local && o.liberada)" [ev]="o" [hidePartida]="true" [trimToACaminho]="true"></app-timeline-visual>
-                  <ul class="osdia-ev-alerts" *ngIf="openviewFlags(a.team, o).length > 0">
+                  <ul class="osdia-ev-alerts" *ngIf="o.flags.length > 0 || openviewFlags(a.team, o).length > 0">
+                    <li class="osdia-ev-alert" [class.osdia-ev-alert--warn]="isWarnFlag(f)" *ngFor="let f of o.flags">
+                      <strong>{{ alertTitle(f) }}</strong> <span [innerHTML]="highlightMin(o.alertTexts[f] || '')"></span>
+                    </li>
                     <li *ngFor="let flag of openviewFlags(a.team, o)" class="osdia-ev-alert" [class.osdia-ev-alert--info]="flag.color === 'blue'">
                       <span [innerHTML]="sanitizeHtml(flag.html)"></span>
                     </li>

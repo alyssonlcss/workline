@@ -202,7 +202,7 @@ export function analyzeTmrSecundario(deslocRows: CsvRow[], kpis: KpiInsight[], l
       const withinTp = hasTp && !exceedsTp;
 
       if (trSec > meta) ordersAboveMeta += 1;
-      if (exceedsTp) ordersAboveTempoPadrao += 1;
+      if (exceedsTp && trSec > meta) ordersAboveTempoPadrao += 1;
       if (withinTp && trSec > meta) ordersWithinTempoPadraoHighTr += 1;
 
       const flags: TmrSecundarioFlag[] = [];
@@ -241,8 +241,8 @@ export function analyzeTmrSecundario(deslocRows: CsvRow[], kpis: KpiInsight[], l
         alertTexts.multi_equipe = `Ocorrência atendida por ${Math.round(qtdEqVal)} equipes (maior complexidade operacional).`;
       }
 
-      // Causas ofensoras: prioriza OS que estouraram Tempo Padrão ou que puxaram dias acima de 50m
-      if (exceedsTp || (daySt.avgTr > meta && trSec > meta)) {
+      // Causas ofensoras: apenas OS > 50m que puxaram o TMR do dia ou estouraram Tempo Padrão
+      if (trSec > meta && (exceedsTp || daySt.avgTr > meta)) {
         const cEntry = causeMap.get(causa) ?? { count: 0, sumTr: 0, sumTp: 0, countTp: 0, excessMin: 0 };
         cEntry.count += 1;
         cEntry.sumTr += trSec;
@@ -279,9 +279,12 @@ export function analyzeTmrSecundario(deslocRows: CsvRow[], kpis: KpiInsight[], l
       const hasRedFlag = flags.includes('estouro_padrao') || flags.includes('tr_critico') || flags.includes('improdutiva_bt') || flags.includes('intervalo_no_reparo') || flags.includes('possivel_apontamento');
       const isDayRelevant = daySt.avgTr > meta + TMR_SEC_MARGINAL_TOLERANCE;
 
-      if (hasRedFlag || (isDayRelevant && trSec > meta)) {
+      if (trSec <= meta) {
+        // OS <= 50 min ajuda a média do KPI: mesmo acima do Tempo Padrão, fica recolhida (não exibida automaticamente)
+        if (hasRedFlag) marginal.push(evidence);
+      } else if (hasRedFlag || isDayRelevant) {
         flagged.push(evidence);
-      } else if (daySt.avgTr > meta && trSec > meta) {
+      } else if (daySt.avgTr > meta) {
         // Dia em faixa marginal (51–55 min de média diária) sem Red Flag na OS → recolhido
         marginal.push(evidence);
       }
