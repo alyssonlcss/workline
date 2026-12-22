@@ -186,7 +186,7 @@ export function buildTimelineSegments(ev: any, hidePartida: boolean, trimToACami
         else if (ev.tr_sec_min !== undefined) durationMin = Math.max(ev.tr_sec_min, 1);
       }
       if (ev.flags?.includes('tr_excede_hd')) flags.push('TR > 20% HD e M300');
-      if (ev.tr_sec_min !== undefined && ev.tr_sec_min > 50) flags.push('TMR Secundário > 50 min');
+      if (ev.tr_sec_min !== undefined && ev.tr_sec_min > 55) flags.push('TMR Secundário > 55 min');
     } else if (label === 'Deslocamento p/OS' && ev.tl_ordem_min !== undefined) {
       durationMin = Math.max(ev.tl_ordem_min, 1);
       if (ev.flags?.includes('tl_excede_hd')) flags.push('Temp. Deslocamento Alto');

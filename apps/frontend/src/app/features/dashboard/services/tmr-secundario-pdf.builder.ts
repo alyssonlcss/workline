@@ -210,7 +210,7 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
       }
 
       const alertStack: any[] = [];
-      if (o.tr_sec_min > a.metaTarget && !o.flags.includes('tr_critico')) {
+      if (o.tr_sec_min > a.metaTarget + 5 && !o.flags.includes('tr_critico')) {
         const excess = Math.max(1, Math.round(o.tr_sec_min - a.metaTarget));
         alertStack.push(
           buildPdfAlertRuns(

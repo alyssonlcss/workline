@@ -114,6 +114,8 @@ export function analyzeRetornoBase(deslocRows: CsvRow[], kpis: KpiInsight[], glo
       const diasAcimaMetaCount = valuesAboveLimit.length;
 
       const flaggedDays: RetornoBaseDayEvidence[] = [];
+      const marginalDays: RetornoBaseDayEvidence[] = [];
+      const RETORNO_MARGINAL_TOLERANCE = 5; // +1 a +5 min recolhidos sem Red Flag
       let countRetornoAlto = 0;
       let countRetornoMuitoAlto = 0;
 
@@ -122,18 +124,19 @@ export function analyzeRetornoBase(deslocRows: CsvRow[], kpis: KpiInsight[], glo
         if (effectiveRetorno === null || !Number.isFinite(effectiveRetorno) || effectiveRetorno <= 0) continue;
 
         const flags: RetornoBaseDayEvidence['flags'] = [];
-        
+
         if (effectiveRetorno > limitMin * 1.5) { flags.push('retorno_muito_alto'); countRetornoMuitoAlto++; }
-        else if (effectiveRetorno > limitMin) { flags.push('retorno_alto'); countRetornoAlto++; }
+        else if (effectiveRetorno > limitMin + RETORNO_MARGINAL_TOLERANCE) { flags.push('retorno_alto'); countRetornoAlto++; }
 
         if (divergenceDetected) {
           flags.push('retorno_divergente');
         }
 
-        if (flags.length === 0) continue;
+        const isMarginal = flags.length === 0 && effectiveRetorno > limitMin;
+        if (flags.length === 0 && !isMarginal) continue;
 
         const dateStr = dateCol ? String(row[dateCol] ?? '').trim() : '';
-        flaggedDays.push({
+        const dayEvidence: RetornoBaseDayEvidence = {
           date_ref: dateStr,
           nr_ordem: lastOrderByDate.get(dateStr)?.nr,
           retorno_base_min: round2(rawRetornoMin ?? 0),
@@ -143,14 +146,18 @@ export function analyzeRetornoBase(deslocRows: CsvRow[], kpis: KpiInsight[], glo
           hora_ultima_ordem: horaUltimaCol ? String(row[horaUltimaCol] ?? '').trim() : '',
           log_off_corrigido: logOffCorCol  ? String(row[logOffCorCol] ?? '').trim()  : '',
           flags,
-        });
+        };
+        if (isMarginal) marginalDays.push(dayEvidence);
+        else flaggedDays.push(dayEvidence);
       }
 
       flaggedDays.sort((a, b) => b.retorno_base_min - a.retorno_base_min);
+      marginalDays.sort((a, b) => b.retorno_base_min - a.retorno_base_min);
+      const extraDays = [...flaggedDays.slice(10), ...marginalDays];
 
       const enrichedFlagged = enrichRetornoEvidence(flaggedDays.slice(0, 10), limitMin, team, globalAverages);
-      const extraFlagged = flaggedDays.length > 10
-        ? enrichRetornoEvidence(flaggedDays.slice(10), limitMin, team, globalAverages)
+      const extraFlagged = extraDays.length > 0
+        ? enrichRetornoEvidence(extraDays, limitMin, team, globalAverages)
         : [];
 
       result.push({

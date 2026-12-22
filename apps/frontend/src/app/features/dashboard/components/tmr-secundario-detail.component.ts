@@ -53,8 +53,8 @@ import { parseDateRefSortable } from '../../../shared/utils/kpi-date-groups.util
                   <span *ngIf="o.causa"><strong>Causa:</strong> {{ o.causa }}</span>
                 </p>
                 <app-timeline-visual *ngIf="o.a_caminho || (o.no_local && o.liberada)" [ev]="o" [hidePartida]="true" [trimToACaminho]="true"></app-timeline-visual>
-                <ul class="osdia-ev-alerts" *ngIf="o.tr_sec_min > a.metaTarget || o.flags.length > 0 || openviewFlags(a.team, o).length > 0">
-                  <li class="osdia-ev-alert" *ngIf="o.tr_sec_min > a.metaTarget && !o.flags.includes('tr_critico')">
+                <ul class="osdia-ev-alerts" *ngIf="o.tr_sec_min > a.metaTarget + 5 || o.flags.length > 0 || openviewFlags(a.team, o).length > 0">
+                  <li class="osdia-ev-alert" *ngIf="o.tr_sec_min > a.metaTarget + 5 && !o.flags.includes('tr_critico')">
                     <strong>Tempo de Reparo acima da meta (TMR Sec.):</strong> <span [innerHTML]="highlightMin(metaExceededText(o, a.metaTarget))"></span>
                   </li>
                   <li class="osdia-ev-alert" [class.osdia-ev-alert--warn]="isWarnFlag(f)" *ngFor="let f of o.flags">
@@ -66,6 +66,43 @@ import { parseDateRefSortable } from '../../../shared/utils/kpi-date-groups.util
                 </ul>
               </div>
             </ng-container>
+          </div>
+
+          <!-- Bloco recolhido para estouros marginais (+1 a +5 min sem Red Flag) -->
+          <div class="tmr-marginal-block" [class.tmr-marginal-block--expanded]="isMarginalExpanded(a.team)" *ngIf="a.marginalOrders && a.marginalOrders.length > 0">
+            <button type="button" class="tmr-marginal-header" [attr.aria-expanded]="isMarginalExpanded(a.team)" (click)="toggleMarginal(a.team)">
+              <span class="tmr-marginal-title">
+                <span>{{ isMarginalExpanded(a.team) ? '▾' : '▸' }}</span>
+                ✓ Estouros marginais ({{ a.metaTarget + 1 }}–{{ a.metaTarget + 5 }} min · sem Red Flag)
+              </span>
+              <span class="tmr-marginal-count">{{ a.marginalOrders.length }} OS</span>
+            </button>
+            <div class="tmr-sec-orders" *ngIf="isMarginalExpanded(a.team)">
+              <ng-container *ngFor="let grp of groupOrdersByDate(a.marginalOrders)">
+                <div class="ev-date-group-header">{{ grp.dateRef }}</div>
+                <div class="tmr-sec-order tmr-sec-order--marginal" *ngFor="let o of grp.items">
+                  <div class="tmr-sec-order-head">
+                    <a *ngIf="osUrl(o.nr_ordem) as url; else plainMargOs" class="tmr-sec-os tmr-sec-os--link" [href]="url" target="_blank" rel="noopener noreferrer">OS {{ o.nr_ordem }}</a><ng-template #plainMargOs><span class="tmr-sec-os">OS {{ o.nr_ordem }}</span></ng-template>
+                    <span class="tmr-badge tmr-badge--marginal">TR {{ o.tr_sec_min | number:'1.0-0' }}m (+{{ o.tr_sec_min - a.metaTarget | number:'1.0-0' }}m marginal)</span>
+                    <span class="tmr-badge tmr-badge--info" *ngIf="o.no_local && o.liberada">🕒 {{ shortTime(o.no_local) }}→{{ shortTime(o.liberada) }}</span>
+                    <ng-container *ngFor="let t of openviewTags(a.team, o)">
+                      <span class="tmr-badge" [ngClass]="tagClass(t)">{{ t.label }}</span>
+                    </ng-container>
+                  </div>
+                  <p class="osdia-ev-causa" *ngIf="o.classe || o.causa">
+                    <span *ngIf="o.classe"><strong>Classe:</strong> {{ o.classe }}</span>
+                    <span class="osdia-ev-causa-sep" *ngIf="o.classe && o.causa"> · </span>
+                    <span *ngIf="o.causa"><strong>Causa:</strong> {{ o.causa }}</span>
+                  </p>
+                  <app-timeline-visual *ngIf="o.a_caminho || (o.no_local && o.liberada)" [ev]="o" [hidePartida]="true" [trimToACaminho]="true"></app-timeline-visual>
+                  <ul class="osdia-ev-alerts" *ngIf="openviewFlags(a.team, o).length > 0">
+                    <li *ngFor="let flag of openviewFlags(a.team, o)" class="osdia-ev-alert" [class.osdia-ev-alert--info]="flag.color === 'blue'">
+                      <span [innerHTML]="sanitizeHtml(flag.html)"></span>
+                    </li>
+                  </ul>
+                </div>
+              </ng-container>
+            </div>
           </div>
         </div>
       </div>
@@ -83,6 +120,13 @@ import { parseDateRefSortable } from '../../../shared/utils/kpi-date-groups.util
     .tmr-badge--std { background: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
     .tmr-badge--warn { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
     .tmr-badge--info { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+    .tmr-badge--marginal { background: #f0fdf4; color: #166534; border-color: #bbf7d0; }
+    .tmr-marginal-block { background: linear-gradient(135deg, rgba(34, 197, 94, 0.14), rgba(16, 185, 129, 0.08)); border: 1px solid rgba(34, 197, 94, 0.45); border-left: 4px solid #16a34a; border-radius: 8px; padding: 8px 12px; margin-top: 8px; display: grid; gap: 8px; }
+    .tmr-marginal-header { width: 100%; background: transparent; border: none; padding: 2px 0; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; }
+    .tmr-marginal-block--expanded .tmr-marginal-header { padding-bottom: 6px; border-bottom: 1px solid rgba(34, 197, 94, 0.35); }
+    .tmr-marginal-title { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 700; color: #16a34a; }
+    .tmr-marginal-count { font-size: 0.7rem; font-weight: 700; color: #fff; background: #16a34a; border-radius: 999px; padding: 2px 8px; }
+    .tmr-sec-order--marginal { background: #ffffff; border-color: rgba(34, 197, 94, 0.35); }
     .tmr-sec-causes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; background: #f8fafc; border-radius: 6px; margin-bottom: 8px; }
     .tmr-sec-causes-title { font-size: 11px; font-weight: 700; color: #334155; }
     .tmr-sec-cause-chip { font-size: 10.5px; color: #1e293b; background: #fff; border: 1px solid #e2e8f0; border-radius: 5px; padding: 2px 6px; }
@@ -114,6 +158,17 @@ export class TmrSecundarioDetailComponent {
   @Input() analyses?: TmrSecundarioTeamAnalysis[];
   @Input() getIncidence?: (team: string, ev: TmrSecundarioOrderEvidence) => EnrichedIncidence | undefined;
   @Input() incidenceUrlTemplate?: string;
+
+  private readonly expandedMarginalTeams = new Set<string>();
+
+  isMarginalExpanded(team: string): boolean {
+    return this.expandedMarginalTeams.has(team);
+  }
+
+  toggleMarginal(team: string): void {
+    if (this.expandedMarginalTeams.has(team)) this.expandedMarginalTeams.delete(team);
+    else this.expandedMarginalTeams.add(team);
+  }
 
   osUrl(nrOrdem: string): string | null {
     return buildIncidenceDetailUrl(this.incidenceUrlTemplate, nrOrdem);

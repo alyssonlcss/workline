@@ -54,6 +54,7 @@ export interface TmrSecundarioTeamAnalysis {
   outliersPct: number;
   topCauses: TmrSecundarioCauseSummary[];
   flaggedOrders: TmrSecundarioOrderEvidence[];
+  marginalOrders?: TmrSecundarioOrderEvidence[];
   summary: {
     countEstouroPadrao: number;
     countTrCritico: number;
@@ -65,6 +66,7 @@ export interface TmrSecundarioTeamAnalysis {
 }
 
 const TMR_SEC_META = 50;
+const TMR_SEC_MARGINAL_TOLERANCE = 5;
 const TMR_SEC_CRITICO = 100;
 
 function computeMedian(values: number[]): number {
@@ -131,6 +133,7 @@ export function analyzeTmrSecundario(deslocRows: CsvRow[], kpis: KpiInsight[], l
     const allTrValues: number[] = [];
     const causeMap = new Map<string, { count: number; sumTr: number; sumTp: number; countTp: number; excessMin: number }>();
     const flagged: TmrSecundarioOrderEvidence[] = [];
+    const marginal: TmrSecundarioOrderEvidence[] = [];
 
     let ordersAboveMeta = 0;
     let countEstouroPadrao = 0;
@@ -211,7 +214,7 @@ export function analyzeTmrSecundario(deslocRows: CsvRow[], kpis: KpiInsight[], l
         alertTexts.multi_equipe = `Ocorrência atendida por ${Math.round(qtdEqVal)} equipes (maior complexidade operacional).`;
       }
 
-      flagged.push({
+      const evidence: TmrSecundarioOrderEvidence = {
         nr_ordem: nrOrdem,
         date_ref: dateStr,
         classe,
@@ -228,7 +231,12 @@ export function analyzeTmrSecundario(deslocRows: CsvRow[], kpis: KpiInsight[], l
         is_improdutiva: isImp || undefined,
         flags,
         alertTexts,
-      });
+      };
+      if (trSec <= meta + TMR_SEC_MARGINAL_TOLERANCE && flags.length === 0) {
+        marginal.push(evidence);
+      } else {
+        flagged.push(evidence);
+      }
     }
 
     if (allTrValues.length === 0) continue;
@@ -247,6 +255,7 @@ export function analyzeTmrSecundario(deslocRows: CsvRow[], kpis: KpiInsight[], l
       }));
 
     flagged.sort((a, b) => b.tr_sec_min - a.tr_sec_min);
+    marginal.sort((a, b) => b.tr_sec_min - a.tr_sec_min);
 
     results.push({
       team: target.team,
@@ -263,6 +272,7 @@ export function analyzeTmrSecundario(deslocRows: CsvRow[], kpis: KpiInsight[], l
       outliersPct: round1((outliersCount / allTrValues.length) * 100),
       topCauses,
       flaggedOrders: flagged.slice(0, 8),
+      marginalOrders: marginal.length > 0 ? marginal : undefined,
       summary: {
         countEstouroPadrao,
         countTrCritico,

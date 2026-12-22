@@ -1,4 +1,4 @@
-﻿import type { CsvRow } from '../csv-utils.js';
+import type { CsvRow } from '../csv-utils.js';
 import type { PrimeiroLoginTeamAnalysis, PrimeiroLoginDayEvidence, KpiInsight, GlobalAveragesMap } from '../types.js';
 import { createAccessor, parseNumber, normalizeToken, round2, parseDateTimeBr, minutesBetween } from '../csv-utils.js';
 import { enrichLoginEvidence } from './domain-enrichers.js';
@@ -104,8 +104,10 @@ export function analyzePrimeiroLogin(deslocRows: CsvRow[], kpis: KpiInsight[], g
       const diasAcimaMetaCount = teamLoginValues.filter((v) => v > LOGIN_META).length;
 
       const flaggedDays: PrimeiroLoginDayEvidence[] = [];
+      const marginalDays: PrimeiroLoginDayEvidence[] = [];
       let countLoginTardio = 0;
       let countLoginMuitoTardio = 0;
+      const LOGIN_MARGINAL_TOLERANCE = 2; // 9–10 min recolhidos sem Red Flag
 
       for (const row of jornadaRows) {
         const loginMin = resolveLoginMin(row);
@@ -113,13 +115,14 @@ export function analyzePrimeiroLogin(deslocRows: CsvRow[], kpis: KpiInsight[], g
 
         const flags: PrimeiroLoginDayEvidence['flags'] = [];
         // login_muito_tardio: > meta * 2 (acima de 16 min)
-        // login_tardio: > meta (acima de 8 min)
+        // login_tardio: > meta + tolerância (acima de 10 min)
         if (loginMin > LOGIN_META * 2) { flags.push('login_muito_tardio'); countLoginMuitoTardio++; }
-        else if (loginMin > LOGIN_META) { flags.push('login_tardio'); countLoginTardio++; }
+        else if (loginMin > LOGIN_META + LOGIN_MARGINAL_TOLERANCE) { flags.push('login_tardio'); countLoginTardio++; }
 
-        if (flags.length === 0) continue;
+        const isMarginal = flags.length === 0 && loginMin > LOGIN_META;
+        if (flags.length === 0 && !isMarginal) continue;
 
-        flaggedDays.push({
+        const dayEvidence: PrimeiroLoginDayEvidence = {
           date_ref: dateCol ? String(row[dateCol] ?? '').trim() : '',
           inicio_calendario: inicioCalCol ? String(row[inicioCalCol] ?? '').trim() : '',
           log_in_corrigido:  logInCorrigidoCol ? String(row[logInCorrigidoCol] ?? '').trim() : '',
@@ -127,10 +130,14 @@ export function analyzePrimeiroLogin(deslocRows: CsvRow[], kpis: KpiInsight[], g
           team_avg_login_min: round2(teamAvgLogin),
           global_avg_login_min: round2(globalAvgLogin),
           flags,
-        });
+        };
+        if (isMarginal) marginalDays.push(dayEvidence);
+        else flaggedDays.push(dayEvidence);
       }
 
       flaggedDays.sort((a, b) => b.primeiro_login_min - a.primeiro_login_min);
+      marginalDays.sort((a, b) => b.primeiro_login_min - a.primeiro_login_min);
+      const extraDays = [...flaggedDays.slice(10), ...marginalDays];
 
       result.push({
         team,
@@ -142,8 +149,8 @@ export function analyzePrimeiroLogin(deslocRows: CsvRow[], kpis: KpiInsight[], g
         totalDays: jornadaRows.length,
         diasAcimaMetaCount,
         flaggedDays: enrichLoginEvidence(flaggedDays.slice(0, 10), LOGIN_META, team, globalAverages),
-        extraFlaggedDays: flaggedDays.length > 10
-          ? enrichLoginEvidence(flaggedDays.slice(10), LOGIN_META, team, globalAverages)
+        extraFlaggedDays: extraDays.length > 0
+          ? enrichLoginEvidence(extraDays, LOGIN_META, team, globalAverages)
           : [],
         summary: { countLoginTardio, countLoginMuitoTardio },
       });

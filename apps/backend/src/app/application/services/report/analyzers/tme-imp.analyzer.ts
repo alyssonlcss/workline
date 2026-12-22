@@ -123,7 +123,7 @@ export function analyzeTmeImp(deslocRows: CsvRow[], kpis: KpiInsight[], globalAv
 
         const flags: TmeImpOrderEvidence['flags'] = [];
         const exceedsTeamAvg = tmeValid && teamAvgTme > 0 && tmeMin! >= teamAvgThreshold;
-        const exceedsMeta = tmeValid && tmeMin! > TME_IMP_META;
+        const exceedsMeta = tmeValid && tmeMin! > TME_IMP_META + 3; // tolerância marginal de +3 min (21–23 min recolhidos)
         if (exceedsTeamAvg || exceedsMeta) { flags.push('tme_muito_alto'); countTmeMuitoAlto++; }
         if (!aCaminho && tlValid)                { flags.push('sem_deslocamento'); countSemDeslocamento++; }
         if (!trValid && tmeValid)                { flags.push('sem_execucao'); countSemExecucao++; }

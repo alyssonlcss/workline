@@ -1,4 +1,4 @@
-﻿import type { CsvRow } from '../csv-utils.js';
+import type { CsvRow } from '../csv-utils.js';
 import type { PrimeiroDeslocTeamAnalysis, PrimeiroDeslocDayEvidence, KpiInsight, GlobalAveragesMap } from '../types.js';
 import { createAccessor, parseNumber, normalizeToken, round2, parseDateTimeBr, minutesBetween } from '../csv-utils.js';
 import { enrichDeslocEvidence } from './domain-enrichers.js';
@@ -148,6 +148,8 @@ export function analyzePrimeiroDesloc(deslocRows: CsvRow[], kpis: KpiInsight[], 
       const diasAcimaMetaCount = teamDeslocValues.filter((v) => v > DESLOC_META).length;
 
       const flaggedDays: PrimeiroDeslocDayEvidence[] = [];
+      const marginalDays: PrimeiroDeslocDayEvidence[] = [];
+      const DESLOC_MARGINAL_TOLERANCE = 3; // 26–28 min recolhidos sem Red Flag
       let countDeslocLento = 0;
       let countDeslocMuitoLento = 0;
       let countSemDeslocRegistrado = 0;
@@ -197,9 +199,9 @@ export function analyzePrimeiroDesloc(deslocRows: CsvRow[], kpis: KpiInsight[], 
           }
         } else {
           // desloc_muito_lento: > meta * 1.5 (> 37.5 min)
-          // desloc_lento: > meta (> 25 min)
+          // desloc_lento: > meta + tolerância (> 28 min)
           if (deslocMin > DESLOC_META * 1.5) { flags.push('desloc_muito_lento'); countDeslocMuitoLento++; }
-          else if (deslocMin > DESLOC_META)  { flags.push('desloc_lento');        countDeslocLento++; }
+          else if (deslocMin > DESLOC_META + DESLOC_MARGINAL_TOLERANCE) { flags.push('desloc_lento'); countDeslocLento++; }
         }
 
         // despacho_tardio: first dispatch > DESPACHO_TARDIO_MIN after inicio_calendario
@@ -218,9 +220,10 @@ export function analyzePrimeiroDesloc(deslocRows: CsvRow[], kpis: KpiInsight[], 
           flags.push('triagem_alto');
         }
 
-        if (flags.length === 0) continue;
+        const isMarginal = flags.length === 0 && deslocMin !== null && Number.isFinite(deslocMin) && deslocMin > DESLOC_META;
+        if (flags.length === 0 && !isMarginal) continue;
 
-        flaggedDays.push({
+        const dayEvidence: PrimeiroDeslocDayEvidence = {
           date_ref:                   dateRef,
           nr_ordem:                   nrOrdemCol ? String(row[nrOrdemCol] ?? '').trim() : '',
           hora_primeiro_despacho:     horaDespacho,
@@ -239,10 +242,14 @@ export function analyzePrimeiroDesloc(deslocRows: CsvRow[], kpis: KpiInsight[], 
           triagem_min:                triagemMin,
           triagem_global_avg_min:     (triagemMin !== undefined && teamAvgTriagemMin > 0) ? teamAvgTriagemMin : undefined,
           flags,
-        });
+        };
+        if (isMarginal) marginalDays.push(dayEvidence);
+        else flaggedDays.push(dayEvidence);
       }
 
       flaggedDays.sort((a, b) => b.primeiro_desloc_min - a.primeiro_desloc_min);
+      marginalDays.sort((a, b) => b.primeiro_desloc_min - a.primeiro_desloc_min);
+      const extraDays = [...flaggedDays.slice(10), ...marginalDays];
 
       result.push({
         team,
@@ -254,8 +261,8 @@ export function analyzePrimeiroDesloc(deslocRows: CsvRow[], kpis: KpiInsight[], 
         totalDays: jornadaData.length,
         diasAcimaMetaCount,
         flaggedDays: enrichDeslocEvidence(flaggedDays.slice(0, 10), DESLOC_META, team, globalAverages),
-        extraFlaggedDays: flaggedDays.length > 10
-          ? enrichDeslocEvidence(flaggedDays.slice(10), DESLOC_META, team, globalAverages)
+        extraFlaggedDays: extraDays.length > 0
+          ? enrichDeslocEvidence(extraDays, DESLOC_META, team, globalAverages)
           : [],
         summary: { countDeslocLento, countDeslocMuitoLento, countSemDeslocRegistrado, countDespachoTardio, countLoginAtrasado },
       });
