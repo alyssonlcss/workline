@@ -127,7 +127,7 @@ export function buildRecurrentWarningLegend(divider: string): string {
   return (
     `${divider}\n💡 *Legenda dos Indicadores e Desvios:*\n` +
     `  ⚡ *TaskTime:* % da jornada em reparo produtivo (meta ≥ 50%; exclui deslocamento e IMP)\n` +
-    `  🔧 *TMR Secundário:* Tempo médio de reparo em ordens secundárias BT (meta ≤ 50 min)\n` +
+    `  🔧 *TMR Secundário:* Média diária de reparo em ordens secundárias BT (meta ≤ 50 min/dia; avaliado junto ao Tempo Padrão)\n` +
     `  🏁 *Partida:* Saída para OS (A Caminho) / preparação com tempo elevado\n` +
     `  📱 *1º Login:* Atraso no 1º login do dia no E-order (meta ≤ 8 min)\n` +
     `  🚐 *1º Desloc.:* Atraso para sinalizar o 1º deslocamento (meta ≤ 25 min)\n` +

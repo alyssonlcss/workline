@@ -39,14 +39,14 @@ const KPI_META: Record<string, KpiVisualMeta> = {
     dec: 1,
   },
   tmrsecundario: {
-    description: 'Representa o TME, corresponde ao tempo médio de reparo das ordens secundárias (BT).',
+    description: 'Tempo médio de reparo das ordens secundárias (BT). A meta de ≤ 50 min é avaliada sobre a média diária de todas as ordens secundárias da equipe — não por ordem isolada. Na análise detalhada, o Tempo Padrão da atividade ajuda a distinguir desvios reais de execução de ocorrências BT complexas executadas dentro do padrão.',
     metaPts: 15,
     maxPts: 18.41,
     unit: ' min',
     dec: 1,
   },
   tmrsecund: {
-    description: 'Representa o TME, corresponde ao tempo médio de reparo das ordens secundárias (BT).',
+    description: 'Tempo médio de reparo das ordens secundárias (BT). A meta de ≤ 50 min é avaliada sobre a média diária de todas as ordens secundárias da equipe — não por ordem isolada. Na análise detalhada, o Tempo Padrão da atividade ajuda a distinguir desvios reais de execução de ocorrências BT complexas executadas dentro do padrão.',
     metaPts: 15,
     maxPts: 18.41,
     unit: ' min',
