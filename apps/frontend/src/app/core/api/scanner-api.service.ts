@@ -66,7 +66,7 @@ export interface TmrSecundarioCauseSummary {
 export interface TmrSecundarioOrderEvidence {
   nr_ordem: string; date_ref: string; classe: string; causa: string;
   tr_sec_min: number; tl_ordem_min?: number; tempo_padrao_min?: number;
-  no_local?: string; liberada?: string; qtd_equipes?: number; is_improdutiva?: boolean;
+  a_caminho?: string; no_local?: string; liberada?: string; inicio_intervalo?: string; fim_intervalo?: string; qtd_equipes?: number; is_improdutiva?: boolean;
   flags: TmrSecundarioFlag[]; alertTexts: Partial<Record<TmrSecundarioFlag, string>>;
 }
 export interface TmrSecundarioTeamAnalysis {

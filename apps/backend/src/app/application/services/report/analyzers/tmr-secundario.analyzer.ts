@@ -30,6 +30,9 @@ export interface TmrSecundarioOrderEvidence {
   tempo_padrao_min?: number;
   no_local?: string;
   liberada?: string;
+  a_caminho?: string;
+  inicio_intervalo?: string;
+  fim_intervalo?: string;
   qtd_equipes?: number;
   is_improdutiva?: boolean;
   flags: TmrSecundarioFlag[];
@@ -108,6 +111,7 @@ export function analyzeTmrSecundario(deslocRows: CsvRow[], kpis: KpiInsight[], l
   const secCol = acc.resolve(['TR Ordem Secundário', 'TR Ordem Secundario', 'TR Ordem Sencundário equipe']);
   const tlCol = acc.resolve(['TL Ordem', 'TL_Ordem']);
   const tpCol = acc.resolve(['tempo_padrao', 'Tempo Padrão', 'Tempo Padrao']);
+  const aCaminhoCol = acc.resolve(['A_Caminho', 'A Caminho']);
   const noLocalCol = acc.resolve(['No_Local', 'No Local']);
   const liberadaCol = acc.resolve(['Liberada']);
   const iniIntCol = acc.resolve(['Inicio Intervalo', 'Início Intervalo']);
@@ -156,6 +160,7 @@ export function analyzeTmrSecundario(deslocRows: CsvRow[], kpis: KpiInsight[], l
       const tlVal = tlCol ? parseNumber(String(row[tlCol] ?? '')) : null;
       const tpVal = tpCol ? parseNumber(String(row[tpCol] ?? '')) : null;
       const qtdEqVal = qtdEqCol ? parseNumber(String(row[qtdEqCol] ?? '')) : null;
+      const aCaminhoRaw = aCaminhoCol ? String(row[aCaminhoCol] ?? '').trim() : '';
       const noLocalRaw = noLocalCol ? String(row[noLocalCol] ?? '').trim() : '';
       const liberadaRaw = liberadaCol ? String(row[liberadaCol] ?? '').trim() : '';
       const iniIntRaw = iniIntCol ? String(row[iniIntCol] ?? '').trim() : '';
@@ -214,8 +219,11 @@ export function analyzeTmrSecundario(deslocRows: CsvRow[], kpis: KpiInsight[], l
         tr_sec_min: round1(trSec),
         tl_ordem_min: tlVal !== null && Number.isFinite(tlVal) ? round1(tlVal) : undefined,
         tempo_padrao_min: tpVal !== null && Number.isFinite(tpVal) && tpVal > 0 ? round1(tpVal) : undefined,
-        no_local: noLocalRaw ? formatTimeOnly(noLocalRaw) : undefined,
-        liberada: liberadaRaw ? formatTimeOnly(liberadaRaw) : undefined,
+        a_caminho: aCaminhoRaw || undefined,
+        no_local: noLocalRaw || undefined,
+        liberada: liberadaRaw || undefined,
+        inicio_intervalo: hasIntervalOverlap(noLocalRaw, liberadaRaw, iniIntRaw, fimIntRaw) ? (iniIntRaw || undefined) : undefined,
+        fim_intervalo: hasIntervalOverlap(noLocalRaw, liberadaRaw, iniIntRaw, fimIntRaw) ? (fimIntRaw || undefined) : undefined,
         qtd_equipes: qtdEqVal !== null && Number.isFinite(qtdEqVal) && qtdEqVal > 1 ? Math.round(qtdEqVal) : undefined,
         is_improdutiva: isImp || undefined,
         flags,

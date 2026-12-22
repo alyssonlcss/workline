@@ -1,14 +1,16 @@
 // Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 // Software proprietário e confidencial. Uso não autorizado é proibido.
 import { CommonModule } from '@angular/common';
-import { Component, Input } from '@angular/core';
+import { Component, Input, inject } from '@angular/core';
+import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import type { EnrichedIncidence, IncidenceTag, TmrSecundarioFlag, TmrSecundarioOrderEvidence, TmrSecundarioTeamAnalysis } from '../../../core/api/scanner-api.service';
+import { TimelineVisualComponent } from '../../../shared/components/timeline-visual/timeline-visual.component';
 import { buildIncidenceDetailUrl } from '../../../shared/utils/incidence-link.util';
 
 @Component({
   selector: 'app-tmr-secundario-detail',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, TimelineVisualComponent],
   template: `
     <div class="tmr-sec-wrap" *ngIf="analyses && analyses.length > 0">
       <div class="tmr-sec-drill-head">🔍 Análise Detalhada — Equipes Acima da Meta de TMR Secundário (50 min)</div>
@@ -38,16 +40,19 @@ import { buildIncidenceDetailUrl } from '../../../shared/utils/incidence-link.ut
                 <span class="tmr-sec-date">{{ o.date_ref }}</span>
                 <span class="tmr-sec-causa">{{ o.causa }}</span>
                 <span class="tmr-badge tmr-badge--danger">TR {{ o.tr_sec_min | number:'1.0-0' }} min</span>
-                <span class="tmr-badge tmr-badge--info" *ngIf="o.no_local && o.liberada">🕒 {{ o.no_local }}→{{ o.liberada }}</span>
+                <span class="tmr-badge tmr-badge--info" *ngIf="o.no_local && o.liberada">🕒 {{ shortTime(o.no_local) }}→{{ shortTime(o.liberada) }}</span>
                 <ng-container *ngFor="let t of openviewTags(a.team, o)">
                   <span class="tmr-badge" [ngClass]="tagClass(t)">{{ t.label }}</span>
                 </ng-container>
                 <span *ngFor="let f of o.flags" class="tmr-badge" [ngClass]="flagClass(f)">{{ flagLabel(f, o) }}</span>
               </div>
-              <div class="tmr-sec-alerts" *ngIf="o.flags.length > 0 || openviewBlueNotes(a.team, o).length > 0">
-                <div class="tmr-sec-alert-line" *ngFor="let f of o.flags">{{ o.alertTexts[f] }}</div>
-                <div class="tmr-sec-alert-line tmr-sec-alert-line--info" *ngFor="let note of openviewBlueNotes(a.team, o)">{{ note }}</div>
-              </div>
+              <app-timeline-visual *ngIf="o.a_caminho || (o.no_local && o.liberada)" [ev]="o" [hidePartida]="true" [trimToACaminho]="true"></app-timeline-visual>
+              <ul class="osdia-ev-alerts" *ngIf="o.flags.length > 0 || openviewFlags(a.team, o).length > 0">
+                <li class="osdia-ev-alert" *ngFor="let f of o.flags">{{ o.alertTexts[f] }}</li>
+                <li *ngFor="let flag of openviewFlags(a.team, o)" class="osdia-ev-alert" [class.osdia-ev-alert--info]="flag.color === 'blue'">
+                  <span [innerHTML]="sanitizeHtml(flag.html)"></span>
+                </li>
+              </ul>
             </div>
           </div>
         </div>
@@ -69,25 +74,40 @@ import { buildIncidenceDetailUrl } from '../../../shared/utils/incidence-link.ut
     .tmr-sec-causes-title { font-size: 11px; font-weight: 700; color: #334155; }
     .tmr-sec-cause-chip { font-size: 10.5px; color: #1e293b; background: #fff; border: 1px solid #e2e8f0; border-radius: 5px; padding: 2px 6px; }
     .tmr-sec-orders { display: flex; flex-direction: column; gap: 6px; }
-    .tmr-sec-order { background: #fffafa; border: 1px solid #fee2e2; border-radius: 6px; padding: 6px 8px; }
+    .tmr-sec-order { background: #fffafa; border: 1px solid #fee2e2; border-radius: 6px; padding: 8px 10px; display: grid; gap: 6px; }
     .tmr-sec-order-head { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
     .tmr-sec-os { font-size: 11.5px; font-weight: 800; color: #0f172a; }
     .tmr-sec-os--link { color: #1d4ed8; text-decoration: underline; text-underline-offset: 2px; }
     .tmr-sec-os--link:hover { color: #1e40af; }
     .tmr-sec-date { font-size: 10.5px; color: #64748b; }
     .tmr-sec-causa { font-size: 11px; font-weight: 600; color: #334155; }
-    .tmr-sec-alerts { margin-top: 4px; padding-left: 8px; border-left: 2px solid #fca5a5; display: flex; flex-direction: column; gap: 2px; }
-    .tmr-sec-alert-line { font-size: 10.5px; color: #475569; line-height: 1.35; }
-    .tmr-sec-alert-line--info { color: #1d4ed8; font-weight: 500; }
+    .osdia-ev-alerts { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+    .osdia-ev-alert { font-size: 0.76rem; color: var(--text, #1e293b); line-height: 1.5; padding-left: 14px; position: relative; }
+    .osdia-ev-alert::before { content: '⚠'; position: absolute; left: 0; color: #b91c3a; font-size: 0.7rem; top: 2px; }
+    .osdia-ev-alert--info::before { content: ''; width: 12px; height: 12px; position: absolute; left: 0; top: 3px; background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%231d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>'); background-size: contain; background-repeat: no-repeat; }
+    ::ng-deep .osdia-ev-alert--info { color: inherit; }
+    ::ng-deep .osdia-ev-alert--info b, ::ng-deep .osdia-ev-alert--info strong { color: #1d4ed8 !important; }
   `],
 })
 export class TmrSecundarioDetailComponent {
+  private readonly sanitizer = inject(DomSanitizer);
+
   @Input() analyses?: TmrSecundarioTeamAnalysis[];
   @Input() getIncidence?: (team: string, ev: TmrSecundarioOrderEvidence) => EnrichedIncidence | undefined;
   @Input() incidenceUrlTemplate?: string;
 
   osUrl(nrOrdem: string): string | null {
     return buildIncidenceDetailUrl(this.incidenceUrlTemplate, nrOrdem);
+  }
+
+  shortTime(raw?: string): string {
+    if (!raw) return '';
+    const m = raw.match(/\b(\d{2}:\d{2})/);
+    return m ? m[1] : raw;
+  }
+
+  sanitizeHtml(html: string): SafeHtml {
+    return this.sanitizer.bypassSecurityTrustHtml(html);
   }
 
   openviewTags(team: string, order: TmrSecundarioOrderEvidence): IncidenceTag[] {
@@ -97,10 +117,10 @@ export class TmrSecundarioDetailComponent {
     return inc.tags.filter((t) => !(hasImpFlag && t.label === 'IMP'));
   }
 
-  openviewBlueNotes(team: string, order: TmrSecundarioOrderEvidence): string[] {
+  openviewFlags(team: string, order: TmrSecundarioOrderEvidence): Array<{ color?: string; html: string }> {
     const inc = this.getIncidence?.(team, order);
     if (!inc?.flags?.length) return [];
-    return inc.flags.filter((f: any) => f.color === 'blue' && f.plainText).map((f: any) => String(f.plainText));
+    return inc.flags.filter((f: any) => f?.html);
   }
 
   tagClass(tag: IncidenceTag): string {

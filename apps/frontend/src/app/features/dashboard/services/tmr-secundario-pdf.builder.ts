@@ -66,6 +66,12 @@ export function buildRoundedBox(
   };
 }
 
+function shortTimePdf(raw?: string): string {
+  if (!raw) return '';
+  const m = raw.match(/\b(\d{2}:\d{2})/);
+  return m ? m[1] : raw;
+}
+
 /**
  * Monta o drill-down detalhado de TMR Secundário no PDF com paridade visual fiel à Web.
  */
@@ -75,6 +81,7 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
   c: PdfThemeColors,
   getDynamicIncidenceForOrder?: (kpi: string, team: string, ev: any) => EnrichedIncidence | undefined,
   incidenceUrlTemplate?: string,
+  buildTimelinePdf?: (ev: any) => any,
 ): any[] {
   if (!analyses || analyses.length === 0) return [];
 
@@ -144,7 +151,7 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
       ];
       if (o.no_local && o.liberada) {
         headerRuns.push({ text: ' ', fontSize: 6.5 });
-        headerRuns.push({ text: ` ${o.no_local}->${o.liberada} `, bold: true, fontSize: 6.5, color: '#1d4ed8', background: '#eff6ff' });
+        headerRuns.push({ text: ` ${shortTimePdf(o.no_local)}->${shortTimePdf(o.liberada)} `, bold: true, fontSize: 6.5, color: '#1d4ed8', background: '#eff6ff' });
       }
 
       const inc = getDynamicIncidenceForOrder?.('TMR Secundário', a.team, o);
@@ -171,11 +178,13 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
       }
       if (inc?.flags?.length) {
         for (const bf of IncidencePdfFormatter.extractBlueFlags(inc.flags)) {
-          alertStack.push({ ...bf, fontSize: 6.4, color: '#1d4ed8', margin: [0, 0, 0, 1] });
+          alertStack.push({ ...bf, margin: [0, 1, 0, 1] });
         }
       }
 
-      const orderInner: any[] = [{ text: headerRuns, margin: [0, 0, 0, alertStack.length > 0 ? 3 : 0] }];
+      const tlBlock = buildTimelinePdf && (o.a_caminho || (o.no_local && o.liberada)) ? buildTimelinePdf(o) : null;
+      const orderInner: any[] = [{ text: headerRuns, margin: [0, 0, 0, tlBlock || alertStack.length > 0 ? 3 : 0] }];
+      if (tlBlock) orderInner.push(tlBlock);
       if (alertStack.length > 0) {
         orderInner.push({
           table: {

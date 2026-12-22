@@ -1475,7 +1475,7 @@ export class DashboardPdfService {
         });
       }
       if (kpi.kpi === 'TaskTime' && kpi.taskTimeAnalysis?.length) { content.push(...buildTaskTimeDrilldownPdfBlocks(kpi.taskTimeAnalysis, fmt, { red: RED, blue: BLUE, gray: GRAY, dark: DARK, muted: MUTED, bg: BG })); }
-      if (kpi.kpi === 'TMR Secundário' && kpi.tmrSecundarioAnalysis?.length) { content.push(...buildTmrSecundarioDrilldownPdfBlocks(kpi.tmrSecundarioAnalysis, fmt, { red: RED, blue: BLUE, gray: GRAY, dark: DARK, muted: MUTED, bg: BG }, helpers.getDynamicIncidenceForOrder, helpers.incidenceDetailUrlTemplate)); }
+      if (kpi.kpi === 'TMR Secundário' && kpi.tmrSecundarioAnalysis?.length) { content.push(...buildTmrSecundarioDrilldownPdfBlocks(kpi.tmrSecundarioAnalysis, fmt, { red: RED, blue: BLUE, gray: GRAY, dark: DARK, muted: MUTED, bg: BG }, helpers.getDynamicIncidenceForOrder, helpers.incidenceDetailUrlTemplate, (ev) => this.buildTimelinePdfBlock(ev, true, true))); }
       content.push({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 0.8, lineColor: '#cbd5e1' }], margin: [0, 14, 0, 0] });
     });
 
