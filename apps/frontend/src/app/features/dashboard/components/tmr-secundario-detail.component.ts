@@ -84,7 +84,7 @@ import { parseDateRefSortable } from '../../../shared/utils/kpi-date-groups.util
     .ev-date-group-header { font-size: 0.72rem; font-weight: 700; color: var(--muted-strong, #6b7280); text-transform: uppercase; letter-spacing: 0.05em; padding: 6px 8px 2px; border-top: 1px solid var(--border, #e5e7eb); margin-top: 4px; }
     .tmr-sec-order { background: #fffafa; border: 1px solid #fee2e2; border-radius: 6px; padding: 8px 10px; display: grid; gap: 6px; }
     .tmr-sec-order-head { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
-    .tmr-sec-os { font-size: 11.5px; font-weight: 800; color: #0f172a; }
+    .tmr-sec-os { font-size: 0.85rem; font-weight: 700; color: var(--text, #0f172a); }
     .tmr-sec-os--link { color: #1d4ed8; text-decoration: underline; text-underline-offset: 2px; }
     .tmr-sec-os--link:hover { color: #1e40af; }
     .osdia-ev-causa { margin: 0; font-size: 0.74rem; color: var(--muted-strong, #475569); line-height: 1.4; }

@@ -156,7 +156,7 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
         lastDateRef = curDateRef;
       }
       const headerRuns: any[] = [
-        buildPdfOsRun('OS ', o.nr_ordem, incidenceUrlTemplate, { bold: true, fontSize: 7.2, color: '#0f172a' }),
+        buildPdfOsRun('OS ', o.nr_ordem, incidenceUrlTemplate, { bold: true, fontSize: 7.5, color: '#0f172a' }),
         { text: '  ', fontSize: 6.5 },
         { text: ` TR ${fmt(o.tr_sec_min, 0)} min `, bold: true, fontSize: 6.5, color: '#b91c1c', background: '#fef2f2' },
       ];
