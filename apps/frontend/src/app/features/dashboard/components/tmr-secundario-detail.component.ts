@@ -67,9 +67,6 @@ interface TmrDateGroup {
               <div class="tmr-sec-order" [class.tmr-sec-order--ok]="isOrderWithinStandard(o)" *ngFor="let o of grp.items">
                 <div class="tmr-sec-order-head">
                   <a *ngIf="osUrl(o.nr_ordem) as url; else plainTmrOs" class="tmr-sec-os tmr-sec-os--link" [href]="url" target="_blank" rel="noopener noreferrer">OS {{ o.nr_ordem }}</a><ng-template #plainTmrOs><span class="tmr-sec-os">OS {{ o.nr_ordem }}</span></ng-template>
-                  <span class="tmr-badge" [class.tmr-badge--danger]="hasTimeRedFlag(o)" [class.tmr-badge--info]="!hasTimeRedFlag(o)">
-                    TR {{ o.tr_sec_min | number:'1.0-0' }}m
-                  </span>
                   <span class="tmr-badge tmr-badge--ok" *ngIf="o.within_tempo_padrao" title="Ordem executada dentro do Tempo Padrão da atividade">
                     ✓ Dentro do T. Padrão
                   </span>
@@ -120,7 +117,6 @@ interface TmrDateGroup {
                 <div class="tmr-sec-order tmr-sec-order--marginal" *ngFor="let o of grp.items">
                   <div class="tmr-sec-order-head">
                     <a *ngIf="osUrl(o.nr_ordem) as url; else plainMargOs" class="tmr-sec-os tmr-sec-os--link" [href]="url" target="_blank" rel="noopener noreferrer">OS {{ o.nr_ordem }}</a><ng-template #plainMargOs><span class="tmr-sec-os">OS {{ o.nr_ordem }}</span></ng-template>
-                    <span class="tmr-badge tmr-badge--ok">TR {{ o.tr_sec_min | number:'1.0-0' }}m</span>
                     <span class="tmr-badge tmr-badge--ok" *ngIf="o.within_tempo_padrao">✓ Dentro do T. Padrão</span>
                     <span class="tmr-badge tmr-badge--info" *ngIf="o.no_local && o.liberada">🕒 {{ shortTime(o.no_local) }}→{{ shortTime(o.liberada) }}</span>
                     <ng-container *ngFor="let t of openviewTags(a.team, o)">

@@ -190,14 +190,11 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
         cardStack.push({ text: `${curDateRef}${dayBadge}`, fontSize: 7.8, bold: true, color: c.dark, fillColor: '#e2e8f0', margin: [0, 4, 0, 2], padding: [4, 2, 4, 2] });
         lastDateRef = curDateRef;
       }
-      const hasTimeRed = o.flags.includes('estouro_padrao') || o.flags.includes('tr_critico');
       const headerRuns: any[] = [
         buildPdfOsRun('OS ', o.nr_ordem, incidenceUrlTemplate, { bold: true, fontSize: 7.5, color: '#0f172a' }),
-        { text: '  ', fontSize: 6.5 },
-        { text: ` TR ${fmt(o.tr_sec_min, 0)}m `, bold: true, fontSize: 6.5, color: hasTimeRed ? '#b91c1c' : '#1d4ed8', background: hasTimeRed ? '#fef2f2' : '#eff6ff' },
       ];
       if (o.within_tempo_padrao) {
-        headerRuns.push({ text: ' ', fontSize: 6.5 });
+        headerRuns.push({ text: '  ', fontSize: 6.5 });
         headerRuns.push({ text: ' Dentro do T. Padrao ', bold: true, fontSize: 6.4, color: '#166534', background: '#f0fdf4' });
       }
       if (o.no_local && o.liberada) {
