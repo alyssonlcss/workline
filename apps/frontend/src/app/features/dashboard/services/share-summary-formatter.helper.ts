@@ -1,0 +1,331 @@
+// Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
+// Software proprietário e confidencial. Uso não autorizado é proibido.
+import type {
+  ExcessiveImpWarning,
+  GeneratedReport,
+  ReportActionPlan,
+  ReportActionPlanItem,
+  TeamKpiScorecard,
+  TeamRecurrentWarning,
+} from '../../../core/api/scanner-api.service';
+import type { LastOrderDistanceFn } from './warning-message-formatter.helper';
+
+export interface ShareSummarySection {
+  report: GeneratedReport;
+  title: string;
+}
+
+export interface ShareSummaryOptions {
+  periodLabel?: string;
+  isMultiDay?: boolean;
+  getDist?: LastOrderDistanceFn;
+}
+
+interface KpiDescriptor {
+  key: keyof TeamKpiScorecard['kpis'];
+  label: string;
+  metaPts: number;
+  fmt: (v: number) => string;
+}
+
+const KPI_DESCRIPTORS: KpiDescriptor[] = [
+  { key: 'osDia', label: 'OS/Dia', metaPts: 15, fmt: (v) => fmtBr(v, 1) },
+  { key: 'taskTime', label: 'TaskTime', metaPts: 15, fmt: (v) => `${fmtBr(v, 1)}%` },
+  { key: 'tmrSecundario', label: 'TMR Sec.', metaPts: 15, fmt: (v) => `${fmtBr(v, 1)}m` },
+  { key: 'eficiencia', label: 'Eficiência', metaPts: 10, fmt: (v) => `${fmtBr(v, 0)}%` },
+  { key: 'utilizacao', label: 'Utilização', metaPts: 10, fmt: (v) => `${fmtBr(v, 0)}%` },
+  { key: 'tmeImp', label: 'TME IMP', metaPts: 10, fmt: (v) => `${fmtBr(v, 0)}m` },
+  { key: 'primeiroLogin', label: '1º Login', metaPts: 10, fmt: (v) => `${fmtBr(v, 0)}m` },
+  { key: 'primeiroDesloc', label: '1º Desloc.', metaPts: 10, fmt: (v) => `${fmtBr(v, 0)}m` },
+  { key: 'retornoBase', label: 'Ret. Base', metaPts: 5, fmt: (v) => `${fmtBr(v, 0)}m` },
+];
+
+const L3 = '   ';
+
+function fmtBr(n: number, dec = 1): string {
+  return Number.isFinite(n) ? n.toFixed(dec).replace('.', ',') : '0';
+}
+
+function normalizeOwnerLabel(owner?: string): 'Supervisor / Equipe' | 'Despacho (COI)' | 'Backoffice' {
+  if (!owner) return 'Supervisor / Equipe';
+  const low = owner.toLowerCase();
+  if (low.includes('coi') || low.includes('despacho')) return 'Despacho (COI)';
+  if (low.includes('backoffice') || low.includes('engenharia')) return 'Backoffice';
+  return 'Supervisor / Equipe';
+}
+
+function summarizeRetornoDistance(rw: TeamRecurrentWarning | undefined, getDist?: LastOrderDistanceFn): string | null {
+  if (!rw || !getDist || !rw.highRetornoLastOrders?.length) return null;
+  const samples = rw.highRetornoLastOrders
+    .map((nr) => getDist(rw.team, nr))
+    .filter((x): x is { km: number; estMin: number } => x !== null && Number.isFinite(x.km));
+  if (samples.length === 0) return null;
+
+  const avgKm = Math.round(samples.reduce((s, x) => s + x.km, 0) / samples.length);
+  const avgEstMin = Math.round(samples.reduce((s, x) => s + x.estMin, 0) / samples.length);
+  const farCount = samples.filter((x) => x.km >= 25).length;
+
+  if (avgKm >= 25 || farCount >= Math.ceil(samples.length / 2)) {
+    return `últimas OS distantes da base (méd. ~${avgKm} km / ~${avgEstMin}m)`;
+  }
+  if (avgKm <= 12) {
+    return `últimas OS próximas da base (méd. ~${avgKm} km / ~${avgEstMin}m — indica retenção ou Log Off tardio)`;
+  }
+  return `últimas OS a distância moderada (méd. ~${avgKm} km / ~${avgEstMin}m)`;
+}
+
+function formatImpactedKpis(team: TeamKpiScorecard): string {
+  const below = KPI_DESCRIPTORS
+    .filter((k) => team.kpiStatus[k.key] === 'below' && team.kpis[k.key] != null)
+    .map((k) => {
+      const earned = team.kpiPoints?.[k.key] ?? 0;
+      const lost = Math.max(0, k.metaPts - earned);
+      return { k, val: team.kpis[k.key] as number, lost };
+    })
+    .sort((a, b) => b.lost - a.lost);
+
+  if (below.length === 0) return '';
+  const shown = below.slice(0, 4).map(({ k, val, lost }) => {
+    const ptsStr = lost > 0.2 ? ` (-${fmtBr(lost)} pts)` : '';
+    return `_${k.label}:_ *${k.fmt(val)}*${ptsStr}`;
+  });
+  const extra = below.length > 4 ? ` (+${below.length - 4})` : '';
+  return shown.join(' · ') + extra;
+}
+
+function formatFallbackRawDeviations(
+  utilAnalysis: GeneratedReport['specialAnalysis']['utilizacaoAnalysis'][number] | undefined,
+  osDiaAnalysis: GeneratedReport['specialAnalysis']['osDiaAnalysis'][number] | undefined,
+): string | null {
+  const orders = utilAnalysis?.flaggedOrders ?? osDiaAnalysis?.flaggedOrders ?? [];
+  if (orders.length === 0) return null;
+
+  let maxPrep = 0;
+  let maxSemOs = 0;
+  let maxRetorno = 0;
+  for (const o of orders) {
+    if (o.flags?.includes('temp_prep_alto') && (o.temp_prep_os_min ?? 0) > maxPrep) maxPrep = o.temp_prep_os_min ?? 0;
+    if (o.flags?.includes('sem_os_alto') && (o.sem_os_total_min ?? 0) > maxSemOs) maxSemOs = o.sem_os_total_min ?? 0;
+    if (o.flags?.includes('retorno_excedente') && (o.retorno_excedente_min ?? 0) > maxRetorno) maxRetorno = o.retorno_excedente_min ?? 0;
+  }
+
+  const parts: string[] = [];
+  if (maxPrep > 15) parts.push(`Partida pico *${Math.round(maxPrep)}m*`);
+  if (maxSemOs > 15) parts.push(`Sem OS pico *${Math.round(maxSemOs)}m*`);
+  if (maxRetorno > 15) parts.push(`Retorno excedente pico *${Math.round(maxRetorno)}m*`);
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
+function buildTeamAttentionBlock(
+  team: TeamKpiScorecard,
+  actionPlan: ReportActionPlan | undefined,
+  rw: TeamRecurrentWarning | undefined,
+  impWarning: ExcessiveImpWarning | undefined,
+  idlePct: number,
+  utilAnalysis: GeneratedReport['specialAnalysis']['utilizacaoAnalysis'][number] | undefined,
+  osDiaAnalysis: GeneratedReport['specialAnalysis']['osDiaAnalysis'][number] | undefined,
+  getDist?: LastOrderDistanceFn,
+): { lines: string[]; owners: Set<string> } {
+  const owners = new Set<string>();
+  const targetScore = actionPlan?.targetScore ?? rw?.targetScore ?? 85;
+  const score = team.score ?? actionPlan?.currentScore ?? rw?.score ?? 0;
+  const lostTotal = rw?.pointsLostTotal ?? actionPlan?.potentialGainPts ?? Math.max(0, targetScore - score);
+
+  const sevEmoji = score < 65 || rw?.severity === 'critico'
+    ? '🔴'
+    : (score < 85 || rw?.severity === 'alto' || idlePct >= 15) ? '🟠' : '🟡';
+
+  const metaChips: string[] = [];
+  if (lostTotal > 0.2) metaChips.push(`-${fmtBr(lostTotal)} pts`);
+  if (team.kpisBelowMeta > 0) metaChips.push(`${team.kpisBelowMeta}/${team.totalKpis ?? 9} KPIs abaixo`);
+  if (idlePct >= 15) metaChips.push(`Ociosidade ${fmtBr(idlePct)}%`);
+  const trendLabel = actionPlan?.trendLabel ?? rw?.trendLabel;
+  if (trendLabel) metaChips.push(trendLabel);
+
+  const lines: string[] = [];
+  lines.push(`${sevEmoji} *${team.team}* — Score *${fmtBr(score)} / ${targetScore} pts*${metaChips.length ? ` (${metaChips.join(' | ')})` : ''}`);
+
+  const kpisStr = formatImpactedKpis(team);
+  if (kpisStr) {
+    lines.push(`${L3}📉 *KPIs abaixo:* ${kpisStr}`);
+  }
+
+  // Top 2 gargalos priorizados do Plano de Ação (inteligência por impacto em pontos + dono)
+  const planItems: ReportActionPlanItem[] = [...(actionPlan?.items ?? [])].sort(
+    (a, b) => (b.pointsLost - a.pointsLost) || (a.priority - b.priority),
+  );
+  const topPlanItems = planItems.slice(0, 2);
+
+  if (topPlanItems.length > 0) {
+    for (const item of topPlanItems) {
+      const owner = normalizeOwnerLabel(item.owner);
+      owners.add(owner);
+      const ptsTag = item.pointsLost > 0 ? ` (-${fmtBr(item.pointsLost)} pts)` : '';
+      const recTag = item.recurrence ? ` · ${item.recurrence}` : '';
+      lines.push(`${L3}🎯 *${item.title}*${ptsTag} [${owner}]${recTag}`);
+      if (item.diagnosis) {
+        lines.push(`${L3}   ↳ _Diagnóstico:_ ${item.diagnosis}`);
+      }
+    }
+  } else if (rw && rw.desvios?.length > 0) {
+    const topDesvios = [...rw.desvios]
+      .sort((a, b) => ((b.pointsLost ?? 0) - (a.pointsLost ?? 0)) || (a.priority - b.priority))
+      .slice(0, 2);
+
+    for (const d of topDesvios) {
+      const owner = normalizeOwnerLabel(d.owner);
+      owners.add(owner);
+      const ptsTag = d.pointsLost && d.pointsLost > 0 ? ` (-${fmtBr(d.pointsLost)} pts)` : '';
+      const detail = d.detailTag ? d.detailTag : `${d.count}x (méd. ${d.avgMin}m)`;
+      lines.push(`${L3}⚠️ *${d.name}:* ${detail}${ptsTag} [${owner}]`);
+      const distNote = d.name === 'Retorno a Base' ? summarizeRetornoDistance(rw, getDist) : null;
+      const cause = [d.probableCause, distNote].filter(Boolean).join(' + ');
+      if (cause) lines.push(`${L3}   ↳ _Causa provável:_ ${cause}`);
+    }
+  } else {
+    const fallback = formatFallbackRawDeviations(utilAnalysis, osDiaAnalysis);
+    if (fallback) lines.push(`${L3}⚠️ *Desvios:* ${fallback}`);
+  }
+
+  // Alerta de improdutividade excessiva (se não coberto explicitamente no topo)
+  if (impWarning && impWarning.pctImp >= 0.10) {
+    const wasteStr = impWarning.wastedMinPerDay ? ` · -${impWarning.wastedMinPerDay}m/dia na jornada` : '';
+    const originStr = impWarning.originLabel ? ` · ${impWarning.originLabel}` : '';
+    lines.push(`${L3}⏳ *Improdutivas:* ${fmtBr(impWarning.pctImp * 100)}% (${impWarning.impOrders}/${impWarning.totalOrders} OS)${wasteStr}${originStr}`);
+  }
+
+  const weekdayPattern = actionPlan?.weekdayPattern ?? rw?.weekdayPattern;
+  if (weekdayPattern) {
+    lines.push(`${L3}📅 _${weekdayPattern}_`);
+  }
+
+  const directAction = actionPlan?.quickWinSummary || topPlanItems[0]?.action || rw?.directAction || impWarning?.directAction;
+  if (directAction) {
+    lines.push(`${L3}➡️ *Ação prioritária:* ${directAction}`);
+  }
+
+  return { lines, owners };
+}
+
+/**
+ * Gera o Resumo Analítico executivo para envio junto aos relatórios PDF,
+ * reutilizando a mesma inteligência de Score, Plano de Ação e Análises Recorrentes.
+ */
+export function buildPdfShareSummaryText(
+  sections: ShareSummarySection[],
+  options: ShareSummaryOptions = {},
+): string {
+  const periodInfo = options.periodLabel ? `📅 *Período:* ${options.periodLabel}\n` : '';
+  const header =
+    `📊 *Resumo Analítico Operacional*\n` +
+    `${periodInfo}` +
+    `Segue o panorama executivo e os principais gargalos priorizados por impacto no Score. O detalhamento completo por equipe e evidências está no PDF em anexo.\n\n`;
+
+  const bodyParts: string[] = [];
+  let totalAttentionTeams = 0;
+
+  for (const s of sections) {
+    const scorecard = s.report.teamScorecard ?? [];
+    const actionPlanMap = new Map((s.report.specialAnalysis?.actionPlan ?? []).map((ap) => [ap.team, ap]));
+    const rwMap = new Map((s.report.recurrentWarnings ?? []).map((rw) => [rw.team, rw]));
+    const impMap = new Map((s.report.excessiveImpWarnings ?? []).map((w) => [w.team, w]));
+    const osDiaMap = new Map((s.report.specialAnalysis?.osDiaAnalysis ?? []).map((a) => [a.team, a]));
+    const utilMap = new Map((s.report.specialAnalysis?.utilizacaoAnalysis ?? []).map((a) => [a.team, a]));
+
+    const avgScore = scorecard.length > 0
+      ? scorecard.reduce((sum, t) => sum + (t.score ?? 0), 0) / scorecard.length
+      : 0;
+    const criticalCount = scorecard.filter((t) => (t.score ?? 0) < 65).length;
+    const belowMetaCount = scorecard.filter((t) => (t.score ?? 0) < 85).length;
+
+    const scoredCandidates = scorecard
+      .map((team) => {
+        const ap = actionPlanMap.get(team.team);
+        const rw = rwMap.get(team.team);
+        const idlePct = osDiaMap.get(team.team)?.idleAnalysis?.idlePct
+          ?? utilMap.get(team.team)?.idleAnalysis?.idlePct
+          ?? 0;
+        const utilVal = team.kpis?.utilizacao ?? 100;
+        const score = team.score ?? ap?.currentScore ?? rw?.score ?? 100;
+        const hasSeverePlan = (ap?.items ?? []).some((i) => i.severity === 'critico' || i.severity === 'alto');
+        const hasSevereRw = rw?.severity === 'critico' || rw?.severity === 'alto';
+
+        const needsAttention =
+          score < 65 ||
+          utilVal < 50 ||
+          idlePct >= 15 ||
+          team.kpisBelowMeta >= 4 ||
+          (score < 85 && (team.kpisBelowMeta >= 3 || hasSeverePlan || hasSevereRw));
+
+        const ptsLost = rw?.pointsLostTotal ?? ap?.potentialGainPts ?? Math.max(0, 85 - score);
+        const rankWeight =
+          (score < 65 ? 1000 : 0) +
+          ptsLost * 10 +
+          (idlePct >= 15 ? 40 : 0) +
+          (utilVal < 50 ? 60 : 0) +
+          team.kpisBelowMeta * 5;
+
+        return { team, ap, rw, idlePct, needsAttention, rankWeight };
+      })
+      .filter((c) => c.needsAttention)
+      .sort((a, b) => b.rankWeight - a.rankWeight);
+
+    const kpiAlerts = [...(s.report.executiveSummary?.kpiAlerts ?? [])]
+      .sort((a, b) => b.teamsBelowMeta - a.teamsBelowMeta)
+      .slice(0, 3);
+
+    let baseText = `📍 *Base ${s.title}*\n`;
+    if (scorecard.length > 0) {
+      baseText += `📈 Score médio: *${fmtBr(avgScore)} pts* | ${scorecard.length} equipe(s) avaliada(s) (${criticalCount} crítica(s) <65 · ${belowMetaCount} abaixo de 85)\n`;
+    }
+    if (kpiAlerts.length > 0) {
+      const kpiList = kpiAlerts.map((a) => `${a.kpi} (${a.teamsBelowMeta})`).join(' · ');
+      baseText += `📌 Principais KPIs em alerta: ${kpiList}\n`;
+    }
+
+    if (scoredCandidates.length === 0) {
+      baseText += `✅ Nenhuma equipe em faixa crítica ou atenção prioritária neste período.\n`;
+      bodyParts.push(baseText.trimEnd());
+      continue;
+    }
+
+    totalAttentionTeams += scoredCandidates.length;
+    const topTeams = scoredCandidates.slice(0, 3);
+    baseText += `⚠️ *Prioridades de Atenção (Top ${topTeams.length}${scoredCandidates.length > 3 ? ` de ${scoredCandidates.length}` : ''}):*\n`;
+
+    const ownerCounts = new Map<string, number>();
+    for (const c of topTeams) {
+      const { lines, owners } = buildTeamAttentionBlock(
+        c.team,
+        c.ap,
+        c.rw,
+        impMap.get(c.team.team),
+        c.idlePct,
+        utilMap.get(c.team.team),
+        osDiaMap.get(c.team.team),
+        options.getDist,
+      );
+      for (const o of owners) ownerCounts.set(o, (ownerCounts.get(o) ?? 0) + 1);
+      baseText += `${lines.join('\n')}\n`;
+    }
+
+    if (ownerCounts.size > 1 || ownerCounts.has('Despacho (COI)') || ownerCounts.has('Backoffice')) {
+      const ownerSummary = Array.from(ownerCounts.entries())
+        .map(([owner, count]) => `${owner} (${count})`)
+        .join(' · ');
+      baseText += `🧭 _Frentes envolvidas:_ ${ownerSummary}\n`;
+    }
+
+    bodyParts.push(baseText.trimEnd());
+  }
+
+  if (bodyParts.length === 0) {
+    return `${header.trim()}\n\n✅ Nenhuma equipe com desvios críticos nos relatórios selecionados.`;
+  }
+
+  const footer = totalAttentionTeams > 0
+    ? `\n\n_Obs.: Gargalos marcados com [Despacho (COI)] ou [Backoffice] indicam atuação conjunta fora da equipe de campo; valide os detalhes no PDF anexo antes da tratativa._`
+    : '';
+
+  return `${header}${bodyParts.join('\n\n')}${footer}`.trim();
+}

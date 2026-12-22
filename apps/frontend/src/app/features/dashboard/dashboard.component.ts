@@ -44,6 +44,7 @@ import { buildKpiDateGroups, type KpiDateGroup } from '../../shared/utils/kpi-da
 import { KpiDateGroupsListComponent } from './components/kpi-date-groups-list.component';
 import { TmrSecundarioDetailComponent } from './components/tmr-secundario-detail.component';
 import { buildExcessiveImpWarningLegend, buildRecurrentWarningLegend, formatExcessiveImpTeamBlock, formatRecurrentDesvioLines } from './services/warning-message-formatter.helper';
+import { buildPdfShareSummaryText } from './services/share-summary-formatter.helper';
 import { ChartHoverPoint, computeChartTooltipLayout } from './services/analytic-team-trends.helper';
 import { buildKpiDrivers, formatDriversHeading, buildDriverHighlightState, DriverHighlightState, DriverDayStat } from './services/analytic-kpi-drivers.helper';
 import { SpotfireFilter } from '../../models/spotfire-catalog.model';
@@ -6367,212 +6368,17 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   private buildShareText(sections: { report: GeneratedReport; title: string }[]): string {
-    const periodStr = this.periodRangeLabel();
-    const periodInfo = periodStr ? `*Período analisado: ${periodStr}*\n` : '';
-    let text = `Bom dia/Boa tarde.\n${periodInfo}Segue o destaque dos principais pontos de atenção e desvios operacionais das equipes. Para a análise completa de cada técnico e seus respectivos gargalos, consulte o relatório da sua base em anexo.\n\n`;
-    let hasAttentionTeams = false;
-
-    for (const s of sections) {
-      const scorecard = s.report.teamScorecard ?? [];
-      const actionPlanMap = new Map((s.report.specialAnalysis?.actionPlan ?? []).map(ap => [ap.team, ap]));
-
-      const osDiaMap = new Map((s.report.specialAnalysis?.osDiaAnalysis ?? []).map(a => [a.team, a]));
-
-      const attentionTeams = scorecard.filter(team => {
-        const utilizacao = team.kpis?.utilizacao ?? 100;
-        const ociosidade = osDiaMap.get(team.team)?.idleAnalysis?.idlePct ?? 0;
-        return team.kpisBelowMeta >= 4 || utilizacao < 50 || ociosidade >= 15;
-      });
-
-      if (attentionTeams.length === 0) continue;
-
-      attentionTeams.sort((a, b) => {
-        const utilA = (a.kpis?.utilizacao ?? 100) < 50 ? 1 : 0;
-        const utilB = (b.kpis?.utilizacao ?? 100) < 50 ? 1 : 0;
-        const idleA = (osDiaMap.get(a.team)?.idleAnalysis?.idlePct ?? 0) >= 15 ? 1 : 0;
-        const idleB = (osDiaMap.get(b.team)?.idleAnalysis?.idlePct ?? 0) >= 15 ? 1 : 0;
-
-        if (utilA !== utilB) return utilB - utilA;
-        if (idleA !== idleB) return idleB - idleA;
-        return (b.kpisBelowMeta || 0) - (a.kpisBelowMeta || 0);
-      });
-
-      hasAttentionTeams = true;
-      text += `📍 Base ${s.title}:\n`;
-      text += `⚠️ Equipes que merecem atenção:\n`;
-
-      const topTeams = attentionTeams.slice(0, 3);
-      for (const team of topTeams) {
-        const util = team.kpis?.utilizacao ?? 100;
-        const actionPlan = actionPlanMap.get(team.team);
-
-        const kpisMap: Array<{ key: keyof TeamKpiScorecard['kpis'], statusKey: keyof TeamKpiScorecard['kpiStatus'], label: string, fmt: (v: any) => string }> = [
-          { key: 'osDia', statusKey: 'osDia', label: 'OS Dia', fmt: v => v?.toFixed(1) },
-          { key: 'eficiencia', statusKey: 'eficiencia', label: 'Eficiência', fmt: v => `${v?.toFixed(1)}%` },
-          { key: 'utilizacao', statusKey: 'utilizacao', label: 'Utilização', fmt: v => `${v?.toFixed(1)}%` },
-          { key: 'taskTime', statusKey: 'taskTime', label: 'TaskTime', fmt: v => `${v?.toFixed(1)}%` },
-          { key: 'tmrSecundario', statusKey: 'tmrSecundario', label: 'TMR Secundário', fmt: v => `${v?.toFixed(1)}m` },
-          { key: 'tmeImp', statusKey: 'tmeImp', label: 'TME IMP', fmt: v => `${v?.toFixed(0)}m` },
-          { key: 'primeiroLogin', statusKey: 'primeiroLogin', label: '1º Login', fmt: v => `${v?.toFixed(0)}m` },
-          { key: 'primeiroDesloc', statusKey: 'primeiroDesloc', label: '1º Desloc. da Base', fmt: v => `${v?.toFixed(0)}m` },
-          { key: 'retornoBase', statusKey: 'retornoBase', label: 'Retorno Base', fmt: v => `${v?.toFixed(0)}m` },
-        ];
-
-        const getNormalizedNumber = (numStr: string) => {
-          const match = String(numStr).match(/\d+/);
-          return match ? match[0].replace(/^0+/, '') : String(numStr);
-        };
-
-        let kpisImpactados: string[] = [];
-        kpisMap.forEach(k => {
-          if (team.kpiStatus[k.statusKey] === 'below') {
-            const val = team.kpis[k.key];
-            if (val !== undefined) {
-              kpisImpactados.push(`_${k.label}:_ *${k.fmt(val)}*`);
-            }
-          }
-        });
-
-        const utilAnalysis = s.report.specialAnalysis?.utilizacaoAnalysis?.find(a => a.team === team.team);
-        const osDiaAnalysis = s.report.specialAnalysis?.osDiaAnalysis?.find(a => a.team === team.team);
-
-        const allOrders = [...(utilAnalysis?.flaggedOrders || []), ...(utilAnalysis?.extraFlaggedOrders || [])];
-        const flaggedOrders = utilAnalysis?.flaggedOrders || osDiaAnalysis?.flaggedOrders || [];
-
-        let sumPrep = 0, countPrep = 0, maxPrep = 0;
-        let sumSemOs = 0, countSemOs = 0, maxSemOs = 0;
-        let sumRetorno = 0, countRetorno = 0, maxRetorno = 0;
-        let maxSemOsSubFlagLabel = '';
-        let maxRetornoSubFlagLabel = '';
-        let teveIntervalo4a6 = false;
-
-        for (const order of allOrders) {
-          if (order.inicio_calendario && order.inicio_intervalo && order.inicio_intervalo.length > 10) {
-            const parseDt = (dtStr: string) => {
-              if (!dtStr) return 0;
-              const [date, time] = dtStr.split(' ');
-              if (!time) return 0;
-              const [d, m, y] = date.split('/');
-              const [h, min, sec] = time.split(':');
-              const year = y.length === 2 ? 2000 + Number(y) : Number(y);
-              return new Date(year, Number(m) - 1, Number(d), Number(h), Number(min), Number(sec || 0)).getTime();
-            };
-            const start = parseDt(order.inicio_calendario);
-            const inter = parseDt(order.inicio_intervalo);
-            if (start > 0 && inter > 0 && inter > start) {
-              const diffH = (inter - start) / (1000 * 60 * 60);
-              if (diffH >= 4 && diffH <= 6) teveIntervalo4a6 = true;
-            }
-          }
-        }
-
-        for (const order of flaggedOrders) {
-          if (order.flags?.includes('temp_prep_alto') && order.temp_prep_os_min) {
-            sumPrep += order.temp_prep_os_min;
-            countPrep++;
-            if (order.temp_prep_os_min > maxPrep) maxPrep = order.temp_prep_os_min;
-          }
-          if (order.flags?.includes('sem_os_alto') && order.sem_os_total_min) {
-            sumSemOs += order.sem_os_total_min;
-            countSemOs++;
-            if (order.sem_os_total_min > maxSemOs) {
-              maxSemOs = order.sem_os_total_min;
-              maxSemOsSubFlagLabel = '';
-              if (order.sem_os_details && order.sem_os_details.length > 0) {
-                const maxDetail = order.sem_os_details.reduce((prev: any, curr: any) => (prev.min > curr.min) ? prev : curr);
-                maxSemOsSubFlagLabel = maxDetail.label || '';
-                if (!maxSemOsSubFlagLabel) {
-                  if (maxDetail.type === 'inicio_jornada') maxSemOsSubFlagLabel = 'Início de Jornada';
-                  else if (maxDetail.type === 'entre_ordens') maxSemOsSubFlagLabel = 'Sem OS';
-                  else if (maxDetail.type === 'intervalo_deslocamento') maxSemOsSubFlagLabel = 'Intervalo em Deslocamento';
-                  else maxSemOsSubFlagLabel = maxDetail.type || '';
-                }
-              }
-            }
-          }
-          if (order.flags?.includes('retorno_excedente') && order.retorno_excedente_min) {
-            sumRetorno += order.retorno_excedente_min;
-            countRetorno++;
-            if (order.retorno_excedente_min > maxRetorno) {
-              maxRetorno = order.retorno_excedente_min;
-              maxRetornoSubFlagLabel = order.retorno_excedente_details?.label || '';
-            }
-          }
-        }
-
-        const motivos: string[] = [];
-        if (util < 50) motivos.push('Utilização < 50%');
-        if ((osDiaMap.get(team.team)?.idleAnalysis?.idlePct ?? 0) >= 15) motivos.push('Ociosidade ≥ 15%');
-        if (team.kpisBelowMeta >= 4) motivos.push('4+ KPIs abaixo da meta');
-
-        const isMultiDay = (this.buildReportFiltersPayload().dates?.length ?? 1) > 1;
-
-        let desviosText = '';
-        const infos = [];
-        if (!isMultiDay) {
-          if (countPrep > 0 && maxPrep > 15) {
-            infos.push(`_Partida Média:_ *${Math.round(sumPrep / countPrep)}m* (Max: *${Math.round(maxPrep)}m*)`);
-          }
-          if (countSemOs > 0 && maxSemOs > 15) {
-            const maxLabelStr = maxSemOsSubFlagLabel ? ` - ${maxSemOsSubFlagLabel}` : '';
-            infos.push(`_Sem Ordem de Serviço Média:_ *${Math.round(sumSemOs / countSemOs)}m* (Max: *${Math.round(maxSemOs)}m*${maxLabelStr})`);
-          }
-          if (countRetorno > 0 && maxRetorno > 15) {
-            const maxLabelStr = maxRetornoSubFlagLabel ? ` - ${maxRetornoSubFlagLabel}` : '';
-            infos.push(`_Retorno Excedente Médio:_ *${Math.round(sumRetorno / countRetorno)}m* (Max: *${Math.round(maxRetorno)}m*${maxLabelStr})`);
-          }
-        } else {
-          const prepOrders = flaggedOrders.filter((o: any) => o.flags?.includes('temp_prep_alto') && (o.temp_prep_os_min || 0) > 15);
-          if (prepOrders.length > 0) {
-            prepOrders.sort((a: any, b: any) => (b.temp_prep_os_min || 0) - (a.temp_prep_os_min || 0));
-            const top = prepOrders.slice(0, 3).map((o: any) => `*${Math.round(o.temp_prep_os_min!)}m* (${o.date_ref?.substring(0, 5) || '?'})`).join(', ');
-            infos.push(`_Partidas:_ ${top}`);
-          }
-          const semOsOrders = flaggedOrders.filter((o: any) => o.flags?.includes('sem_os_alto') && (o.sem_os_total_min || 0) > 15);
-          if (semOsOrders.length > 0) {
-            semOsOrders.sort((a: any, b: any) => (b.sem_os_total_min || 0) - (a.sem_os_total_min || 0));
-            const top = semOsOrders.slice(0, 3).map((o: any) => {
-              let subFlag = '';
-              if (o.sem_os_details && o.sem_os_details.length > 0) {
-                const maxDetail = o.sem_os_details.reduce((prev: any, curr: any) => (prev.min > curr.min) ? prev : curr);
-                subFlag = maxDetail.label || '';
-                if (!subFlag) {
-                  if (maxDetail.type === 'inicio_jornada') subFlag = 'Início de Jornada';
-                  else if (maxDetail.type === 'entre_ordens') subFlag = 'Sem OS';
-                  else if (maxDetail.type === 'fim_jornada') subFlag = 'Fim de Jornada';
-                  else if (maxDetail.type === 'intervalo_deslocamento') subFlag = 'Int. Desloc.';
-                  else subFlag = maxDetail.type || '';
-                }
-              }
-              const subFlagStr = subFlag ? ` - ${subFlag}` : '';
-              return `*${Math.round(o.sem_os_total_min!)}m* (${o.date_ref?.substring(0, 5) || '?'}${subFlagStr})`;
-            }).join(', ');
-            infos.push(`_Sem OS:_ ${top}`);
-          }
-        }
-
-        if (infos.length > 0) desviosText += infos.join(' | ');
-
-        if (!teveIntervalo4a6) {
-          desviosText += (desviosText ? ' | ' : '') + '*Intervalo NÃO declarado* (ou fora de 4h-6h)';
-        }
-
-        let linha = `• ${team.team} (Motivo: ${motivos.join(', ')}):\n`;
-        if (kpisImpactados.length > 0 && !isMultiDay) linha += `    ↳ KPIs Impactados: ${kpisImpactados.join(', ')}\n`;
-        if (desviosText) linha += `    ↳ Desvios: ${desviosText}\n`;
-
-        text += linha;
-      }
-      text += '\n';
-    }
-
-    if (!hasAttentionTeams) {
-      return 'Bom dia/Boa tarde.\nSegue o destaque dos principais pontos de atenção e desvios operacionais das equipes. Para a análise completa de cada técnico e seus respectivos gargalos, consultem os PDFs em anexo.';
-    }
-
-    text += `*Obs: O tempo ocioso listado não é necessariamente de responsabilidade integral da equipe, sendo muitas vezes um reflexo do comportamento da operação como um todo (disponibilidade de ordens, priorização, atrasos em despachos, etc), sendo necessária uma investigação de cada supervisor.*`;
-
-    return text.trim();
+    const getDist = (team: string, nr: string) => {
+      const inc: any = this.getIncidenceForOrder(team, nr);
+      if (!inc || inc.lat == null || inc.lon == null || inc.baseLat == null || inc.baseLon == null) return null;
+      const km = haversineDistance(inc.lat, inc.lon, inc.baseLat, inc.baseLon) * 1.28;
+      return { km, estMin: (km / 45) * 60 };
+    };
+    return buildPdfShareSummaryText(sections, {
+      periodLabel: this.periodRangeLabel(),
+      isMultiDay: (this.buildReportFiltersPayload().dates?.length ?? 1) > 1,
+      getDist,
+    });
   }
 
   /**
