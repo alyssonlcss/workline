@@ -2,8 +2,8 @@
 // Software proprietário e confidencial. Uso não autorizado é proibido.
 
 /**
- * Monta o link de consulta da incidência a partir do template vindo do .env do backend.
- * Retorna null para DTs, códigos não numéricos ou quando o template não está configurado.
+ * Monta o link de consulta da incidência (ou DT) a partir do template vindo do .env do backend.
+ * Aceita códigos numéricos e DTs (ex.: DT00012345); retorna null para outros formatos ou sem template.
  */
 export function buildIncidenceDetailUrl(
   template: string | undefined | null,
@@ -11,7 +11,7 @@ export function buildIncidenceDetailUrl(
 ): string | null {
   const tpl = (template ?? '').trim();
   const os = String(nrOrdem ?? '').trim();
-  if (!tpl || !os || /^DT/i.test(os) || !/^\d+$/.test(os)) return null;
+  if (!tpl || !os || !/^(?:DT)?\d+$/i.test(os)) return null;
   if (tpl.includes('{OS}')) {
     return tpl.replace(/\{OS\}/g, encodeURIComponent(os));
   }
