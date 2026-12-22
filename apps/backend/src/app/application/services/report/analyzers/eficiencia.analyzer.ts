@@ -177,9 +177,15 @@ export function analyzeEficiencia(deslocRows: CsvRow[], kpis: KpiInsight[], glob
         ? round2((simSumTp / simSumTr) * 100)
         : undefined;
 
-      // Build prev_liberada map: sort teamRows by date+a_caminho, track consecutive pairs per date
+      // Build prev_liberada and daily seq_index maps: sort teamRows by a_caminho, resetting sequence per day
       const prevLiberadaMap = new Map<string, string>();
       const seqIndexMap = new Map<string, number>();
+      const getDayKey = (row: Record<string, unknown>): string => {
+        const fromDateCol = dateCol ? String(row[dateCol] ?? '').trim() : '';
+        if (fromDateCol) return fromDateCol;
+        const fromCaminho = aCaminhoCol ? String(row[aCaminhoCol] ?? '').trim().split(' ')[0] : '';
+        return fromCaminho || '__all__';
+      };
       if (nrOrdemCol && aCaminhoCol) {
         const sortedForPrev = [...teamRows].sort((a, b) => {
           const da = parseDateTimeBr(String(a[aCaminhoCol] ?? ''));
@@ -189,26 +195,25 @@ export function analyzeEficiencia(deslocRows: CsvRow[], kpis: KpiInsight[], glob
           if (!db) return -1;
           return da.getTime() - db.getTime();
         });
-        
-        // Populate seqIndexMap
-        let seq = 1;
+
+        const seqByDate = new Map<string, number>();
+        const prevLibByDate = new Map<string, string>();
         for (const row of sortedForPrev) {
           const currNr = String(row[nrOrdemCol] ?? '').trim();
-          if (currNr) seqIndexMap.set(currNr, seq++);
-        }
-
-        for (let i = 1; i < sortedForPrev.length; i++) {
-          const curr = sortedForPrev[i];
-          const prev = sortedForPrev[i - 1];
-          // Don't cross date boundaries when dateCol is available
-          if (dateCol) {
-            const currDate = String(curr[dateCol] ?? '').trim();
-            const prevDate = String(prev[dateCol] ?? '').trim();
-            if (currDate !== prevDate) continue;
+          if (!currNr) continue;
+          const dayKey = getDayKey(row);
+          const mapKey = `${dayKey}|${currNr}`;
+          if (!seqIndexMap.has(mapKey)) {
+            const nextSeq = (seqByDate.get(dayKey) ?? 0) + 1;
+            seqByDate.set(dayKey, nextSeq);
+            seqIndexMap.set(mapKey, nextSeq);
           }
-          const currNr = String(curr[nrOrdemCol] ?? '').trim();
-          const prevLib = liberadaCol ? String(prev[liberadaCol] ?? '').trim() : '';
-          if (currNr && prevLib) prevLiberadaMap.set(currNr, prevLib);
+          const prevLib = prevLibByDate.get(dayKey);
+          if (prevLib && !prevLiberadaMap.has(mapKey)) {
+            prevLiberadaMap.set(mapKey, prevLib);
+          }
+          const currLib = liberadaCol ? String(row[liberadaCol] ?? '').trim() : '';
+          if (currLib) prevLibByDate.set(dayKey, currLib);
         }
       }
 
@@ -251,13 +256,15 @@ export function analyzeEficiencia(deslocRows: CsvRow[], kpis: KpiInsight[], glob
           }
 
           // Always track for "Ver mais" expansion (regardless of flags)
+          const rowNr = String(row[nrOrdemCol] ?? '').trim();
+          const rowMapKey = `${getDayKey(row)}|${rowNr}`;
           allOrders.push({
             date_ref: dateCol ? String(row[dateCol] ?? '').trim() || undefined : undefined,
-            nr_ordem: String(row[nrOrdemCol] ?? '').trim(),
+            nr_ordem: rowNr,
             classe: classeCol ? String(row[classeCol] ?? '').trim() : '',
             causa: causaCol ? String(row[causaCol] ?? '').trim() : '',
-            seq_index: seqIndexMap.get(String(row[nrOrdemCol] ?? '').trim()),
-            prev_liberada: prevLiberadaMap.get(String(row[nrOrdemCol] ?? '').trim()) || undefined,
+            seq_index: seqIndexMap.get(rowMapKey),
+            prev_liberada: prevLiberadaMap.get(rowMapKey) || undefined,
             despachada: despachadaCol ? String(row[despachadaCol] ?? '').trim() : '',
             a_caminho: String(row[aCaminhoCol] ?? '').trim(),
             no_local: String(row[noLocalCol] ?? '').trim(),
@@ -275,11 +282,11 @@ export function analyzeEficiencia(deslocRows: CsvRow[], kpis: KpiInsight[], glob
           if (orderFlags.length > 0) {
             flaggedOrders.push({
               date_ref: dateCol ? String(row[dateCol] ?? '').trim() || undefined : undefined,
-              nr_ordem: String(row[nrOrdemCol] ?? '').trim(),
+              nr_ordem: rowNr,
               classe: classeCol ? String(row[classeCol] ?? '').trim() : '',
               causa: causaCol ? String(row[causaCol] ?? '').trim() : '',
-              seq_index: seqIndexMap.get(String(row[nrOrdemCol] ?? '').trim()),
-              prev_liberada: prevLiberadaMap.get(String(row[nrOrdemCol] ?? '').trim()) || undefined,
+              seq_index: seqIndexMap.get(rowMapKey),
+              prev_liberada: prevLiberadaMap.get(rowMapKey) || undefined,
               despachada: despachadaCol ? String(row[despachadaCol] ?? '').trim() : '',
               a_caminho: String(row[aCaminhoCol] ?? '').trim(),
               no_local: String(row[noLocalCol] ?? '').trim(),
@@ -306,10 +313,11 @@ export function analyzeEficiencia(deslocRows: CsvRow[], kpis: KpiInsight[], glob
           if (isTpVazio) {
             tempoPadraoVazioOrders.push({
               date_ref: dateCol ? String(row[dateCol] ?? '').trim() || undefined : undefined,
-              nr_ordem: String(row[nrOrdemCol] ?? '').trim(),
+              nr_ordem: rowNr,
               classe: classeCol ? String(row[classeCol] ?? '').trim() : '',
               causa: causaCol ? String(row[causaCol] ?? '').trim() : '',
-              prev_liberada: prevLiberadaMap.get(String(row[nrOrdemCol] ?? '').trim()) || undefined,
+              seq_index: seqIndexMap.get(rowMapKey),
+              prev_liberada: prevLiberadaMap.get(rowMapKey) || undefined,
               despachada: despachadaCol ? String(row[despachadaCol] ?? '').trim() : '',
               a_caminho: String(row[aCaminhoCol] ?? '').trim(),
               no_local: String(row[noLocalCol] ?? '').trim(),

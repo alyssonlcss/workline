@@ -73,22 +73,34 @@ export function analyzeTmeImp(deslocRows: CsvRow[], kpis: KpiInsight[], globalAv
         if (!db) return -1;
         return da.getTime() - db.getTime();
       });
-      // Build a map: nr_ordem -> prev_liberada
+      // Build daily maps (reset per day): dayKey|nr_ordem -> seq_index & prev_liberada
       const prevLiberadaMap = new Map<string, string>();
       const seqIndexMap = new Map<string, number>();
-      
-      let seq = 1;
+      const getDayKey = (row: Record<string, unknown>): string => {
+        const fromDateCol = dateCol ? String(row[dateCol] ?? '').trim() : '';
+        if (fromDateCol) return fromDateCol;
+        const fromCaminho = aCaminhoCol ? String(row[aCaminhoCol] ?? '').trim().split(' ')[0] : '';
+        return fromCaminho || '__all__';
+      };
+
+      const seqByDate = new Map<string, number>();
+      const prevLibByDate = new Map<string, string>();
       for (const row of sortedTeamRows) {
         const currNr = nrOrdemCol ? String(row[nrOrdemCol] ?? '').trim() : '';
-        if (currNr) seqIndexMap.set(currNr, seq++);
-      }
-
-      for (let i = 1; i < sortedTeamRows.length; i++) {
-        const curr = sortedTeamRows[i];
-        const prev = sortedTeamRows[i - 1];
-        const currNr = nrOrdemCol ? String(curr[nrOrdemCol] ?? '').trim() : '';
-        const prevLib = liberadaCol ? String(prev[liberadaCol] ?? '').trim() : '';
-        if (currNr) prevLiberadaMap.set(currNr, prevLib);
+        if (!currNr) continue;
+        const dayKey = getDayKey(row);
+        const mapKey = `${dayKey}|${currNr}`;
+        if (!seqIndexMap.has(mapKey)) {
+          const nextSeq = (seqByDate.get(dayKey) ?? 0) + 1;
+          seqByDate.set(dayKey, nextSeq);
+          seqIndexMap.set(mapKey, nextSeq);
+        }
+        const prevLib = prevLibByDate.get(dayKey);
+        if (prevLib && !prevLiberadaMap.has(mapKey)) {
+          prevLiberadaMap.set(mapKey, prevLib);
+        }
+        const currLib = liberadaCol ? String(row[liberadaCol] ?? '').trim() : '';
+        if (currLib) prevLibByDate.set(dayKey, currLib);
       }
 
       // Flag rule: orders where TME IMP exceeds 1.5x team average OR exceeds meta (20 min)
@@ -117,14 +129,15 @@ export function analyzeTmeImp(deslocRows: CsvRow[], kpis: KpiInsight[], globalAv
         if (!trValid && tmeValid)                { flags.push('sem_execucao'); countSemExecucao++; }
 
         const nrOrdem = nrOrdemCol ? String(row[nrOrdemCol] ?? '').trim() : '';
+        const rowMapKey = `${getDayKey(row)}|${nrOrdem}`;
         // Always track for "Ver mais" expansion (regardless of flags)
         allOrders.push({
           date_ref:          dateCol       ? String(row[dateCol] ?? '').trim()       : '',
           nr_ordem:          nrOrdem,
           classe:            classeCol     ? String(row[classeCol] ?? '').trim()     : '',
           causa:             causaCol      ? String(row[causaCol] ?? '').trim()      : '',
-          seq_index:         seqIndexMap.get(nrOrdem),
-          prev_liberada:     prevLiberadaMap.get(nrOrdem) ?? '',
+          seq_index:         seqIndexMap.get(rowMapKey),
+          prev_liberada:     prevLiberadaMap.get(rowMapKey) ?? '',
           despachada:        despachadaCol ? String(row[despachadaCol] ?? '').trim() : '',
           a_caminho:         aCaminho,
           no_local:          noLocalCol    ? String(row[noLocalCol] ?? '').trim()    : '',
@@ -144,8 +157,8 @@ export function analyzeTmeImp(deslocRows: CsvRow[], kpis: KpiInsight[], globalAv
           nr_ordem:          nrOrdem,
           classe:            classeCol     ? String(row[classeCol] ?? '').trim()     : '',
           causa:             causaCol      ? String(row[causaCol] ?? '').trim()      : '',
-          seq_index:         seqIndexMap.get(nrOrdem),
-          prev_liberada:     prevLiberadaMap.get(nrOrdem) ?? '',
+          seq_index:         seqIndexMap.get(rowMapKey),
+          prev_liberada:     prevLiberadaMap.get(rowMapKey) ?? '',
           despachada:        despachadaCol ? String(row[despachadaCol] ?? '').trim() : '',
           a_caminho:         aCaminho,
           no_local:          noLocalCol    ? String(row[noLocalCol] ?? '').trim()    : '',
