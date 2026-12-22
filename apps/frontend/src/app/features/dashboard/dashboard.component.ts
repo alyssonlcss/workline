@@ -5571,7 +5571,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     }
   }
   protected readonly warningModalOpen = signal(false);
-  protected readonly displayOptions = signal<AnalyticDisplayOptions>({ mediaGlobal: true, mediaParceira: false, mediaPropria: false });
+  protected readonly displayOptions = signal<AnalyticDisplayOptions>({ contrastarTipo: false, detalharBases: false, mediaGlobal: false, mediaParceira: false, mediaPropria: false });
   protected readonly operationalDisplayOptions = signal<OperationalDisplayOptions>(createDefaultOperationalDisplayOptions());
   protected availableOperationalKpiNames(kpis: GeneratedReport['kpis']): string[] { return (kpis ?? []).map((k) => k.kpi); }
   protected visibleOperationalKpis(kpis: GeneratedReport['kpis']): GeneratedReport['kpis'] { const opts = this.operationalDisplayOptions(); return (kpis ?? []).filter((k) => isOperationalKpiVisible(k.kpi, opts)); }
@@ -8231,9 +8231,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
         key: 'reportTipoEquipe',
         title: 'Tipo de Equipe (Relatório)',
         value: [ALL_OPTION],
-        options: this.reportType() === 'analitico'
-          ? this.withAllOption(['Contrastar', ...REPORT_TEAM_TYPE_OPTIONS])
-          : this.withAllOption(REPORT_TEAM_TYPE_OPTIONS),
+        options: this.withAllOption(REPORT_TEAM_TYPE_OPTIONS),
         enabled: true,
       },
       {
@@ -8381,11 +8379,6 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
         };
       }
       if (f.key === 'reportTipoEquipe') {
-        if (mode === 'analitico') {
-          if (!filteredTypes.includes('Contrastar')) {
-            filteredTypes.unshift('Contrastar');
-          }
-        }
         const validTipos = selectedTipos.filter((t) => filteredTypes.includes(t));
         return {
           ...f,

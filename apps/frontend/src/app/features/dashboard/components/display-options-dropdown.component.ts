@@ -2,6 +2,8 @@ import { CommonModule } from '@angular/common';
 import { Component, ElementRef, EventEmitter, HostListener, Input, Output, signal } from '@angular/core';
 
 export interface AnalyticDisplayOptions {
+  contrastarTipo?: boolean;
+  detalharBases?: boolean;
   mediaGlobal: boolean;
   mediaParceira: boolean;
   mediaPropria: boolean;
@@ -22,6 +24,36 @@ export interface AnalyticDisplayOptions {
 
       <div class="rf-dropdown" *ngIf="open()" (click)="$event.stopPropagation()">
         <div class="rf-dropdown-list">
+          <div class="rf-section-label">Quebra das Linhas</div>
+          <button
+            type="button"
+            class="rf-dropdown-option"
+            [class.rf-dropdown-option-active]="!!options.contrastarTipo"
+            (click)="toggleOption('contrastarTipo', !options.contrastarTipo)">
+            <span class="rf-opt-check">
+              <svg *ngIf="options.contrastarTipo" viewBox="0 0 12 12" fill="none">
+                <path d="M2.5 6.2L5 8.7L9.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span>Contrastar Própria × Parceira</span>
+          </button>
+
+          <button
+            type="button"
+            class="rf-dropdown-option"
+            [class.rf-dropdown-option-active]="!!options.detalharBases"
+            (click)="toggleOption('detalharBases', !options.detalharBases)">
+            <span class="rf-opt-check">
+              <svg *ngIf="options.detalharBases" viewBox="0 0 12 12" fill="none">
+                <path d="M2.5 6.2L5 8.7L9.5 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </span>
+            <span>Detalhar por Base</span>
+          </button>
+
+          <div class="rf-section-divider"></div>
+          <div class="rf-section-label">Linhas de Referência</div>
+
           <div class="rf-group-header">
             <button
               type="button"
@@ -255,10 +287,25 @@ export interface AnalyticDisplayOptions {
       display: inline-block;
       flex-shrink: 0;
     }
+    .rf-section-label {
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted-strong, #64748b);
+      padding: 4px 10px 2px;
+    }
+    .rf-section-divider {
+      height: 1px;
+      background: var(--border, #e5e7eb);
+      margin: 5px 8px;
+    }
   `],
 })
 export class DisplayOptionsDropdownComponent {
   @Input() options: AnalyticDisplayOptions = {
+    contrastarTipo: false,
+    detalharBases: false,
     mediaGlobal: false,
     mediaParceira: false,
     mediaPropria: false,
@@ -270,10 +317,16 @@ export class DisplayOptionsDropdownComponent {
 
   constructor(private readonly elRef: ElementRef<HTMLElement>) {}
 
-  protected get activeCount(): number {
+  protected get mediaActiveCount(): number {
     return (this.options.mediaGlobal ? 1 : 0)
       + (this.options.mediaParceira ? 1 : 0)
       + (this.options.mediaPropria ? 1 : 0);
+  }
+
+  protected get activeCount(): number {
+    return this.mediaActiveCount
+      + (this.options.contrastarTipo ? 1 : 0)
+      + (this.options.detalharBases ? 1 : 0);
   }
 
   protected get allMediasSelected(): boolean {
@@ -281,18 +334,7 @@ export class DisplayOptionsDropdownComponent {
   }
 
   protected get someMediasSelected(): boolean {
-    return this.activeCount > 0 && !this.allMediasSelected;
-  }
-
-  protected get summaryLabel(): string {
-    if (this.activeCount === 0) return 'Nenhuma';
-    if (this.allMediasSelected) return 'Todas (3)';
-    if (this.activeCount === 1) {
-      if (this.options.mediaGlobal) return 'Média Global';
-      if (this.options.mediaParceira) return 'Média Parceira';
-      return 'Média Própria';
-    }
-    return `${this.activeCount} selecionadas`;
+    return this.mediaActiveCount > 0 && !this.allMediasSelected;
   }
 
   protected toggleOpen(event: MouseEvent): void {
@@ -302,6 +344,7 @@ export class DisplayOptionsDropdownComponent {
 
   protected toggleAllMedias(checked: boolean): void {
     this.optionsChange.emit({
+      ...this.options,
       mediaGlobal: checked,
       mediaParceira: checked,
       mediaPropria: checked,

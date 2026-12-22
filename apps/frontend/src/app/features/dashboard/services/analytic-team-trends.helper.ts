@@ -187,6 +187,66 @@ function resolveDisplayMediaAvg(
   return fallbackVals.reduce((sum, v) => sum + v, 0) / fallbackVals.length;
 }
 
+/**
+ * Seleciona as séries de `dailyTrendByBase` conforme filtros de escopo (bases, teamTypes)
+ * e opções de quebra do menu Exibição (contrastarTipo, detalharBases).
+ *
+ * Regras:
+ * - Base = Todas/Nenhuma e !detalharBases -> usa série Global:
+ *     * contrastarTipo -> 2 linhas (Própria x Parceira globais)
+ *     * Tipo = Todas -> 1 linha global (Global)
+ *     * Tipo = Própria ou Parceira -> 1 linha global daquele tipo
+ * - Bases específicas selecionadas OU detalharBases = true -> 1 linha por base (ou 2 por base se contrastarTipo).
+ */
+export function selectAnalyticBaseTrendEntries(
+  kpi: GeneratedReport['kpis'][number],
+  bases: string[],
+  teamTypes: string[],
+  displayOptions?: AnalyticDisplayOptions,
+): Array<{ base: string; teamType: string; trend: Array<{ date: string; avgValue: number }> }> {
+  const entries = kpi.dailyTrendByBase ?? [];
+  if (entries.length === 0) return [];
+
+  const isBaseAll = bases.includes('All') || bases.length === 0;
+  const wantsPropria = teamTypes.includes('Própria') || teamTypes.includes('propria');
+  const wantsParceira = teamTypes.includes('Parceira') || teamTypes.includes('parceira');
+  const wantsContrast = Boolean(displayOptions?.contrastarTipo) || teamTypes.includes('Contrastar');
+  const wantsCombinedType = teamTypes.includes('All') || teamTypes.length === 0 || (wantsPropria && wantsParceira);
+  const wantsPerBase = !isBaseAll || Boolean(displayOptions?.detalharBases);
+
+  const isPropriaType = (t: string) => t === 'propria' || t === 'Própria';
+  const isParceiraType = (t: string) => t === 'parceira' || t === 'Parceira';
+
+  const matchesType = (t: string): boolean => {
+    if (wantsContrast) return isPropriaType(t) || isParceiraType(t);
+    if (wantsCombinedType) return t === 'All';
+    if (wantsPropria && !wantsParceira) return isPropriaType(t);
+    if (wantsParceira && !wantsPropria) return isParceiraType(t);
+    return t === 'All';
+  };
+
+  if (!wantsPerBase) {
+    const globalEntries = entries.filter((tb) => tb.base === 'Média Global' && matchesType(tb.teamType));
+    if (globalEntries.length > 0) {
+      return globalEntries.map((tb) => ({
+        ...tb,
+        base: wantsContrast ? (isPropriaType(tb.teamType) ? 'Global' : 'Global') : 'Global',
+      }));
+    }
+    // Fallback caso dailyTrendByBase não possua 'Média Global'
+    if (kpi.dailyTrend && kpi.dailyTrend.length > 0 && wantsCombinedType && !wantsContrast) {
+      return [{ base: 'Global', teamType: 'All', trend: kpi.dailyTrend }];
+    }
+    return [];
+  }
+
+  return entries.filter((tb) => {
+    if (tb.base === 'Média Global') return false;
+    if (!isBaseAll && !bases.includes(tb.base)) return false;
+    return matchesType(tb.teamType);
+  });
+}
+
 export function collectDisplayMediaValues(
   displayOptions: AnalyticDisplayOptions | undefined,
   kpi: GeneratedReport['kpis'][number]

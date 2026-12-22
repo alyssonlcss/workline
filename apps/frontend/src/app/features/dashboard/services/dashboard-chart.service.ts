@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import type { GeneratedReport } from '../../../core/api/scanner-api.service';
-import { getSelectedFilterTeams, collectTeamTrendValues, buildPerTeamTrendLines, normalizeTeamTypeLabel, collectDisplayMediaValues, buildDisplayMediaLines } from './analytic-team-trends.helper';
+import { getSelectedFilterTeams, collectTeamTrendValues, buildPerTeamTrendLines, normalizeTeamTypeLabel, collectDisplayMediaValues, buildDisplayMediaLines, selectAnalyticBaseTrendEntries } from './analytic-team-trends.helper';
 import type { AnalyticDisplayOptions } from '../components/display-options-dropdown.component';
 @Injectable({ providedIn: 'root' })
 export class DashboardChartService {
@@ -583,25 +583,14 @@ export class DashboardChartService {
     const teamTypes = report?.filtersApplied?.teamTypes || [];
     const bases = report?.filtersApplied?.bases || [];
     const selectedTeams = getSelectedFilterTeams(report, uiSelectedTeams);
-    const wantsCombined = teamTypes.includes('All') || teamTypes.length === 0;
-    const wantsContrast = teamTypes.includes('Contrastar');
-    const wantsPropria = teamTypes.includes('Própria') || teamTypes.includes('propria');
-    const wantsParceira = teamTypes.includes('Parceira') || teamTypes.includes('parceira');
-    const isBaseAll = bases.includes('All') || bases.length === 0;
+    const selectedBaseTrends = selectedTeams.length === 0
+      ? selectAnalyticBaseTrendEntries(kpi, bases, teamTypes, displayOptions)
+      : [];
     let allVals = [kpi.metaTarget, kpi.average, ...collectDisplayMediaValues(displayOptions, kpi)];
     if (selectedTeams.length > 0) {
       allVals.push(...collectTeamTrendValues(selectedTeams, kpi, perTeamDailyMap));
-    } else if (kpi.dailyTrendByBase && kpi.dailyTrendByBase.length > 0) {
-      for (const tb of kpi.dailyTrendByBase) {
-        if (tb.base === 'Média Global') continue;
-        if (!isBaseAll && !bases.includes(tb.base)) continue;
-        if (wantsCombined && tb.teamType !== 'All') continue;
-        if (wantsContrast && tb.teamType !== 'propria' && tb.teamType !== 'parceira' && tb.teamType !== 'Própria' && tb.teamType !== 'Parceira') continue;
-        if (!wantsCombined && !wantsContrast) {
-           if (wantsPropria && !wantsParceira && tb.teamType !== 'propria' && tb.teamType !== 'Própria') continue;
-           if (wantsParceira && !wantsPropria && tb.teamType !== 'parceira' && tb.teamType !== 'Parceira') continue;
-           if (wantsPropria && wantsParceira && tb.teamType !== 'propria' && tb.teamType !== 'Própria' && tb.teamType !== 'parceira' && tb.teamType !== 'Parceira') continue;
-        }
+    } else if (selectedBaseTrends.length > 0) {
+      for (const tb of selectedBaseTrends) {
         for (let i = 0; i < tb.trend.length; i++) {
           allVals.push(tb.trend[i].avgValue);
         }
@@ -708,23 +697,12 @@ export class DashboardChartService {
       };
 
       if (selectedTeams.length > 0) {
+        const wantsPropria = teamTypes.includes('Própria') || teamTypes.includes('propria');
+        const wantsParceira = teamTypes.includes('Parceira') || teamTypes.includes('parceira');
         const fallbackType = wantsPropria && !wantsParceira ? 'Própria' : (wantsParceira && !wantsPropria ? 'Parceira' : 'All');
         trendLines.push(...buildPerTeamTrendLines(selectedTeams, kpi, sortedDays, perTeamDailyMap, toX, toY, colors, resolveTeamType, fallbackType));
-      } else if (kpi.dailyTrendByBase && kpi.dailyTrendByBase.length > 0) {
-        for (const tb of kpi.dailyTrendByBase) {
-          if (tb.base === 'Média Global') continue;
-          if (!isBaseAll && !bases.includes(tb.base)) continue;
-
-          if (wantsCombined) {
-             if (tb.teamType !== 'All') continue;
-          } else if (wantsContrast) {
-             if (tb.teamType !== 'propria' && tb.teamType !== 'parceira' && tb.teamType !== 'Própria' && tb.teamType !== 'Parceira') continue;
-          } else {
-             if (wantsPropria && !wantsParceira && tb.teamType !== 'propria' && tb.teamType !== 'Própria') continue;
-             if (wantsParceira && !wantsPropria && tb.teamType !== 'parceira' && tb.teamType !== 'Parceira') continue;
-             if (wantsPropria && wantsParceira && tb.teamType !== 'propria' && tb.teamType !== 'Própria' && tb.teamType !== 'parceira' && tb.teamType !== 'Parceira') continue;
-          }
-
+      } else if (selectedBaseTrends.length > 0) {
+        for (const tb of selectedBaseTrends) {
           if (!baseColors.has(tb.base)) {
             baseColors.set(tb.base, colors[baseIndex % colors.length]);
             baseIndex++;
@@ -732,7 +710,9 @@ export class DashboardChartService {
 
           const baseColor = baseColors.get(tb.base)!;
           const isPartner = tb.teamType === 'parceira' || tb.teamType === 'Parceira';
-          const color = isPartner ? adjustColor(baseColor, 80) : baseColor;
+          const color = tb.base === 'Global'
+            ? (isPartner ? '#9333ea' : (tb.teamType === 'propria' || tb.teamType === 'Própria' ? '#0284c7' : '#2563eb'))
+            : (isPartner ? adjustColor(baseColor, 80) : baseColor);
 
           const pts = tb.trend.map((pt) => {
             const di = sortedDays.indexOf(pt.date);
