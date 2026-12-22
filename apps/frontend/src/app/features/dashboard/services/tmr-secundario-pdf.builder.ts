@@ -8,12 +8,14 @@ import { parseDateRefSortable } from '../../../shared/utils/kpi-date-groups.util
 
 function flagBadgeStyle(flag: TmrSecundarioFlag, o: TmrSecundarioOrderEvidence, metaTarget = 50): { label: string; color: string; bg: string } {
   switch (flag) {
-    case 'estouro_padrao':
-      return {
-        label: o.tempo_padrao_min != null ? `> T. Padrao (${Math.round(o.tempo_padrao_min)}m)` : '> Tempo Padrao',
-        color: '#6d28d9',
-        bg: '#f5f3ff',
-      };
+    case 'estouro_padrao': {
+      let label = '> T. Padrao';
+      if (o.tempo_padrao_min != null && o.tempo_padrao_min > 0) {
+        const ratio = o.tr_sec_min / o.tempo_padrao_min;
+        label = ratio > 2 ? '> T. Padrao (Muito Alto)' : ratio >= 1.5 ? '> T. Padrao (Alto)' : '> T. Padrao (Moderado)';
+      }
+      return { label, color: '#6d28d9', bg: '#f5f3ff' };
+    }
     case 'tr_critico':
       return { label: `Meta TMR > 2x (>${metaTarget * 2}m)`, color: '#b91c1c', bg: '#fef2f2' };
     case 'possivel_apontamento':

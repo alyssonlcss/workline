@@ -254,10 +254,15 @@ export class TmrSecundarioDetailComponent {
 
   flagLabel(flag: TmrSecundarioFlag, order: TmrSecundarioOrderEvidence, metaTarget = 50): string {
     switch (flag) {
-      case 'estouro_padrao':
-        return order.tempo_padrao_min != null
-          ? `> T. Padrão (${Math.round(order.tempo_padrao_min)}m)`
-          : '> Tempo Padrão';
+      case 'estouro_padrao': {
+        if (order.tempo_padrao_min != null && order.tempo_padrao_min > 0) {
+          const ratio = order.tr_sec_min / order.tempo_padrao_min;
+          if (ratio > 2) return '> T. Padrão (Muito Alto)';
+          if (ratio >= 1.5) return '> T. Padrão (Alto)';
+          return '> T. Padrão (Moderado)';
+        }
+        return '> T. Padrão';
+      }
       case 'tr_critico':
         return `Meta TMR > 2× (>${metaTarget * 2}m)`;
       case 'possivel_apontamento':
@@ -274,9 +279,7 @@ export class TmrSecundarioDetailComponent {
   flagTitle(flag: TmrSecundarioFlag, order: TmrSecundarioOrderEvidence, metaTarget = 50): string {
     switch (flag) {
       case 'estouro_padrao':
-        return order.tempo_padrao_min != null
-          ? `Tempo de Reparo (${Math.round(order.tr_sec_min)} min) superou o Tempo Padrão da atividade (${Math.round(order.tempo_padrao_min)} min)`
-          : 'Tempo de Reparo superou o Tempo Padrão cadastrado para a atividade';
+        return 'Tempo de Reparo superou o Tempo Padrão cadastrado para esta atividade (nível calculado proporcionalmente à referência histórica)';
       case 'tr_critico':
         return `Tempo de Reparo superou o dobro da meta de TMR Secundário (${metaTarget * 2} min)`;
       case 'possivel_apontamento':

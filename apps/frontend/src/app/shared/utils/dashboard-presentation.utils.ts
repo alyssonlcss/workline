@@ -15,6 +15,17 @@ export interface DashboardAlert {
  * Returns a generic set of chips for a given KPI analysis object.
  * Format numerical values properly (decimals, percentages, etc).
  */
+/**
+ * Retorna o rótulo qualitativo de estouro do Tempo Padrão sem expor o valor em minutos.
+ */
+export function getTempoPadraoExceedLabel(trMin?: number | null, tempoPadraoMin?: number | null): string | null {
+  if (trMin == null || tempoPadraoMin == null || tempoPadraoMin <= 0 || trMin <= tempoPadraoMin) return null;
+  const ratio = trMin / tempoPadraoMin;
+  if (ratio > 2) return '> T. Padrão (Muito Alto)';
+  if (ratio >= 1.5) return '> T. Padrão (Alto)';
+  return '> T. Padrão (Moderado)';
+}
+
 export function getDashboardChips(kpi: string, analysis: any): DashboardChip[] {
   const chips: DashboardChip[] = [];
   const add = (label: string, value: any) => chips.push({ label, value: String(value) });
@@ -30,7 +41,6 @@ export function getDashboardChips(kpi: string, analysis: any): DashboardChip[] {
       if (analysis.summary?.countTlExceeds > 0) add('Temp. Desloc.', analysis.summary.countTlExceeds);
       if (analysis.summary?.countTempPrepAlto > 0) add('Temp. Partida≥10min', analysis.summary.countTempPrepAlto);
       if (analysis.summary?.countSemOsAlto > 0) add('SemOS≥10min', analysis.summary.countSemOsAlto);
-      if (analysis.avgTempoPadraoMin > 0) add('T. Padrão Médio', `${fmtMin(analysis.avgTempoPadraoMin)} min`);
       if (analysis.summary?.countDeslocamentoCurto > 0) add('Desloc. Curto', analysis.summary.countDeslocamentoCurto);
       break;
 

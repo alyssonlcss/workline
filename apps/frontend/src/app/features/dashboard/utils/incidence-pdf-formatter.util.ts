@@ -90,10 +90,12 @@ export class IncidencePdfFormatter {
   ): any[] {
     const infoTags = allFlags.filter((f) => f === '5RO' || f.startsWith('NT:'));
     const warnTags = allFlags.filter((f) => f === 'IMP');
-    const regFlags = allFlags.filter((f) => f !== '5RO' && !f.startsWith('NT:') && f !== 'IMP');
+    const stdTags = allFlags.filter((f) => f.startsWith('> T. Padr'));
+    const regFlags = allFlags.filter((f) => f !== '5RO' && !f.startsWith('NT:') && f !== 'IMP' && !f.startsWith('> T. Padr'));
     const ordered: Array<{ label: string; color: string }> = [
       ...infoTags.map((label) => ({ label, color: colors.blue })),
       ...warnTags.map((label) => ({ label, color: colors.orange })),
+      ...stdTags.map((label) => ({ label, color: '#6d28d9' })),
       ...regFlags.map((label) => ({ label, color: colors.red })),
     ];
     return ordered.flatMap((item, i) => [

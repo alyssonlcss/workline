@@ -33,7 +33,7 @@ import {
 } from '../../core/api/scanner-api.service';
 import { DashboardPdfService } from './services/dashboard-pdf.service';
 import { OfflineGeoApiService, BatchGeocodingItem, BatchRoutePair } from '../../core/api/offline-geo-api.service';
-import { getDashboardChips, getDashboardAlerts, DashboardChip, DashboardAlert } from '../../shared/utils/dashboard-presentation.utils';
+import { getDashboardChips, getDashboardAlerts, getTempoPadraoExceedLabel, DashboardChip, DashboardAlert } from '../../shared/utils/dashboard-presentation.utils';
 import { DashboardChartService } from './services/dashboard-chart.service';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { TocNavComponent } from '../../shared/toc/toc-nav.component';
@@ -1016,7 +1016,6 @@ type SavedFilterState = {
                         <span class="rpt-osdia-chip">Média <strong>{{ analysis.averageEficiencia }}%</strong></span>
                         <span class="rpt-osdia-chip">TL Médio <strong>{{ analysis.avgDeslocamentoMin | number:'1.0-0' }} min</strong></span>
                         <span class="rpt-osdia-chip">TR Médio <strong>{{ analysis.avgExecucaoMin | number:'1.0-0' }} min</strong></span>
-                        <span class="rpt-osdia-chip" *ngIf="analysis.avgTempoPadraoMin > 0">T. Padrão Médio <strong>{{ analysis.avgTempoPadraoMin | number:'1.0-0' }} min</strong></span>
                         <span class="rpt-osdia-chip" *ngIf="analysis.summary.countDeslocamentoCurto > 0">
                           TL Curto: <strong>{{ analysis.summary.countDeslocamentoCurto }}</strong>
                         </span>
@@ -1046,8 +1045,8 @@ type SavedFilterState = {
                                 <ng-container *ngIf="getDynamicIncidenceForOrder(kpi.kpi, analysis.team, ev) as inc">
       <span class="rpt-badge" [class.rpt-badge--warn]="t.color === 'orange'" [class.rpt-badge--info]="t.color !== 'orange'" *ngFor="let t of inc.tags">{{ t.label }}</span>
     </ng-container>
-                                <!-- Removido tag 1ª OS pois agora está no título -->
                                 <span class="rpt-osdia-flag" *ngFor="let f of ev.flags">{{ eficienciaFlagLabel(f) }}</span>
+                                <span class="rpt-osdia-flag rpt-osdia-flag--std" *ngIf="getTempoPadraoLabel(ev.tr_ordem_min, ev.tempo_padrao_min) as tpLbl" title="Tempo de Reparo superou o Tempo Padrão cadastrado para esta atividade">{{ tpLbl }}</span>
                               </div>
                               <p class="osdia-ev-causa" *ngIf="ev.classe || ev.causa || evDespAfterPrevLib(ev)">
                                 <span *ngIf="ev.classe"><strong>Classe:</strong> {{ ev.classe }}</span>
@@ -4375,7 +4374,7 @@ type SavedFilterState = {
         margin-right: 3px;
         white-space: nowrap;
       }
-
+      .rpt-osdia-flag--std { background: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
       /* ── Empty state ── */
       .rpt-empty {
         display: grid;
@@ -7508,6 +7507,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
       });
   }
 
+  protected readonly getTempoPadraoLabel = getTempoPadraoExceedLabel;
   protected eficienciaFlagLabel(flag: string): string {
     return this.reportData()?.flagMeta?.labels[flag] ?? flag;
   }

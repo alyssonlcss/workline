@@ -4,7 +4,7 @@ import { IncidencePdfFormatter } from '../utils/incidence-pdf-formatter.util';
 import { Injectable } from '@angular/core';
 import type { GeneratedReport, ReportKpiInsight } from '../../../core/api/scanner-api.service';
 import { TimelineSegment, buildTimelineSegments, extractTime, parseDt, tlFlexGrow, getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
-import { computeKpiBarWidthPct, computeKpiMetaLinePct, getKpiDescription, getKpiVisualMeta } from '../../../shared/utils/kpi-descriptions.util';
+import { computeKpiBarWidthPct, computeKpiMetaLinePct, getKpiDescription, getKpiVisualMeta } from '../../../shared/utils/kpi-descriptions.util'; import { getTempoPadraoExceedLabel } from '../../../shared/utils/dashboard-presentation.utils';
 import { buildAnalyticTrendChartPdfBlock } from './analytic-pdf-chart.builder';
 import { buildActionPlansPdfBlocks, buildEventualTeamsPdfBlock, buildOperationalScorecardPdfTable, buildTaskTimeDrilldownPdfBlocks } from './action-plan-pdf.builder';
 import { buildRoundedBox, buildTmrSecundarioDrilldownPdfBlocks } from './tmr-secundario-pdf.builder';
@@ -1086,7 +1086,6 @@ export class DashboardPdfService {
             `TL Médio: ${analysis.avgDeslocamentoMin?.toFixed(0)} min`,
             `TR Médio: ${analysis.avgExecucaoMin?.toFixed(0)} min`,
           ];
-          if (analysis.avgTempoPadraoMin > 0) chips.push(`T. Padrão Médio: ${analysis.avgTempoPadraoMin?.toFixed(0)} min`);
           if (analysis.summary?.countDeslocamentoCurto > 0) chips.push(`TL Curto: ${analysis.summary.countDeslocamentoCurto}`);
           const teamItems: any[] = [chipRow(chips)];
           if (analysis.flags?.length > 0) {
@@ -1136,7 +1135,8 @@ export class DashboardPdfService {
                   if (inc && inc.tags) { IncidencePdfFormatter.appendTagsToEventFlags(inc.tags, ev); }
                 }
 
-              const orderBlock: any[] = [orderHead(ev.nr_ordem, ev.flags ?? [], (f) => helpers.eficienciaFlagLabel(f), undefined, ev.seq_index)];
+              const tpLbl = getTempoPadraoExceedLabel(ev.tr_ordem_min, ev.tempo_padrao_min);
+              const orderBlock: any[] = [orderHead(ev.nr_ordem, ev.flags ?? [], (f) => helpers.eficienciaFlagLabel(f), undefined, ev.seq_index, tpLbl ? [tpLbl] : [])];
               if (orderItems.length > 0) orderBlock.push(indentBlock(orderItems, '#94a3b8', 6));
               teamItems.push({ stack: orderBlock, unbreakable: true });
               if (evIdx < evArr.length - 1 && evArr[evIdx + 1].date_ref === curDateRef) teamItems.push(orderDivider());
