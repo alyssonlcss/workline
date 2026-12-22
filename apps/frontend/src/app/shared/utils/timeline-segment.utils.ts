@@ -181,10 +181,12 @@ export function buildTimelineSegments(ev: any, hidePartida: boolean, trimToACami
     let excessMinVal: number | undefined;
 
     if (label === 'Reparo') {
-      if (p1.key === 'no_local' && p2.key === 'liberada' && ev.tr_ordem_min !== undefined) {
-        durationMin = Math.max(ev.tr_ordem_min, 1);
+      if (p1.key === 'no_local' && p2.key === 'liberada') {
+        if (ev.tr_ordem_min !== undefined) durationMin = Math.max(ev.tr_ordem_min, 1);
+        else if (ev.tr_sec_min !== undefined) durationMin = Math.max(ev.tr_sec_min, 1);
       }
       if (ev.flags?.includes('tr_excede_hd')) flags.push('TR > 20% HD e M300');
+      if (ev.tr_sec_min !== undefined && ev.tr_sec_min > 50) flags.push('TMR Secundário > 50 min');
     } else if (label === 'Deslocamento p/OS' && ev.tl_ordem_min !== undefined) {
       durationMin = Math.max(ev.tl_ordem_min, 1);
       if (ev.flags?.includes('tl_excede_hd')) flags.push('Temp. Deslocamento Alto');

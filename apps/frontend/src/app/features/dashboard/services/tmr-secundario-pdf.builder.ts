@@ -6,20 +6,24 @@ import { IncidencePdfFormatter } from '../utils/incidence-pdf-formatter.util';
 import { buildPdfOsRun } from '../../../shared/utils/incidence-link.util';
 import { parseDateRefSortable } from '../../../shared/utils/kpi-date-groups.util';
 
-function flagBadgeStyle(flag: TmrSecundarioFlag, o: TmrSecundarioOrderEvidence): { label: string; color: string; bg: string } {
+function flagBadgeStyle(flag: TmrSecundarioFlag, o: TmrSecundarioOrderEvidence, metaTarget = 50): { label: string; color: string; bg: string } {
   switch (flag) {
+    case 'estouro_padrao':
+      return {
+        label: o.tempo_padrao_min != null ? `> T. Padrao (${Math.round(o.tempo_padrao_min)}m)` : '> Tempo Padrao',
+        color: '#6d28d9',
+        bg: '#f5f3ff',
+      };
+    case 'tr_critico':
+      return { label: `Meta TMR > 2x (>${metaTarget * 2}m)`, color: '#b91c1c', bg: '#fef2f2' };
+    case 'possivel_apontamento':
+      return { label: 'Possivel Apontamento', color: '#c2410c', bg: '#fff7ed' };
     case 'improdutiva_bt':
       return { label: 'IMP', color: '#c2410c', bg: '#fff7ed' };
     case 'intervalo_no_reparo':
       return { label: 'Intervalo no Reparo', color: '#1d4ed8', bg: '#eff6ff' };
     case 'multi_equipe':
       return { label: `Multi-equipe (${o.qtd_equipes ?? 2})`, color: '#1d4ed8', bg: '#eff6ff' };
-    case 'tr_critico':
-      return { label: 'TR > 2x Meta', color: '#b91c1c', bg: '#fef2f2' };
-    case 'possivel_apontamento':
-      return { label: 'Possivel Apontamento', color: '#b91c1c', bg: '#fef2f2' };
-    case 'estouro_padrao':
-      return { label: 'Acima da Ref.', color: '#b91c1c', bg: '#fef2f2' };
   }
 }
 
@@ -64,6 +68,31 @@ export function buildRoundedBox(
       { svg: botSvg, width, height: r, margin: [0, -0.5, 0, 0] },
     ],
     ...(unbreakable ? { unbreakable: true } : {}),
+  };
+}
+
+function pdfAlertTitle(flag: TmrSecundarioFlag): { title: string; isWarn: boolean } {
+  switch (flag) {
+    case 'tr_critico': return { title: 'Tempo de Reparo critico (>2x Meta): ', isWarn: false };
+    case 'estouro_padrao': return { title: 'Tempo de Reparo acima do Tempo Padrao: ', isWarn: false };
+    case 'possivel_apontamento': return { title: 'Possivel Apontamento tardio: ', isWarn: true };
+    case 'improdutiva_bt': return { title: 'OS Improdutiva em BT: ', isWarn: true };
+    case 'intervalo_no_reparo': return { title: 'Intervalo durante o Reparo: ', isWarn: true };
+    case 'multi_equipe': return { title: 'Atendimento Multi-equipe: ', isWarn: true };
+  }
+}
+
+function buildPdfAlertRuns(title: string, body: string, isWarn: boolean): any {
+  const titleColor = isWarn ? '#92400e' : '#b91c3a';
+  const parts = body.split(/(\+?\d+(?:[.,]\d+)?\s*min\b)/gi);
+  const bodyRuns = parts.flatMap((p, i) =>
+    p ? [i % 2 === 1 ? { text: p, bold: true, color: titleColor } : { text: p, color: '#334155' }] : [],
+  );
+  return {
+    text: [{ text: '! ', bold: true, color: titleColor }, { text: title, bold: true, color: titleColor }, ...bodyRuns],
+    fontSize: 6.4,
+    lineHeight: 1.25,
+    margin: [0, 0, 0, 1.5],
   };
 }
 
@@ -158,7 +187,7 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
       const headerRuns: any[] = [
         buildPdfOsRun('OS ', o.nr_ordem, incidenceUrlTemplate, { bold: true, fontSize: 7.5, color: '#0f172a' }),
         { text: '  ', fontSize: 6.5 },
-        { text: ` TR ${fmt(o.tr_sec_min, 0)} min `, bold: true, fontSize: 6.5, color: '#b91c1c', background: '#fef2f2' },
+        { text: ` TR ${fmt(o.tr_sec_min, 0)}m (Meta <=${a.metaTarget}m) `, bold: true, fontSize: 6.5, color: '#b91c1c', background: '#fef2f2' },
       ];
       if (o.no_local && o.liberada) {
         headerRuns.push({ text: ' ', fontSize: 6.5 });
@@ -175,16 +204,27 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
         headerRuns.push({ text: ` ${tag.label} `, bold: true, fontSize: 6.4, color: tColor, background: tBg });
       }
       for (const f of o.flags) {
-        const st = flagBadgeStyle(f, o);
+        const st = flagBadgeStyle(f, o, a.metaTarget);
         headerRuns.push({ text: ' ', fontSize: 6.5 });
         headerRuns.push({ text: ` ${st.label} `, bold: true, fontSize: 6.4, color: st.color, background: st.bg });
       }
 
       const alertStack: any[] = [];
+      if (o.tr_sec_min > a.metaTarget && !o.flags.includes('tr_critico')) {
+        const excess = Math.max(1, Math.round(o.tr_sec_min - a.metaTarget));
+        alertStack.push(
+          buildPdfAlertRuns(
+            'Tempo de Reparo acima da meta (TMR Sec.): ',
+            `Reparo de ${Math.round(o.tr_sec_min)} min superou a meta de ${a.metaTarget} min (+${excess} min acima da meta).`,
+            false,
+          ),
+        );
+      }
       for (const f of o.flags) {
         const txt = o.alertTexts[f];
         if (txt) {
-          alertStack.push({ text: txt, fontSize: 6.4, color: '#475569', lineHeight: 1.25, margin: [0, 0, 0, 1] });
+          const meta = pdfAlertTitle(f);
+          alertStack.push(buildPdfAlertRuns(meta.title, txt, meta.isWarn));
         }
       }
       if (inc?.flags?.length) {
