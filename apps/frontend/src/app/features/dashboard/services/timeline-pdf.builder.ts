@@ -102,23 +102,32 @@ export function buildSlimTimelinePdfBlock(
   if (!segs.length) return null;
 
   const TOTAL_W = 486;
-  const labelFont = segs.length >= 6 ? 4.2 : segs.length >= 5 ? 4.6 : 5.1;
-  const durFont = segs.length >= 6 ? 4.0 : segs.length >= 5 ? 4.3 : 4.7;
-  const pillH = segs.length >= 6 ? 7.8 : 8.6;
-  const mkScale = segs.length >= 6 ? 0.88 : 1;
-
   const displayLabels = segs.map((s) => compactSegLabel(stripEmoji(s.label), segs.length));
   const durStrings = segs.map((s) => s.overrideDuration ?? `${s.durationMin}m`);
+
+  // Escala dinâmica: garante que TODOS os títulos caibam inteiros em 1 linha dentro de TOTAL_W
+  let labelFont = segs.length >= 6 ? 4.3 : segs.length >= 5 ? 4.7 : 5.1;
+  const calcMinWidths = (lf: number) => {
+    const df = +(lf * 0.9).toFixed(2);
+    return segs.map((_, i) => {
+      const lblW = Math.ceil(estimatePdfTextWidth(displayLabels[i], lf) * 1.18) + 6;
+      const pillW = Math.ceil(estimatePdfTextWidth(durStrings[i], df) * 1.12) + 8;
+      return Math.max(36, lblW, pillW);
+    });
+  };
+  let minWidths = calcMinWidths(labelFont);
+  while (minWidths.reduce((a, b) => a + b, 0) > TOTAL_W && labelFont > 3.5) {
+    labelFont = +(labelFont - 0.25).toFixed(2);
+    minWidths = calcMinWidths(labelFont);
+  }
+
+  const durFont = +(labelFont * 0.9).toFixed(2);
+  const pillH = +(durFont + 2.8).toFixed(1);
+  const mkScale = labelFont < 4.5 ? 0.88 : 1;
 
   const grows = segs.map((s) => tlFlexGrow(s.durationMin));
   const totalGrow = grows.reduce((a, b) => a + b, 0);
   const rawWidths = grows.map((g) => (g / totalGrow) * TOTAL_W);
-
-  const minWidths = segs.map((_, i) => {
-    const lblW = estimatePdfTextWidth(displayLabels[i], labelFont) + 6;
-    const pillW = Math.max(16, estimatePdfTextWidth(durStrings[i], durFont) + 8);
-    return Math.max(38, Math.ceil(Math.max(lblW, pillW)));
-  });
 
   let widths = segs.map((_, i) => Math.max(minWidths[i], Math.round(rawWidths[i])));
   let totalW = widths.reduce((a, b) => a + b, 0);
@@ -134,46 +143,46 @@ export function buildSlimTimelinePdfBlock(
     totalW = widths.reduce((a, b) => a + b, 0);
     if (totalW > TOTAL_W) {
       const scale = TOTAL_W / totalW;
-      widths = widths.map((w) => Math.max(26, Math.floor(w * scale)));
+      widths = widths.map((w) => Math.max(24, Math.floor(w * scale)));
       totalW = widths.reduce((a, b) => a + b, 0);
     }
   }
 
   const palettes = segs.map((s) => resolveSegmentPalette(s, ev));
 
-  // 1. Linha superior: título sem quebra de linha + pílula SVG arredondada da minutagem
+  // 1. Linha superior: título sem quebra + destaque leve arredondado (sem borda) para a minutagem
   const topRow = segs.map((s, i) => {
     const pal = palettes[i];
-    const pill = buildPdfPillSvg(durStrings[i], pal.text, pal.pillBg, pal.node, durFont, 3.6, pillH);
+    const pill = buildPdfPillSvg(durStrings[i], pal.text, pal.pillBg, 'none', durFont, 3.0, pillH);
     const cellW = widths[i];
-    const lblW = estimatePdfTextWidth(displayLabels[i], labelFont);
-    const fitsInline = lblW + pill.width + 6 <= cellW;
+    const lblW = Math.ceil(estimatePdfTextWidth(displayLabels[i], labelFont) * 1.15);
+    const fitsInline = lblW + pill.width + 5 <= cellW;
 
     const stack: any[] = [];
     if (fitsInline) {
       stack.push({
         columns: [
           { width: '*', text: '' },
-          { text: displayLabels[i], fontSize: labelFont, bold: true, color: pal.text, noWrap: true, width: 'auto', margin: [0, 1.3, 2.5, 0] },
+          { text: displayLabels[i], fontSize: labelFont, bold: true, color: pal.text, noWrap: true, width: 'auto', margin: [0, 1.0, 2, 0] },
           { svg: pill.svg, width: pill.width, height: pill.height },
           { width: '*', text: '' },
         ],
       });
     } else {
-      stack.push({ text: displayLabels[i], fontSize: labelFont, bold: true, color: pal.text, alignment: 'center' as const, noWrap: true, margin: [0, 0, 0, 1] });
+      stack.push({ text: displayLabels[i], fontSize: labelFont, bold: true, color: pal.text, alignment: 'center' as const, noWrap: true, margin: [0, 0, 0, 0.5] });
       stack.push({ svg: pill.svg, width: pill.width, height: pill.height, alignment: 'center' as const });
     }
     if (s.subtitle) {
-      stack.push({ text: s.subtitle, fontSize: +(durFont * 0.92).toFixed(1), bold: true, color: pal.text, alignment: 'center' as const, noWrap: true, margin: [0, 1, 0, 0] });
+      stack.push({ text: s.subtitle, fontSize: +(durFont * 0.9).toFixed(1), bold: true, color: pal.text, alignment: 'center' as const, noWrap: true, margin: [0, 0.5, 0, 0] });
     }
-    return { stack, margin: [1, 0, 1, 2] };
+    return { stack, margin: [0.5, 0, 0.5, 0.5] };
   });
 
-  // 2. Canvas central: trilha slim (3.2pt) + hachura sutil no intervalo + nós delicados (2.2pt)
-  const TRACK_Y = 2.6;
-  const TRACK_H = 3.2;
+  // 2. Canvas central: trilha fina (3.0pt) + nós delicados (1.8pt) rentes ao título e aos horários
+  const TRACK_Y = 1.6;
+  const TRACK_H = 3.0;
   const NODE_CY = TRACK_Y + TRACK_H / 2;
-  const NODE_R = 2.2;
+  const NODE_R = 1.8;
   const canvas: any[] = [];
 
   let cursor = 0;
@@ -211,9 +220,9 @@ export function buildSlimTimelinePdfBlock(
   });
 
   const drawNode = (cx: number, color: string) => {
-    canvas.push({ type: 'line', x1: cx, y1: NODE_CY + NODE_R, x2: cx, y2: NODE_CY + NODE_R + 3.5, lineWidth: 0.55, lineColor: '#cbd5e1' });
-    canvas.push({ type: 'ellipse', x: cx, y: NODE_CY, r1: NODE_R + 0.9, r2: NODE_R + 0.9, color: '#ffffff' });
-    canvas.push({ type: 'ellipse', x: cx, y: NODE_CY, r1: NODE_R, r2: NODE_R, color: '#ffffff', lineWidth: 1.25, lineColor: color });
+    canvas.push({ type: 'line', x1: cx, y1: NODE_CY + NODE_R, x2: cx, y2: NODE_CY + NODE_R + 2.6, lineWidth: 0.5, lineColor: '#cbd5e1' });
+    canvas.push({ type: 'ellipse', x: cx, y: NODE_CY, r1: NODE_R + 0.65, r2: NODE_R + 0.65, color: '#ffffff' });
+    canvas.push({ type: 'ellipse', x: cx, y: NODE_CY, r1: NODE_R, r2: NODE_R, color: '#ffffff', lineWidth: 1.0, lineColor: color });
   };
 
   cursor = 0;
@@ -251,9 +260,9 @@ export function buildSlimTimelinePdfBlock(
   return {
     stack: [
       { table: { widths, body: [topRow] }, layout: cleanTableLayout },
-      { canvas, margin: [0, 0, 0, 1] },
+      { canvas, margin: [0, 0, 0, 0.5] },
       { table: { widths, body: [timeRow] }, layout: cleanTableLayout },
     ],
-    margin: [0, 3, 0, 6],
+    margin: [0, 1.5, 0, 3],
   };
 }

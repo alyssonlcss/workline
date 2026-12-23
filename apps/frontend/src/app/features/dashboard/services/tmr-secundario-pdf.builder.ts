@@ -39,8 +39,8 @@ export function buildRoundedBox(
   leftAccentColor?: string,
   unbreakable = false,
 ): any {
-  const leftW = leftAccentColor ? 2.4 : 0.6;
-  const rightW = 0.6;
+  const leftW = leftAccentColor ? 1.1 : 0.45;
+  const rightW = 0.45;
   const lx = leftW / 2;
   const rx = width - rightW / 2;
   const topSvg = leftAccentColor

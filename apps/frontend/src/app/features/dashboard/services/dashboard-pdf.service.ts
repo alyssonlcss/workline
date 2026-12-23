@@ -755,7 +755,7 @@ export class DashboardPdfService {
           ...(extra ? [{ text: ` | ${extra}`, bold: true, fontSize: 7.5, color: DARK }] : []),
         ];
         const titleW = estimatePdfTextWidth(`${prefix}${nr_ordem}${extra ? ` | ${extra}` : ''}`, 7.5);
-        return { ...buildPdfHeaderWithPills(titleRuns, titleW, classifyPdfHeaderPills(allFlags), 506, 5.4), margin: [0, 5, 0, 2] };
+        return { ...buildPdfHeaderWithPills(titleRuns, titleW, classifyPdfHeaderPills(allFlags), 498, 5.4), margin: [0, 1, 0, 2] };
       };
 
       const minRuns = (text: string): any[] => {
@@ -938,9 +938,7 @@ export class DashboardPdfService {
               if (ociosoTotal != null) {
                 customFlags.push(`Ocioso: ${Math.round(ociosoTotal)} min`);
               }
-              const orderBlock: any[] = [orderHead(ev.nr_ordem, ev.flags ?? [], (f) => helpers.osDiaFlagLabel(f), undefined, ev.seq_index, customFlags)];
-              if (orderItems.length > 0) orderBlock.push(indentBlock(orderItems, evAccentColor(ev), 6));
-              teamItems.push({ stack: orderBlock, unbreakable: true });
+              teamItems.push({ stack: [indentBlock([orderHead(ev.nr_ordem, ev.flags ?? [], (f) => helpers.osDiaFlagLabel(f), undefined, ev.seq_index, customFlags), ...orderItems], evAccentColor(ev), 6)], unbreakable: true });
               if (evIdx < evArr.length - 1 && evArr[evIdx + 1].date_ref === curDateRef) teamItems.push(orderDivider());
             });
           }
@@ -1012,9 +1010,7 @@ export class DashboardPdfService {
                 }
 
               const tpLbl = getTempoPadraoExceedLabel(ev.tr_ordem_min, ev.tempo_padrao_min);
-              const orderBlock: any[] = [orderHead(ev.nr_ordem, ev.flags ?? [], (f) => helpers.eficienciaFlagLabel(f), undefined, ev.seq_index, tpLbl ? [tpLbl] : [])];
-              if (orderItems.length > 0) orderBlock.push(indentBlock(orderItems, evAccentColor(ev), 6));
-              teamItems.push({ stack: orderBlock, unbreakable: true });
+              teamItems.push({ stack: [indentBlock([orderHead(ev.nr_ordem, ev.flags ?? [], (f) => helpers.eficienciaFlagLabel(f), undefined, ev.seq_index, tpLbl ? [tpLbl] : []), ...orderItems], evAccentColor(ev), 6)], unbreakable: true });
               if (evIdx < evArr.length - 1 && evArr[evIdx + 1].date_ref === curDateRef) teamItems.push(orderDivider());
             });
           }
@@ -1105,9 +1101,7 @@ export class DashboardPdfService {
               if (ociosoTotal != null) {
                 customFlags.push(`Ocioso: ${Math.round(ociosoTotal)} min`);
               }
-              const orderBlock: any[] = [orderHead(ev.nr_ordem, ev.flags ?? [], (f) => helpers.osDiaFlagLabel(f), undefined, ev.seq_index, customFlags)];
-              if (orderItems.length > 0) orderBlock.push(indentBlock(orderItems, evAccentColor(ev), 6));
-              teamItems.push({ stack: orderBlock, unbreakable: true });
+              teamItems.push({ stack: [indentBlock([orderHead(ev.nr_ordem, ev.flags ?? [], (f) => helpers.osDiaFlagLabel(f), undefined, ev.seq_index, customFlags), ...orderItems], evAccentColor(ev), 6)], unbreakable: true });
               if (evIdx < evArr.length - 1 && evArr[evIdx + 1].date_ref === curDateRef) teamItems.push(orderDivider());
             });
           }
@@ -1162,9 +1156,7 @@ export class DashboardPdfService {
                   if (inc && inc.tags) { IncidencePdfFormatter.appendTagsToEventFlags(inc.tags, ev); }
                 }
 
-              const orderBlock: any[] = [orderHead(ev.nr_ordem, ev.flags ?? [], (f) => helpers.tmeImpFlagLabel(f), undefined, ev.seq_index)];
-              if (orderItems.length > 0) orderBlock.push(indentBlock(orderItems, evAccentColor(ev), 6));
-              teamItems.push({ stack: orderBlock, unbreakable: true });
+              teamItems.push({ stack: [indentBlock([orderHead(ev.nr_ordem, ev.flags ?? [], (f) => helpers.tmeImpFlagLabel(f), undefined, ev.seq_index), ...orderItems], evAccentColor(ev), 6)], unbreakable: true });
               if (evIdx < evArr.length - 1 && evArr[evIdx + 1].date_ref === curDateRef) teamItems.push(orderDivider());
             });
           }
@@ -1214,8 +1206,10 @@ export class DashboardPdfService {
             const loginTitleRuns: any[] = ev.nr_ordem ? [buildPdfOsRun('OS ', ev.nr_ordem, helpers.incidenceDetailUrlTemplate, { bold: true, fontSize: 7.5, color: DARK }), { text: ` · ${ev.date_ref || '\u2014'}`, bold: true, fontSize: 7.5, color: DARK }] : [{ text: ev.date_ref || '\u2014', bold: true, fontSize: 7.5, color: DARK }];
             const loginTitleW = estimatePdfTextWidth(ev.nr_ordem ? `OS ${ev.nr_ordem} · ${ev.date_ref || '—'}` : (ev.date_ref || '—'), 7.5);
             teamItems.push({ stack: [
-              { ...buildPdfHeaderWithPills(loginTitleRuns, loginTitleW, classifyPdfHeaderPills((ev.flags ?? []).map((f: string) => helpers.loginFlagLabel(f))), 506, 5.4), margin: [0, 5, 0, 2] },
-              indentBlock(dayItems, evAccentColor(ev), 6),
+              indentBlock([
+                { ...buildPdfHeaderWithPills(loginTitleRuns, loginTitleW, classifyPdfHeaderPills((ev.flags ?? []).map((f: string) => helpers.loginFlagLabel(f))), 498, 5.4), margin: [0, 1, 0, 2] },
+                ...dayItems,
+              ], evAccentColor(ev), 6),
             ], unbreakable: true });
             if (evIdx < evArr.length - 1) teamItems.push(orderDivider());
           });
@@ -1274,8 +1268,10 @@ export class DashboardPdfService {
             ];
             void deslocFlags;
             teamItems.push({ stack: [
-              { ...buildPdfHeaderWithPills(deslocTitleRuns, deslocTitleW, deslocPills, 506, 5.4), margin: [0, 5, 0, 2] },
-              indentBlock(dayItems, evAccentColor(ev), 6),
+              indentBlock([
+                { ...buildPdfHeaderWithPills(deslocTitleRuns, deslocTitleW, deslocPills, 498, 5.4), margin: [0, 1, 0, 2] },
+                ...dayItems,
+              ], evAccentColor(ev), 6),
             ], unbreakable: true });
             if (evIdx < evArr.length - 1) teamItems.push(orderDivider());
           });
@@ -1329,8 +1325,10 @@ export class DashboardPdfService {
             const retTitleRuns: any[] = ev.nr_ordem ? [buildPdfOsRun('OS ', ev.nr_ordem, helpers.incidenceDetailUrlTemplate, { bold: true, fontSize: 7.5, color: DARK }), { text: ` · ${ev.date_ref || '\u2014'}`, bold: true, fontSize: 7.5, color: DARK }] : [{ text: ev.date_ref || '\u2014', bold: true, fontSize: 7.5, color: DARK }];
             const retTitleW = estimatePdfTextWidth(ev.nr_ordem ? `OS ${ev.nr_ordem} · ${ev.date_ref || '—'}` : (ev.date_ref || '—'), 7.5);
             teamItems.push({ stack: [
-              { ...buildPdfHeaderWithPills(retTitleRuns, retTitleW, classifyPdfHeaderPills((ev.flags ?? []).map((f: string) => helpers.retornoFlagLabel(f))), 506, 5.4), margin: [0, 5, 0, 2] },
-              indentBlock(dayItems, evAccentColor(ev), 6),
+              indentBlock([
+                { ...buildPdfHeaderWithPills(retTitleRuns, retTitleW, classifyPdfHeaderPills((ev.flags ?? []).map((f: string) => helpers.retornoFlagLabel(f))), 498, 5.4), margin: [0, 1, 0, 2] },
+                ...dayItems,
+              ], evAccentColor(ev), 6),
             ], unbreakable: true });
             if (evIdx < evArr.length - 1) teamItems.push(orderDivider());
           });

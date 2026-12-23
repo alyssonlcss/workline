@@ -280,7 +280,7 @@ export function buildEventualTeamsPdfBlock(
 function buildRoundedCardWrapper(innerStack: any[], cardWidth: number, fillColor: string, borderColor: string): any {
   const r = 7;
   const w = cardWidth;
-  const bw = 0.7;
+  const bw = 0.45;
   const h = bw / 2;
   const topSvg = `<svg width="${w}" height="${r}" viewBox="0 0 ${w} ${r}"><path d="M${h},${r} Q${h},${h} ${r},${h} L${w - r},${h} Q${w - h},${h} ${w - h},${r} Z" fill="${fillColor}"/><path d="M${h},${r} Q${h},${h} ${r},${h} L${w - r},${h} Q${w - h},${h} ${w - h},${r}" fill="none" stroke="${borderColor}" stroke-width="${bw}"/></svg>`;
   const botSvg = `<svg width="${w}" height="${r}" viewBox="0 0 ${w} ${r}"><path d="M${h},0 Q${h},${r - h} ${r},${r - h} L${w - r},${r - h} Q${w - h},${r - h} ${w - h},0 Z" fill="${fillColor}"/><path d="M${h},0 Q${h},${r - h} ${r},${r - h} L${w - r},${r - h} Q${w - h},${r - h} ${w - h},0" fill="none" stroke="${borderColor}" stroke-width="${bw}"/></svg>`;

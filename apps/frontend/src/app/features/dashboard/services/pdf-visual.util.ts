@@ -46,10 +46,11 @@ export function buildPdfPillSvg(
   const textW = estimatePdfTextWidth(label, fontSize);
   const width = Math.max(16, textW + padX * 2);
   const r = height / 2;
-  const sw = 0.6;
+  const sw = borderColor && borderColor !== 'none' ? 0.45 : 0;
+  const strokeAttr = sw > 0 ? ` stroke="${borderColor}" stroke-width="${sw}"` : '';
   const yText = (height / 2 + fontSize * 0.35).toFixed(2);
   const svg = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">` +
-    `<rect x="${sw / 2}" y="${sw / 2}" width="${width - sw}" height="${height - sw}" rx="${r}" ry="${r}" fill="${bgColor}" stroke="${borderColor}" stroke-width="${sw}"/>` +
+    `<rect x="${sw / 2}" y="${sw / 2}" width="${width - sw}" height="${height - sw}" rx="${r}" ry="${r}" fill="${bgColor}"${strokeAttr}/>` +
     `<text x="${(width / 2).toFixed(2)}" y="${yText}" text-anchor="middle" font-family="Roboto, sans-serif" font-size="${fontSize}" font-weight="bold" fill="${textColor}">${safe}</text>` +
     `</svg>`;
   return { svg, width, height };
@@ -140,8 +141,8 @@ export function buildPdfRoundedDateBanner(
 
   const svg =
     `<svg width="${width}" height="${h}" viewBox="0 0 ${width} ${h}">` +
-    `<rect x="0.3" y="0.3" width="${width - 0.6}" height="${h - 0.6}" rx="${r}" ry="${r}" fill="${bg}" stroke="${border}" stroke-width="0.6"/>` +
-    `<path d="M0.3,${r} Q0.3,0.3 ${r},0.3 L3.6,0.3 L3.6,${h - 0.3} L${r},${h - 0.3} Q0.3,${h - 0.3} 0.3,${h - r} Z" fill="${accent}"/>` +
+    `<rect x="0.25" y="0.25" width="${width - 0.5}" height="${h - 0.5}" rx="${r}" ry="${r}" fill="${bg}" stroke="${border}" stroke-width="0.45"/>` +
+    `<path d="M0.25,${r} Q0.25,0.25 ${r},0.25 L2.2,0.25 L2.2,${h - 0.25} L${r},${h - 0.25} Q0.25,${h - 0.25} 0.25,${h - r} Z" fill="${accent}"/>` +
     `<text x="11" y="12.1" font-family="Roboto, sans-serif" font-size="8.0" font-weight="bold" fill="${dateColor}">${safeDate}</text>` +
     `<rect x="${pillX}" y="${pillY}" width="${countW}" height="${pillH}" rx="${pillH / 2}" ry="${pillH / 2}" fill="${pillBg}" stroke="${pillBorder}" stroke-width="0.55"/>` +
     `<text x="${(pillX + countW / 2).toFixed(1)}" y="${(pillY + 7.6).toFixed(1)}" text-anchor="middle" font-family="Roboto, sans-serif" font-size="6.2" font-weight="bold" fill="${pillColor}">${safeCount}</text>` +
@@ -158,13 +159,13 @@ export function buildPdfRoundedLeftBar(
   items: any[],
   accentColor: string,
   width = 510,
-  indent = 8,
+  indent = 7,
 ): any {
-  const r = 5;
-  const bw = 2.6;
+  const r = 3.5;
+  const bw = 1.1;
   const cx = bw / 2;
-  const topSvg = `<svg width="${width}" height="${r}" viewBox="0 0 ${width} ${r}"><path d="M${cx},${r} Q${cx},${cx} ${r + 2},${cx}" fill="none" stroke="${accentColor}" stroke-width="${bw}" stroke-linecap="round"/></svg>`;
-  const botSvg = `<svg width="${width}" height="${r}" viewBox="0 0 ${width} ${r}"><path d="M${cx},0 Q${cx},${r - cx} ${r + 2},${r - cx}" fill="none" stroke="${accentColor}" stroke-width="${bw}" stroke-linecap="round"/></svg>`;
+  const topSvg = `<svg width="${width}" height="${r}" viewBox="0 0 ${width} ${r}"><path d="M${cx},${r} Q${cx},${cx} ${r + 1.5},${cx}" fill="none" stroke="${accentColor}" stroke-width="${bw}" stroke-linecap="round"/></svg>`;
+  const botSvg = `<svg width="${width}" height="${r}" viewBox="0 0 ${width} ${r}"><path d="M${cx},0 Q${cx},${r - cx} ${r + 1.5},${r - cx}" fill="none" stroke="${accentColor}" stroke-width="${bw}" stroke-linecap="round"/></svg>`;
 
   return {
     stack: [
@@ -186,6 +187,6 @@ export function buildPdfRoundedLeftBar(
       },
       { svg: botSvg, width, height: r, margin: [0, -0.5, 0, 0] },
     ],
-    margin: [0, 2, 0, 2],
+    margin: [0, 2.5, 0, 2.5],
   };
 }
