@@ -1870,7 +1870,7 @@ type SavedFilterState = {
         --muted-strong: rgba(40, 30, 20, 0.55);
         min-height: 100vh;
         position: relative;
-        overflow-x: hidden;
+        overflow-x: clip;
         background: radial-gradient(ellipse 80% 50% at 50% -8%, rgba(192,18,45,0.07) 0%, transparent 55%),
                     linear-gradient(180deg, #f5f4f0 0%, #efede8 100%);
         color: var(--text);
@@ -3325,14 +3325,11 @@ type SavedFilterState = {
 
       /* ── Team Scorecard ── */
       .scorecard-scroll-wrap {
-        overflow: auto;
-        max-height: 68vh;
+        overflow-x: clip;
         border-radius: 16px;
         border: 1px solid var(--border);
         box-shadow: 0 2px 12px rgba(60, 40, 30, 0.07);
         background: #fff;
-        scrollbar-width: thin;
-        scrollbar-color: rgba(100, 116, 139, 0.35) transparent;
       }
 
       .scorecard-table {
