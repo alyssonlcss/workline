@@ -487,7 +487,7 @@ type SavedFilterState = {
               </div>
 
               <div class="rpt-hero-actions" style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
-                <button class="rpt-export-btn" (click)="openExportModal()">Exportar PDF</button>
+                <button class="rpt-export-btn" (click)="openExportModal()">Exportar Relatório</button>
                 <button class="rpt-export-btn rpt-export-btn-blue" (click)="openWarningModal()">Enviar Aviso</button>
                 <app-display-options-dropdown *ngIf="reportType() === 'analitico'" [options]="displayOptions()" (optionsChange)="displayOptions.set($event)" />
                 <app-operational-display-options-dropdown *ngIf="reportType() === 'operacional'" [availableKpis]="availableOperationalKpiNames(report.kpis)" [options]="operationalDisplayOptions()" (optionsChange)="operationalDisplayOptions.set($event)" />
@@ -501,7 +501,7 @@ type SavedFilterState = {
                 <div class="export-modal-title-row">
                   <button *ngIf="exportModalStep() === 'bases'" class="export-modal-back" (click)="exportModalStep.set('mode')" aria-label="Voltar">← Voltar</button>
                   <h3 class="export-modal-title">
-                    {{ exportModalStep() === 'mode' ? 'Exportar Relatório PDF' : (exportModeType() === 'proprias' ? 'Próprias' : 'Parceiras') + ' — Selecione a Base' }}
+                    {{ exportModalStep() === 'mode' ? 'Exportar Relatório' : (exportModeType() === 'proprias' ? 'Próprias' : 'Parceiras') + ' — Selecione a Base' }}
                   </h3>
                 </div>
                 <button class="export-modal-close" (click)="closeExportModal()" aria-label="Fechar">✕</button>
@@ -509,7 +509,7 @@ type SavedFilterState = {
 
               <!-- Step 1: choose export type -->
               <ng-container *ngIf="exportModalStep() === 'mode'">
-                <p class="export-modal-desc">Escolha o tipo de exportação. <strong><app-ui-icon name="download" [size]="13" /> Baixar</strong> salva direto na pasta Downloads. <strong><app-ui-icon name="share" [size]="13" /> Compartilhar</strong> gera o {{ exportFormat().toUpperCase() }} e abre o painel de compartilhamento do Windows.</p>
+                <p class="export-modal-desc">Escolha o tipo de exportação. <strong><app-ui-icon name="download" [size]="13" /> Baixar</strong> salva direto na pasta Downloads. <strong><app-ui-icon name="share" [size]="13" /> Compartilhar</strong> gera o relatório e abre o painel de compartilhamento do Windows.</p>
 
                 <!-- Loading overlay durante geração via API -->
                 <div class="export-loading-row" *ngIf="exportLoading()">
@@ -521,7 +521,7 @@ type SavedFilterState = {
                 <div style="margin-top: 10px; margin-bottom: 15px; display: flex; flex-direction: column; gap: 10px;">
                   <div style="display: flex; align-items: center; gap: 8px;">
                     <label style="position: relative; display: inline-block; width: 36px; height: 20px; margin: 0; cursor: pointer;">
-                      <input type="checkbox" style="opacity: 0; width: 0; height: 0; position: absolute;" id="attentionToggle" [checked]="includeAttentionMessage()" (change)="includeAttentionMessage.set(!includeAttentionMessage())" />
+                      <input type="checkbox" style="opacity: 0; width: 0; height: 0; position: absolute;" id="attentionToggle" [checked]="includeAttentionMessage()" (change)="toggleAttentionMessage()" />
                       <span style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; transition: .3s; border-radius: 20px;"
                             [style.background-color]="includeAttentionMessage() ? '#2563eb' : '#ccc'">
                         <span style="position: absolute; height: 14px; width: 14px; left: 3px; bottom: 3px; background-color: white; transition: .3s; border-radius: 50%;"
@@ -533,15 +533,15 @@ type SavedFilterState = {
 
                   <div style="display: flex; align-items: center; gap: 8px;">
                     <label style="position: relative; display: inline-block; width: 36px; height: 20px; margin: 0; cursor: pointer;">
-                      <input type="checkbox" style="opacity: 0; width: 0; height: 0; position: absolute;" id="exportFormatToggle" [checked]="exportFormat() === 'html'" (change)="exportFormat.set(exportFormat() === 'html' ? 'pdf' : 'html'); pendingShareMode.set(null)" />
+                      <input type="checkbox" style="opacity: 0; width: 0; height: 0; position: absolute;" id="exportFormatToggle" [checked]="exportFormat() === 'html'" (change)="toggleExportFormat()" />
                       <span style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; transition: .3s; border-radius: 20px;"
-                            [style.background-color]="exportFormat() === 'html' ? '#2563eb' : '#94a3b8'">
+                            [style.background-color]="exportFormat() === 'html' ? '#2563eb' : '#dc2626'">
                         <span style="position: absolute; height: 14px; width: 14px; left: 3px; bottom: 3px; background-color: white; transition: .3s; border-radius: 50%;"
                               [style.transform]="exportFormat() === 'html' ? 'translateX(16px)' : 'translateX(0)'"></span>
                       </span>
                     </label>
                     <label for="exportFormatToggle" style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; user-select: none;">
-                      <span [style.font-weight]="exportFormat() === 'pdf' ? '800' : '500'" [style.color]="exportFormat() === 'pdf' ? '#2563eb' : '#94a3b8'">PDF</span>
+                      <span [style.font-weight]="exportFormat() === 'pdf' ? '800' : '500'" [style.color]="exportFormat() === 'pdf' ? '#dc2626' : '#94a3b8'">PDF</span>
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16l-4-4 4-4"/><path d="M17 8l4 4-4 4"/><path d="M3 12h18"/></svg>
                       <span [style.font-weight]="exportFormat() === 'html' ? '800' : '500'" [style.color]="exportFormat() === 'html' ? '#2563eb' : '#94a3b8'">HTML</span>
                     </label>
@@ -555,11 +555,11 @@ type SavedFilterState = {
                       <span class="export-option-icon"><app-ui-icon name="file-text" [size]="18" /></span>
                       <div class="export-option-body">
                         <span class="export-option-title">Relatório Atual</span>
-                        <span class="export-option-sub">PDF com todos os dados do relatório atual.</span>
+                        <span class="export-option-sub">Relatório com todos os dados atuais.</span>
                       </div>
                     </div>
                     <div class="export-option-actions">
-                      <button class="export-action-btn export-action-btn--download" (click)="exportWithMode('current', false)" [disabled]="exportLoading()" title="Baixar PDF">
+                      <button class="export-action-btn export-action-btn--download" (click)="exportWithMode('current', false)" [disabled]="exportLoading()" title="Baixar relatório">
                         <app-ui-icon name="download" [size]="13" /> Baixar
                       </button>
                       <button class="export-action-btn export-action-btn--share"
@@ -579,12 +579,12 @@ type SavedFilterState = {
                       <span class="export-option-icon"><app-ui-icon name="building" [size]="18" /></span>
                       <div class="export-option-body">
                         <span class="export-option-title">Relatório Próprias</span>
-                        <span class="export-option-sub" *ngIf="availablePropriasBases.length > 0">{{ availablePropriasBases.length }} {{ availablePropriasBases.length === 1 ? 'PDF' : 'PDFs' }} (1 por base) — equipes próprias ({{ availablePropriasBases.join(', ') }}).</span>
+                        <span class="export-option-sub" *ngIf="availablePropriasBases.length > 0">{{ availablePropriasBases.length }} {{ availablePropriasBases.length === 1 ? 'relatório' : 'relatórios' }} (1 por base) — equipes próprias ({{ availablePropriasBases.join(', ') }}).</span>
                         <span class="export-option-sub" *ngIf="availablePropriasBases.length === 0">Nenhuma equipe própria disponível nos dados.</span>
                       </div>
                     </div>
                     <div class="export-option-actions">
-                      <button class="export-action-btn export-action-btn--download" (click)="exportWithMode('proprias', false)" [disabled]="exportLoading()" title="Baixar PDFs">
+                      <button class="export-action-btn export-action-btn--download" (click)="exportWithMode('proprias', false)" [disabled]="exportLoading()" title="Baixar relatórios">
                         <app-ui-icon name="download" [size]="13" /> Baixar
                       </button>
                       <button class="export-action-btn export-action-btn--share"
@@ -604,12 +604,12 @@ type SavedFilterState = {
                       <span class="export-option-icon"><app-ui-icon name="users" [size]="18" /></span>
                       <div class="export-option-body">
                         <span class="export-option-title">Relatório Parceiras</span>
-                        <span class="export-option-sub" *ngIf="availableParceirasBases.length > 0">{{ availableParceirasBases.length }} {{ availableParceirasBases.length === 1 ? 'PDF' : 'PDFs' }} (1 por base) — equipes parceiras ({{ availableParceirasBases.join(', ') }}).</span>
+                        <span class="export-option-sub" *ngIf="availableParceirasBases.length > 0">{{ availableParceirasBases.length }} {{ availableParceirasBases.length === 1 ? 'relatório' : 'relatórios' }} (1 por base) — equipes parceiras ({{ availableParceirasBases.join(', ') }}).</span>
                         <span class="export-option-sub" *ngIf="availableParceirasBases.length === 0">Nenhuma equipe parceira disponível nos dados.</span>
                       </div>
                     </div>
                     <div class="export-option-actions">
-                      <button class="export-action-btn export-action-btn--download" (click)="exportWithMode('parceiras', false)" [disabled]="exportLoading()" title="Baixar PDFs">
+                      <button class="export-action-btn export-action-btn--download" (click)="exportWithMode('parceiras', false)" [disabled]="exportLoading()" title="Baixar relatórios">
                         <app-ui-icon name="download" [size]="13" /> Baixar
                       </button>
                       <button class="export-action-btn export-action-btn--share"
@@ -629,11 +629,11 @@ type SavedFilterState = {
                       <span class="export-option-icon"><app-ui-icon name="clock" [size]="18" /></span>
                       <div class="export-option-body">
                         <span class="export-option-title">Relatório de Despacho</span>
-                        <span class="export-option-sub">PDF focado nas maiores incidências e médias de tempo Sem Ordem.</span>
+                        <span class="export-option-sub">Relatório focado nas maiores incidências e médias de tempo Sem Ordem.</span>
                       </div>
                     </div>
                     <div class="export-option-actions">
-                      <button class="export-action-btn export-action-btn--download" (click)="exportWithMode('despacho', false)" [disabled]="exportLoading()" title="Baixar PDF">
+                      <button class="export-action-btn export-action-btn--download" (click)="exportWithMode('despacho', false)" [disabled]="exportLoading()" title="Baixar relatório">
                         <app-ui-icon name="download" [size]="13" /> Baixar
                       </button>
                       <button class="export-action-btn export-action-btn--share"
@@ -653,14 +653,14 @@ type SavedFilterState = {
 
               <!-- Step 2: select base -->
               <ng-container *ngIf="exportModalStep() === 'bases'">
-                <p class="export-modal-desc">Clique em cada base para abrir o PDF correspondente. No diálogo do navegador escolha "Salvar como PDF".</p>
+                <p class="export-modal-desc">Clique em cada base para gerar o relatório correspondente.</p>
                 <div class="export-base-grid">
                   <button class="export-base-card" *ngFor="let base of (exportModeType() === 'proprias' ? availablePropriasBases : availableParceirasBases)" (click)="exportBase(base)">
                     <div class="export-base-card-top">
                       <span class="export-base-name">{{ base }}</span>
                       <span class="export-base-prefix">{{ exportModeType() === 'proprias' ? reportBasePrefixMap[base].own : reportBasePrefixMap[base].partner }}</span>
                     </div>
-                    <span class="export-base-action">Abrir PDF →</span>
+                    <span class="export-base-action">Gerar Relatório →</span>
                   </button>
                 </div>
               </ng-container>
@@ -5272,8 +5272,10 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   protected readonly exportModeType = signal<'proprias' | 'parceiras'>('proprias');
   protected readonly exportLoading = signal(false);
   protected readonly exportError = signal('');
-  protected readonly includeAttentionMessage = signal(true);
-  protected readonly exportFormat = signal<'pdf' | 'html'>('pdf');
+  protected readonly includeAttentionMessage = signal(localStorage.getItem('workline_export_attention') !== 'false');
+  protected readonly exportFormat = signal<'pdf' | 'html'>(localStorage.getItem('workline_export_format') === 'html' ? 'html' : 'pdf');
+  protected toggleAttentionMessage(): void { const v = !this.includeAttentionMessage(); this.includeAttentionMessage.set(v); try { localStorage.setItem('workline_export_attention', String(v)); } catch {} }
+  protected toggleExportFormat(): void { const v: 'pdf' | 'html' = this.exportFormat() === 'html' ? 'pdf' : 'html'; this.exportFormat.set(v); this.pendingShareMode.set(null); try { localStorage.setItem('workline_export_format', v); } catch {} }
   /** Arquivos prontos aguardando gesto do usuário para navigator.share. */
   protected readonly pendingShareFiles = signal<File[] | null>(null);
   protected readonly pendingShareText = signal<string | null>(null);
@@ -6012,7 +6014,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
       }
     } catch (e: any) {
       console.error(`[Share Flow] Falha no processo de preparação dos PDFs:`, e);
-      this.exportError.set('Falha ao gerar o PDF. Tente novamente.');
+      this.exportError.set('Falha ao gerar o relatório. Tente novamente.');
     } finally {
       this.shareModeLoading.set(null);
     }
@@ -6139,7 +6141,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
               console.error('[PDF] Falha ao gerar PDF para compartilhamento:', pdfErr);
               this.zone.run(() => {
                 this.exportLoading.set(false);
-                this.exportError.set('Falha ao gerar o PDF. Tente novamente.');
+                this.exportError.set('Falha ao gerar o relatório. Tente novamente.');
               });
             }
           }
