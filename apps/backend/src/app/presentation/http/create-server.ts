@@ -23,7 +23,7 @@ import { ExtractionQueueManager } from '../../infrastructure/runtime/extraction-
 import { TempStorageService } from '../../infrastructure/storage/temp-storage.service.js';
 import { FileGarbageCollector } from '../../infrastructure/storage/file-garbage-collector.js';
 import { PuppeteerSpotfireAutomation } from '../../infrastructure/spotfire/puppeteer-spotfire-automation.js';
-import { registerAuthRoutes } from './auth.controller.js';
+import { registerAuthRoutes } from './auth.controller.js'; import { registerNativeShareRoutes } from './native-share.controller.js';
 import { registerGeoRoutes } from './geo.controller.js';
 import { registerStaticFrontendRoutes } from './static-frontend.controller.js';
 import { OfflineGeocodingService } from '../../infrastructure/geo/offline-geocoding.service.js';
@@ -131,7 +131,7 @@ export async function createServer() {
   });
 
   registerAuthRoutes(server, sessionService);
-
+  registerNativeShareRoutes(server);
   server.decorate('config', {
     port: environment.port,
   });

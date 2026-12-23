@@ -31,7 +31,7 @@ import {
   ScannerJob,
   BasesConfig
 } from '../../core/api/scanner-api.service';
-import { DashboardPdfService } from './services/dashboard-pdf.service'; import { DashboardHtmlExportService } from './services/dashboard-html-export.service';
+import { DashboardPdfService } from './services/dashboard-pdf.service'; import { DashboardHtmlExportService } from './services/dashboard-html-export.service'; import { NativeShareService } from './services/native-share.service';
 import { OfflineGeoApiService, BatchGeocodingItem, BatchRoutePair } from '../../core/api/offline-geo-api.service';
 import { getDashboardChips, getDashboardAlerts, getTempoPadraoExceedLabel, DashboardChip, DashboardAlert } from '../../shared/utils/dashboard-presentation.utils';
 import { DashboardChartService } from './services/dashboard-chart.service';
@@ -5153,7 +5153,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     });
   }
   private readonly zone = inject(NgZone);
-  private readonly pdfService = inject(DashboardPdfService); private readonly htmlExportService = inject(DashboardHtmlExportService);
+  private readonly pdfService = inject(DashboardPdfService); private readonly htmlExportService = inject(DashboardHtmlExportService); private readonly nativeShare = inject(NativeShareService);
   private readonly chartService = inject(DashboardChartService);
   private readonly sanitizer = inject(DomSanitizer);
   protected readonly allOption = ALL_OPTION;
@@ -6226,31 +6226,23 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
    * Retorna true se navigator.share foi invocado com sucesso, false caso contrário.
    */
   private async tryShare(files: File[], text?: string | null): Promise<boolean> {
-    if (!navigator.share) {
-      console.warn('[Share Flow] navigator.share não é suportado neste navegador.');
-      return false;
-    }
-    if (typeof navigator.canShare === 'function' && !navigator.canShare({ files })) {
-      console.warn('[Share Flow] canShare({ files }) retornou false. Arquivos podem ser inválidos ou formato não suportado:', files.map(f => `${f.name} (${f.type})`));
-      return false;
-    }
-    try {
-      console.log(`[Share Flow] Chamando navigator.share com ${files.length} arquivo(s)...`);
-      await navigator.share({
-        title: 'Relatórios de Campo',
-        text: text ?? 'Segue em anexo o(s) relatório(s) analítico(s).',
-        files,
-      });
-      console.log('[Share Flow] navigator.share invocado com sucesso!');
-      return true;
-    } catch (e: any) {
-      if (e?.name !== 'AbortError') {
-        console.warn(`[Share Flow] falhou. Motivo: ${e.name} - ${e.message}`, e);
-      } else {
-        console.log(`[Share Flow] Usuário cancelou o compartilhamento (AbortError).`);
+    const shareText = text ?? 'Segue em anexo o(s) relatório(s) analítico(s).';
+    const hasHtml = files.some((f) => /\.html?$/i.test(f.name) || f.type.includes('text/html'));
+    const canBrowserShare = !hasHtml && !!navigator.share && (typeof navigator.canShare !== 'function' || navigator.canShare({ files }));
+
+    if (canBrowserShare) {
+      try {
+        console.log(`[Share Flow] Chamando navigator.share com ${files.length} arquivo(s)...`);
+        await navigator.share({ title: 'Relatórios de Campo', text: shareText, files });
+        return true;
+      } catch (e: any) {
+        if (e?.name === 'AbortError') return false;
+        console.warn(`[Share Flow] navigator.share falhou (${e?.name}), acionando WorkLine Native Share...`);
       }
-      return false;
     }
+
+    console.log(`[Share Flow] Acionando WorkLine Native Share (Windows WinRT) com ${files.length} arquivo(s)...`);
+    return this.nativeShare.shareFiles(files, 'Relatórios de Campo', shareText);
   }
 
   /**
