@@ -165,7 +165,7 @@ function computeKpiTrendInfo(
 
   const diff = avg2 - avg1;
   const relPct = Math.abs(diff / avg1);
-  if (relPct < 0.03) return { trendDirection: 'stable', trendLabel: '→ Estável' };
+  if (relPct < 0.03) return { trendDirection: 'stable', trendLabel: 'Estável' };
 
   const dirUp = kpi.direction === 'higher-is-better';
   const improving = dirUp ? diff > 0 : diff < 0;
@@ -173,7 +173,7 @@ function computeKpiTrendInfo(
   const deltaStr = `${sign}${fmtNum(Math.abs(diff), dec)}${unit}`;
   return {
     trendDirection: improving ? 'improving' : 'worsening',
-    trendLabel: improving ? `📈 Melhorando (${deltaStr})` : `📉 Piorando (${deltaStr})`,
+    trendLabel: improving ? `Melhorando (${deltaStr})` : `Piorando (${deltaStr})`,
   };
 }
 

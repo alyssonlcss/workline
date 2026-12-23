@@ -1702,11 +1702,13 @@ type SavedFilterState = {
               <app-analytic-executive-summary [report]="report" [scope]="analyticSummaryScope()" [resolveTeamType]="resolveTeamTypeBound" (scopeChange)="analyticSummaryScope.set($event)" />
 
               <!-- Gráfico de Tendência Macro por KPI -->
-              <section class="analytic-kpi-section" [id]="'kpi-' + i" *ngFor="let kpi of report.kpis; let i = index">
+              <section class="analytic-kpi-section" [id]="'kpi-' + i" *ngFor="let kpi of report.kpis; let i = index" [class.analytic-kpi-section--hit]="kpi.direction === 'higher-is-better' ? kpi.average >= kpi.metaTarget : kpi.average <= kpi.metaTarget" [class.analytic-kpi-section--miss]="kpi.direction === 'higher-is-better' ? kpi.average < kpi.metaTarget : kpi.average > kpi.metaTarget">
                 <ng-container *ngIf="analyticChartData(kpi) as cd">
                   <div class="analytic-kpi-header">
                     <div class="analytic-kpi-title-row">
                       <h2 class="analytic-kpi-title">{{ kpi.kpi }}</h2>
+                      <span class="analytic-kpi-status" [class.analytic-kpi-status--hit]="kpi.direction === 'higher-is-better' ? kpi.average >= kpi.metaTarget : kpi.average <= kpi.metaTarget" [class.analytic-kpi-status--miss]="kpi.direction === 'higher-is-better' ? kpi.average < kpi.metaTarget : kpi.average > kpi.metaTarget">{{ (kpi.direction === 'higher-is-better' ? kpi.average >= kpi.metaTarget : kpi.average <= kpi.metaTarget) ? '✓ Na Meta' : '✕ Fora da Meta' }}</span>
+                      <span class="analytic-kpi-stat-pill">Média <strong>{{ fmtKpiVal(kpi.average, kpi.kpi) }}</strong> · Meta <strong>{{ kpi.direction === 'higher-is-better' ? '≥' : '≤' }} {{ fmtKpiVal(kpi.metaTarget, kpi.kpi) }}</strong></span>
                       <span class="analytic-kpi-dir-badge" [class.analytic-kpi-dir-badge--up]="kpi.direction === 'higher-is-better'" [class.analytic-kpi-dir-badge--down]="kpi.direction !== 'higher-is-better'">{{ kpi.direction === 'higher-is-better' ? '↑ Maior é melhor' : '↓ Menor é melhor' }}</span>
                       <span class="kpi-chip kpi-chip--weight" *ngIf="kpiWeight(kpi.kpi) as w">Peso <strong>{{ w.metaPts }} pts</strong> <small>(máx {{ w.maxPts | number:'1.0-2' }})</small></span>
                     </div>
@@ -1784,16 +1786,16 @@ type SavedFilterState = {
                       </div>
                       <div class="ac-kpi-drivers" *ngIf="getKpiDrivers(kpi) as drivers" style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border); font-size:0.74rem; color:var(--muted-strong);" [style.display]="drivers.length > 0 || selectedTrendLine() || selectedDayPerKpi()[kpi.kpi] ? 'flex' : 'none'">
                         <span style="font-weight:700; text-transform:uppercase; letter-spacing:0.06em; font-size:0.65rem;">{{ getKpiDriversHeading(kpi) }}</span>
-                        <button type="button" *ngFor="let d of drivers" (click)="toggleKpiDriver(kpi.kpi, d.label)" title="Clique para destacar os dias afetados no gráfico" style="display:inline-flex; align-items:center; gap:4px; padding:3px 9px; border-radius:999px; font:inherit; cursor:pointer; transition:all 140ms ease;" [style.background]="selectedDriverPerKpi()[kpi.kpi] === d.label ? 'rgba(192,18,45,0.16)' : 'rgba(192,18,45,0.06)'" [style.border]="selectedDriverPerKpi()[kpi.kpi] === d.label ? '1.5px solid #c0122d' : '1px solid rgba(192,18,45,0.18)'" [style.color]="selectedDriverPerKpi()[kpi.kpi] === d.label ? '#c0122d' : 'var(--text)'">{{ d.emoji }} <b>{{ d.label }}:</b> {{ d.detail }}</button>
+                        <button type="button" *ngFor="let d of drivers" (click)="toggleKpiDriver(kpi.kpi, d.label)" title="Clique para destacar os dias afetados no gráfico" style="display:inline-flex; align-items:center; gap:5px; padding:3px 10px; border-radius:999px; font:inherit; font-weight:700; cursor:pointer; transition:all 140ms ease;" [style.background]="selectedDriverPerKpi()[kpi.kpi] === d.label ? 'rgba(192,18,45,0.16)' : 'rgba(192,18,45,0.06)'" [style.border]="selectedDriverPerKpi()[kpi.kpi] === d.label ? '1.5px solid #c0122d' : '1px solid rgba(192,18,45,0.22)'" [style.color]="selectedDriverPerKpi()[kpi.kpi] === d.label ? '#9f1239' : '#0f172a'"><svg style="width:12px;height:12px;flex-shrink:0;color:#c0122d;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg> <b>{{ d.label }}:</b> {{ d.detail }}</button>
                         <span *ngIf="drivers.length === 0" style="font-style:italic; opacity:0.75;">Sem ofensores neste recorte.</span>
                       </div>
                     </div>
 
                     <!-- Destaques (Top / Bottom) -->
                     <div class="ac-macro-highlights" *ngIf="(report.executiveSummary?.totalTeams ?? report.teamScorecard?.length ?? 0) > 1 && kpi.scores.length > 1">
-                      <div class="ac-macro-card">
+                      <div class="ac-macro-card ac-macro-card--hit">
                         <div class="ac-macro-card-head">
-                          <span class="ac-macro-card-title">🏆 Top Melhores {{ getFilteredDestaques(kpi, cd).selectedDay ? '(Dia ' + getFilteredDestaques(kpi, cd).selectedDay + (getFilteredDestaques(kpi, cd).selectedDayAvg !== null ? ' - Média: ' + (getFilteredDestaques(kpi, cd).selectedDayAvg | number:'1.0-1') : '') + ')' : '' }}</span>
+                          <span class="ac-macro-card-title"><svg class="ac-head-ico ac-head-ico--hit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"></circle><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"></path></svg> Top Melhores {{ getFilteredDestaques(kpi, cd).selectedDay ? '(Dia ' + getFilteredDestaques(kpi, cd).selectedDay + (getFilteredDestaques(kpi, cd).selectedDayAvg !== null ? ' - Média: ' + (getFilteredDestaques(kpi, cd).selectedDayAvg | number:'1.0-1') : '') + ')' : '' }}</span>
                         </div>
                         <div class="ac-macro-list">
                           <div class="ac-macro-item-wrap" *ngFor="let t of getFilteredDestaques(kpi, cd).top | slice:0:3">
@@ -1814,9 +1816,9 @@ type SavedFilterState = {
                         </div>
                       </div>
 
-                      <div class="ac-macro-card">
+                      <div class="ac-macro-card ac-macro-card--miss">
                         <div class="ac-macro-card-head">
-                          <span class="ac-macro-card-title">⚠️ Maiores Oportunidades {{ getFilteredDestaques(kpi, cd).selectedDay ? '(Dia ' + getFilteredDestaques(kpi, cd).selectedDay + (getFilteredDestaques(kpi, cd).selectedDayAvg !== null ? ' - Média: ' + (getFilteredDestaques(kpi, cd).selectedDayAvg | number:'1.0-1') : '') + ')' : '' }}</span>
+                          <span class="ac-macro-card-title"><svg class="ac-head-ico ac-head-ico--miss" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg> Maiores Oportunidades {{ getFilteredDestaques(kpi, cd).selectedDay ? '(Dia ' + getFilteredDestaques(kpi, cd).selectedDay + (getFilteredDestaques(kpi, cd).selectedDayAvg !== null ? ' - Média: ' + (getFilteredDestaques(kpi, cd).selectedDayAvg | number:'1.0-1') : '') + ')' : '' }}</span>
                         </div>
                         <div class="ac-macro-list">
                           <div class="ac-macro-item-wrap" *ngFor="let t of getFilteredDestaques(kpi, cd).bottom | slice:0:3">
@@ -4399,45 +4401,22 @@ type SavedFilterState = {
          ANALYTIC VIEW
          ====================================== */
 
-      .analytic-kpi-section {
-        background: var(--glass);
-        border: 1px solid var(--border);
-        border-radius: 16px;
-        padding: 20px 22px 18px;
-        margin-bottom: 24px;
-        backdrop-filter: blur(8px);
-      }
-
-      .analytic-kpi-header {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        margin-bottom: 14px;
-      }
-
-      .analytic-kpi-title-row {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        flex-wrap: wrap;
-      }
-
-      .analytic-kpi-title {
-        font-size: 16px;
-        font-weight: 700;
-        color: var(--text);
-        margin: 0;
-      }
-
-      .analytic-kpi-dir-badge {
-        font-size: 11px;
-        font-weight: 700;
-        padding: 2px 9px;
-        border-radius: 20px;
-        letter-spacing: .03em;
-      }
-
-      .analytic-kpi-dir-badge--up   { background: var(--green-bg); color: var(--green); }
+      .analytic-kpi-section { position: relative; overflow: hidden; background: rgba(255, 255, 255, 0.94); border: 1px solid var(--border, #e2e8f0); border-radius: 14px; padding: 18px 20px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); backdrop-filter: blur(8px); }
+      .analytic-kpi-section::before { content: ''; position: absolute; inset: -1px; border-top: 3.5px solid #94a3b8; border-left: 3.5px solid #94a3b8; border-right: 0 solid transparent; border-bottom: 0 solid transparent; border-top-left-radius: 14px; clip-path: polygon(0 0, 55% 0, 8% 3.5px, 3.5px 8%, 0 55%); -webkit-mask-image: radial-gradient(ellipse 65% 65% at 0% 0%, #000 0%, rgba(0, 0, 0, 0.65) 45%, transparent 100%); mask-image: radial-gradient(ellipse 65% 65% at 0% 0%, #000 0%, rgba(0, 0, 0, 0.65) 45%, transparent 100%); pointer-events: none; }
+      .analytic-kpi-section--hit { border-color: #bfdbfe; background: radial-gradient(ellipse 48% 58% at 0% 0%, rgba(37, 99, 235, 0.14) 0%, rgba(37, 99, 235, 0.05) 35%, rgba(255, 255, 255, 0) 78%), rgba(255, 255, 255, 0.96); }
+      .analytic-kpi-section--hit::before { border-top-color: #2563eb; border-left-color: #2563eb; }
+      .analytic-kpi-section--miss { border-color: #fecdd3; background: radial-gradient(ellipse 48% 58% at 0% 0%, rgba(192, 18, 45, 0.14) 0%, rgba(192, 18, 45, 0.05) 35%, rgba(255, 255, 255, 0) 78%), rgba(255, 255, 255, 0.96); }
+      .analytic-kpi-section--miss::before { border-top-color: #c0122d; border-left-color: #c0122d; }
+      .analytic-kpi-header { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
+      .analytic-kpi-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .analytic-kpi-title { font-size: 1.05rem; font-weight: 800; color: #0f172a; margin: 0; }
+      .analytic-kpi-status { font-size: 0.7rem; font-weight: 800; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+      .analytic-kpi-status--hit { background: #dbeafe; color: #1e40af; }
+      .analytic-kpi-status--miss { background: #fee2e2; color: #991b1b; }
+      .analytic-kpi-stat-pill { font-size: 0.74rem; font-weight: 700; color: #1e293b; background: rgba(15, 23, 42, 0.05); border: 1px solid rgba(148, 163, 184, 0.3); padding: 2px 10px; border-radius: 999px; }
+      .analytic-kpi-stat-pill strong { font-weight: 900; color: #0f172a; }
+      .analytic-kpi-dir-badge { font-size: 11px; font-weight: 800; padding: 2px 9px; border-radius: 20px; letter-spacing: .02em; }
+      .analytic-kpi-dir-badge--up   { background: #dbeafe; color: #1e40af; }
       .analytic-kpi-dir-badge--down { background: var(--red-bg);   color: var(--accent); }
 
       .analytic-kpi-meta-row {
@@ -4661,118 +4640,34 @@ type SavedFilterState = {
         border-radius: 10px;
       }
 
-      .ac-legend-val--above { background: var(--green-bg);  color: var(--green); }
+      .ac-legend-val--above { background: #dbeafe; color: #1e40af; }
       .ac-legend-val--below { background: var(--red-bg);    color: var(--accent); }
 
       /* ── Macro Layout (Analítico) ── */
-      .ac-macro-row {
-        display: flex;
-        gap: 16px;
-        align-items: stretch;
-      }
-
-      .ac-macro-chart-wrap {
-        flex: 1 1 auto;
-        min-width: 0;
-        background: var(--bg-2);
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 12px 16px;
-        display: flex;
-        flex-direction: column;
-      }
-
-      .ac-trend-legend {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 12px;
-        justify-content: center;
-        margin-top: 8px;
-      }
-
-      .ac-trend-legend .ac-legend-item {
-        display: inline-flex;
-        align-items: center;
-        width: auto;
-        height: auto;
-        border-left: none;
-        padding: 2px 6px;
-        gap: 6px;
-        font-size: 11px;
-        color: var(--text-2);
-      }
-
-      .ac-legend-color {
-        width: 12px;
-        height: 12px;
-        border-radius: 3px;
-        display: inline-block;
-      }
-
-      .ac-macro-subtitle {
-        font-size: 11px;
-        font-weight: 700;
-        text-transform: uppercase;
-        color: var(--muted-strong);
-        margin-bottom: 8px;
-        letter-spacing: 0.05em;
-      }
-
-      .ac-macro-highlights {
-        flex: 0 0 auto;
-        width: fit-content;
-        min-width: 205px;
-        max-width: 255px;
-        display: flex;
-        flex-direction: column;
-        gap: 12px;
-      }
-
-      .ac-macro-card {
-        flex: 1;
-        background: var(--bg-2);
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 12px;
-        display: flex;
-        flex-direction: column;
-      }
-
-      .ac-macro-card-head {
-        margin-bottom: 10px;
-      }
-
-      .ac-macro-card-title {
-        font-size: 11px;
-        font-weight: 700;
-        text-transform: uppercase;
-        color: var(--text);
-        letter-spacing: 0.05em;
-      }
-
-      .ac-macro-list {
-        display: flex;
-        flex-direction: column;
-        gap: 6px;
-      }
-
-
-
-      .ac-macro-team {
-        font-weight: 600;
-        color: var(--text);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-      }
-
-      .ac-macro-val {
-        font-weight: 700;
+      .ac-macro-row { display: flex; gap: 14px; align-items: stretch; }
+      .ac-macro-chart-wrap { flex: 1 1 auto; min-width: 0; background: transparent; border: none; border-radius: 0; padding: 4px 4px 0 0; display: flex; flex-direction: column; }
+      .ac-trend-legend { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 8px; }
+      .ac-trend-legend .ac-legend-item { display: inline-flex; align-items: center; width: auto; height: auto; border: 1px solid #e2e8f0; border-radius: 999px; background: #f8fafc; padding: 3px 9px; gap: 6px; font-size: 11px; font-weight: 700; color: #1e293b; }
+      .ac-legend-color { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+      .ac-macro-subtitle { font-size: 11px; font-weight: 800; text-transform: uppercase; color: #334155; margin-bottom: 8px; letter-spacing: 0.05em; }
+      .ac-macro-highlights { flex: 0 0 auto; width: fit-content; min-width: 215px; max-width: 265px; display: flex; flex-direction: column; gap: 12px; }
+      .ac-macro-card { position: relative; overflow: hidden; flex: 1; background: rgba(255, 255, 255, 0.96); border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 13px; display: flex; flex-direction: column; }
+      .ac-macro-card::before { content: ''; position: absolute; inset: -1px; border-top: 3px solid #94a3b8; border-left: 3px solid #94a3b8; border-right: 0 solid transparent; border-bottom: 0 solid transparent; border-top-left-radius: 12px; clip-path: polygon(0 0, 100% 0, 14% 3px, 3px 14%, 0 100%); -webkit-mask-image: radial-gradient(ellipse 110% 110% at 0% 0%, #000 0%, rgba(0, 0, 0, 0.65) 50%, transparent 98%); mask-image: radial-gradient(ellipse 110% 110% at 0% 0%, #000 0%, rgba(0, 0, 0, 0.65) 50%, transparent 98%); pointer-events: none; }
+      .ac-macro-card--hit { border-color: #bfdbfe; background: radial-gradient(ellipse 95% 115% at 0% 0%, rgba(37, 99, 235, 0.2) 0%, rgba(37, 99, 235, 0.08) 32%, rgba(255, 255, 255, 0) 80%), rgba(255, 255, 255, 0.96); }
+      .ac-macro-card--hit::before { border-top-color: #2563eb; border-left-color: #2563eb; }
+      .ac-macro-card--miss { border-color: #fecdd3; background: radial-gradient(ellipse 95% 115% at 0% 0%, rgba(192, 18, 45, 0.2) 0%, rgba(192, 18, 45, 0.08) 32%, rgba(255, 255, 255, 0) 80%), rgba(255, 255, 255, 0.96); }
+      .ac-macro-card--miss::before { border-top-color: #c0122d; border-left-color: #c0122d; }
+      .ac-macro-card-head { margin-bottom: 9px; }
+      .ac-macro-card-title { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; text-transform: uppercase; color: #0f172a; letter-spacing: 0.04em; }
+      .ac-head-ico { width: 13px; height: 13px; flex-shrink: 0; } .ac-head-ico--hit { color: #1e40af; } .ac-head-ico--miss { color: #9f1239; }
+      .ac-macro-list { display: flex; flex-direction: column; gap: 6px; }
+      .ac-macro-team { font-weight: 700; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .ac-macro-val { font-weight: 800;
         padding: 2px 6px;
         border-radius: 10px;
       }
 
-      .ac-macro-val--good { background: var(--green-bg); color: var(--green); }
+      .ac-macro-val--good { background: #dbeafe; color: #1e40af; }
       .ac-macro-val--bad { background: var(--red-bg); color: var(--accent); }
 
       .ac-macro-empty {

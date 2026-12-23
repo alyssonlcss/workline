@@ -18,7 +18,10 @@ import {
     <section class="asum-card" *ngIf="summary as s">
       <div class="asum-head">
         <div class="asum-head-left">
-          <h2 class="asum-title">📊 Resumo Gerencial — Metas por KPI</h2>
+          <h2 class="asum-title">
+            <svg class="asum-title-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"></line><line x1="12" y1="20" x2="12" y2="4"></line><line x1="6" y1="20" x2="6" y2="14"></line></svg>
+            Resumo Gerencial — Metas por KPI
+          </h2>
           <p class="asum-sub">
             Acompanhamento consolidado das metas do período
             <ng-container *ngIf="s.periodDays > 0"> · <strong>{{ s.periodDays }}</strong> dia(s)</ng-container>
@@ -107,6 +110,9 @@ import {
                   [class.asum-mini-chip--hit]="item.trendDirection === 'improving'"
                   [class.asum-mini-chip--miss]="item.trendDirection === 'worsening'"
                   [class.asum-mini-chip--neutral]="item.trendDirection === 'stable'">
+              <svg *ngIf="item.trendDirection === 'improving'" class="asum-mini-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"></polyline><polyline points="17 6 23 6 23 12"></polyline></svg>
+              <svg *ngIf="item.trendDirection === 'worsening'" class="asum-mini-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 18 13.5 8.5 8.5 13.5 1 6"></polyline><polyline points="17 18 23 18 23 12"></polyline></svg>
+              <svg *ngIf="item.trendDirection === 'stable'" class="asum-mini-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
               {{ item.trendLabel }}
             </span>
           </div>
@@ -156,9 +162,19 @@ import {
 
     .asum-title {
       margin: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
       font-size: 1.02rem;
       font-weight: 800;
       color: var(--text, #0f172a);
+    }
+
+    .asum-title-ico {
+      width: 18px;
+      height: 18px;
+      color: #2563eb;
+      flex-shrink: 0;
     }
 
     .asum-sub {
@@ -448,11 +464,20 @@ import {
     }
 
     .asum-mini-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
       font-size: 0.66rem;
       font-weight: 800;
       padding: 2px 7px;
       border-radius: 999px;
       white-space: nowrap;
+    }
+
+    .asum-mini-ico {
+      width: 11px;
+      height: 11px;
+      flex-shrink: 0;
     }
 
     .asum-mini-chip--hit { background: rgba(37, 99, 235, 0.14); color: #1e40af; }

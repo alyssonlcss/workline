@@ -1609,7 +1609,7 @@ export class DashboardPdfService {
         ...(kpiDesc ? [{ text: kpiDesc, fontSize: 7.3, color: GRAY, italics: true, margin: [0, 0, 0, 4] }] : []),
         {
           text: [
-            { text: dirUp ? '(+) Maior é melhor' : '(-) Menor é melhor', fontSize: 7.5, bold: true, color: dirUp ? GREEN : RED },
+            { text: dirUp ? '(+) Maior é melhor' : '(-) Menor é melhor', fontSize: 7.5, bold: true, color: dirUp ? BLUE : RED },
             ...(weightLabel ? [{ text: weightLabel, fontSize: 7.3, bold: true, color: BLUE }] : []),
           ],
           margin: [0, 0, 0, 10],
@@ -1634,7 +1634,7 @@ export class DashboardPdfService {
         return teams.map(t => ({
           columns: [
             { text: t.team, fontSize: 7, color: DARK, width: '*' },
-            { text: `${fmt(t.value, dec)}${suffix}`, fontSize: 7, bold: true, color: isTop ? GREEN : RED, alignment: 'right' as const, width: 30 }
+            { text: `${fmt(t.value, dec)}${suffix}`, fontSize: 7, bold: true, color: isTop ? BLUE : RED, alignment: 'right' as const, width: 30 }
           ],
           margin: [0, 2, 0, 2]
         }));
