@@ -1,5 +1,6 @@
 import type { GeneratedReport, ReportKpiInsight } from '../../../core/api/scanner-api.service';
 import { buildKpiDrivers, KpiDriverBadge } from './analytic-kpi-drivers.helper';
+import { buildAnalyticKpiSummary, type AnalyticSummaryScope, type ResolveTeamTypeFn } from './analytic-summary.helper';
 
 const RED = '#c0122d';
 const BLUE = '#2563eb';
@@ -303,4 +304,66 @@ export function buildAnalyticTrendChartPdfBlock(
   }
 
   return null;
+}
+
+/**
+ * Monta o Resumo Gerencial Analítico (por KPI e Meta, em Azul/Vermelho) no topo do PDF Analítico.
+ */
+export function buildAnalyticSummaryPdfBlock(
+  report: GeneratedReport,
+  scope: AnalyticSummaryScope = 'all',
+  resolveTeamType?: ResolveTeamTypeFn,
+): any[] {
+  const s = buildAnalyticKpiSummary(report, scope, resolveTeamType);
+  if (s.items.length === 0) return [];
+
+  const rows: any[] = [
+    [
+      { text: 'KPI', bold: true, fontSize: 7, color: '#ffffff', fillColor: '#1e293b', margin: [4, 3, 4, 3] },
+      { text: 'Resultado', bold: true, fontSize: 7, color: '#ffffff', fillColor: '#1e293b', alignment: 'center' as const, margin: [4, 3, 4, 3] },
+      { text: 'Meta', bold: true, fontSize: 7, color: '#ffffff', fillColor: '#1e293b', alignment: 'center' as const, margin: [4, 3, 4, 3] },
+      { text: 'Status', bold: true, fontSize: 7, color: '#ffffff', fillColor: '#1e293b', alignment: 'center' as const, margin: [4, 3, 4, 3] },
+      { text: 'Desvio vs Meta', bold: true, fontSize: 7, color: '#ffffff', fillColor: '#1e293b', margin: [4, 3, 4, 3] },
+    ],
+  ];
+
+  for (const item of s.items) {
+    const isHit = item.hitMeta === true;
+    const isMiss = item.hitMeta === false;
+    const statusColor = isHit ? BLUE : isMiss ? RED : GRAY;
+    const rowFill = isHit ? '#eff6ff' : isMiss ? '#fef2f2' : '#f8fafc';
+    const statusText = isHit ? 'Na Meta' : isMiss ? 'Fora da Meta' : 'Sem dados';
+
+    rows.push([
+      { text: item.kpi, bold: true, fontSize: 7.2, color: '#0f172a', fillColor: rowFill, margin: [4, 2.5, 4, 2.5] },
+      { text: item.valueLabel, bold: true, fontSize: 7.5, color: statusColor, fillColor: rowFill, alignment: 'center' as const, margin: [4, 2.5, 4, 2.5] },
+      { text: item.metaLabel, fontSize: 7, color: GRAY, fillColor: rowFill, alignment: 'center' as const, margin: [4, 2.5, 4, 2.5] },
+      { text: statusText, bold: true, fontSize: 7, color: statusColor, fillColor: rowFill, alignment: 'center' as const, margin: [4, 2.5, 4, 2.5] },
+      { text: item.deltaLabel, fontSize: 6.8, color: GRAY, fillColor: rowFill, margin: [4, 2.5, 4, 2.5] },
+    ]);
+  }
+
+  return [
+    { text: `Resumo Gerencial — Metas por KPI (${s.scopeLabel})`, style: 'sectionHeader', margin: [0, 0, 0, 6] },
+    {
+      columns: [
+        { stack: [{ text: `${s.kpisHitCount}/${s.evaluatedKpis}`, fontSize: 16, bold: true, color: BLUE }, { text: 'KPIs na Meta', fontSize: 7, color: GRAY }], alignment: 'center' as const },
+        { stack: [{ text: `${s.kpisMissCount}/${s.evaluatedKpis}`, fontSize: 16, bold: true, color: RED }, { text: 'KPIs Fora da Meta', fontSize: 7, color: GRAY }], alignment: 'center' as const },
+        { stack: [{ text: `${s.teamsAllMetasPct}%`, fontSize: 16, bold: true, color: s.teamsAllMetasPct >= 50 ? BLUE : RED }, { text: `Equipes na Meta >=85 pts (${s.teamsAllMetasCount}/${s.scopedTeamsCount})`, fontSize: 7, color: GRAY }], alignment: 'center' as const },
+        ...(s.periodDays > 0 ? [{ stack: [{ text: `${s.periodDays}`, fontSize: 16, bold: true, color: '#0f172a' }, { text: 'Dias analisados', fontSize: 7, color: GRAY }], alignment: 'center' as const }] : []),
+      ],
+      columnGap: 10,
+      margin: [0, 0, 0, 10],
+    },
+    {
+      table: {
+        headerRows: 1,
+        widths: ['*', 62, 62, 68, 125],
+        body: rows,
+      },
+      layout: 'lightHorizontalLines',
+      margin: [0, 0, 0, 14],
+    },
+    { canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 0.8, lineColor: '#cbd5e1' }], margin: [0, 0, 0, 14] },
+  ];
 }

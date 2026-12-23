@@ -1,0 +1,180 @@
+// Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
+// Software proprietário e confidencial. Uso não autorizado é proibido.
+import type { GeneratedReport, ReportKpiInsight } from '../../../core/api/scanner-api.service';
+import { getKpiVisualMeta } from '../../../shared/utils/kpi-descriptions.util';
+
+export type AnalyticSummaryScope = 'all' | 'propria' | 'parceira';
+export type ResolveTeamTypeFn = (team: string) => 'propria' | 'parceira' | null | undefined;
+
+export interface AnalyticKpiSummaryItem {
+  index: number;
+  kpi: string;
+  direction: 'higher-is-better' | 'lower-is-better';
+  value: number | null;
+  valueLabel: string;
+  metaTarget: number;
+  metaLabel: string;
+  deltaLabel: string;
+  hitMeta: boolean | null;
+  metaPts?: number;
+}
+
+export interface AnalyticKpiSummaryData {
+  scope: AnalyticSummaryScope;
+  scopeLabel: string;
+  totalKpis: number;
+  evaluatedKpis: number;
+  kpisHitCount: number;
+  kpisMissCount: number;
+  hitPct: number;
+  teamsAllMetasCount: number;
+  scopedTeamsCount: number;
+  teamsAllMetasPct: number;
+  periodDays: number;
+  totalTeams: number;
+  hasPropriaData: boolean;
+  hasParceiraData: boolean;
+  items: AnalyticKpiSummaryItem[];
+}
+
+function fmtNum(v: number, dec: number): string {
+  return Number.isFinite(v) ? v.toFixed(dec).replace('.', ',') : '—';
+}
+
+function matchesScopeType(teamType: string, scope: 'propria' | 'parceira'): boolean {
+  const low = (teamType ?? '').trim().toLowerCase();
+  if (scope === 'propria') return low === 'propria' || low === 'própria';
+  return low === 'parceira';
+}
+
+function avgTrend(trend: Array<{ avgValue: number }>): number | null {
+  const valid = trend.map((pt) => pt.avgValue).filter((v) => Number.isFinite(v) && v > 0);
+  if (valid.length === 0) return null;
+  return valid.reduce((s, v) => s + v, 0) / valid.length;
+}
+
+function resolveScopeValue(
+  kpi: ReportKpiInsight,
+  scope: AnalyticSummaryScope,
+  selectedBases: string[],
+): number | null {
+  const isBaseFiltered = selectedBases.length > 0 && !selectedBases.includes('All');
+  const byBase = kpi.dailyTrendByBase ?? [];
+
+  if (scope === 'all') {
+    if (Number.isFinite(kpi.average)) return kpi.average;
+    const globalAll = byBase.find((e) => e.base === 'Média Global' && e.teamType === 'All');
+    return globalAll ? avgTrend(globalAll.trend) : null;
+  }
+
+  if (!isBaseFiltered) {
+    const directGlobal = byBase.find((e) => e.base === 'Média Global' && matchesScopeType(e.teamType, scope));
+    if (directGlobal) {
+      const avg = avgTrend(directGlobal.trend);
+      if (avg !== null) return avg;
+    }
+  }
+
+  const baseEntries = byBase.filter((e) => {
+    if (e.base === 'Média Global') return false;
+    if (isBaseFiltered && !selectedBases.includes(e.base)) return false;
+    return matchesScopeType(e.teamType, scope);
+  });
+
+  const baseVals = baseEntries
+    .map((e) => avgTrend(e.trend))
+    .filter((v): v is number => v !== null && Number.isFinite(v));
+
+  if (baseVals.length > 0) {
+    return baseVals.reduce((s, v) => s + v, 0) / baseVals.length;
+  }
+
+  return null;
+}
+
+export function buildAnalyticKpiSummary(
+  report: GeneratedReport,
+  scope: AnalyticSummaryScope = 'all',
+  resolveTeamType?: ResolveTeamTypeFn,
+): AnalyticKpiSummaryData {
+  const selectedBases = report.filtersApplied?.bases ?? [];
+  const kpis = report.kpis ?? [];
+
+  let hasPropriaData = false;
+  let hasParceiraData = false;
+  for (const kpi of kpis) {
+    if (!hasPropriaData && resolveScopeValue(kpi, 'propria', selectedBases) !== null) hasPropriaData = true;
+    if (!hasParceiraData && resolveScopeValue(kpi, 'parceira', selectedBases) !== null) hasParceiraData = true;
+  }
+
+  const items: AnalyticKpiSummaryItem[] = kpis.map((kpi, index) => {
+    const visual = getKpiVisualMeta(kpi.kpi);
+    const dec = visual?.dec ?? (['OS Dia', 'Eficiência', 'Utilização', 'TaskTime', 'TMR Secundário'].includes(kpi.kpi) ? 1 : 0);
+    const unit = visual?.unit ?? (['Eficiência', 'Utilização', 'TaskTime'].includes(kpi.kpi) ? '%' : '');
+    const dirUp = kpi.direction === 'higher-is-better';
+
+    const value = resolveScopeValue(kpi, scope, selectedBases);
+    const hitMeta = value === null
+      ? null
+      : (dirUp ? value >= kpi.metaTarget : value <= kpi.metaTarget);
+
+    let deltaLabel = 'Sem dados no escopo';
+    if (value !== null) {
+      const diff = value - kpi.metaTarget;
+      const absStr = `${fmtNum(Math.abs(diff), dec)}${unit}`;
+      if (Math.abs(diff) < 0.05) {
+        deltaLabel = 'Exatamente na meta';
+      } else if (dirUp) {
+        deltaLabel = diff >= 0 ? `+${absStr} acima da meta` : `-${absStr} abaixo da meta`;
+      } else {
+        deltaLabel = diff <= 0 ? `-${absStr} abaixo da meta` : `+${absStr} acima da meta`;
+      }
+    }
+
+    return {
+      index,
+      kpi: kpi.kpi,
+      direction: kpi.direction,
+      value,
+      valueLabel: value !== null ? `${fmtNum(value, dec)}${unit}` : '—',
+      metaTarget: kpi.metaTarget,
+      metaLabel: `${dirUp ? '≥' : '≤'} ${fmtNum(kpi.metaTarget, dec)}${unit}`,
+      deltaLabel,
+      hitMeta,
+      metaPts: visual?.metaPts,
+    };
+  });
+
+  const evaluated = items.filter((i) => i.hitMeta !== null);
+  const kpisHitCount = evaluated.filter((i) => i.hitMeta === true).length;
+  const kpisMissCount = evaluated.filter((i) => i.hitMeta === false).length;
+  const hitPct = evaluated.length > 0 ? Math.round((kpisHitCount / evaluated.length) * 100) : 0;
+
+  const allScorecard = report.teamScorecard ?? [];
+  const scopedScorecard = scope === 'all' || !resolveTeamType
+    ? allScorecard
+    : allScorecard.filter((t) => resolveTeamType(t.team) === scope);
+  const scopedTeamsCount = scopedScorecard.length;
+  const teamsAllMetasCount = scopedScorecard.filter((t) => (t.score ?? 0) >= (t.targetScore ?? 85)).length;
+  const teamsAllMetasPct = scopedTeamsCount > 0 ? Math.round((teamsAllMetasCount / scopedTeamsCount) * 100) : 0;
+
+  const scopeLabel = scope === 'propria' ? 'Próprias' : scope === 'parceira' ? 'Parceiras' : 'Todas';
+
+  return {
+    scope,
+    scopeLabel,
+    totalKpis: items.length,
+    evaluatedKpis: evaluated.length,
+    kpisHitCount,
+    kpisMissCount,
+    hitPct,
+    teamsAllMetasCount,
+    scopedTeamsCount,
+    teamsAllMetasPct,
+    periodDays: report.executiveSummary?.periodDays ?? 0,
+    totalTeams: scopedTeamsCount || report.executiveSummary?.totalTeams || report.totals?.teams || 0,
+    hasPropriaData,
+    hasParceiraData,
+    items,
+  };
+}

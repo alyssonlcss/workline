@@ -5,7 +5,8 @@ import { Injectable } from '@angular/core';
 import type { GeneratedReport, ReportKpiInsight } from '../../../core/api/scanner-api.service';
 import { TimelineSegment, buildTimelineSegments, extractTime, parseDt, tlFlexGrow, getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
 import { computeKpiBarWidthPct, computeKpiMetaLinePct, getKpiDescription, getKpiVisualMeta } from '../../../shared/utils/kpi-descriptions.util'; import { getTempoPadraoExceedLabel } from '../../../shared/utils/dashboard-presentation.utils';
-import { buildAnalyticTrendChartPdfBlock } from './analytic-pdf-chart.builder';
+import { buildAnalyticSummaryPdfBlock, buildAnalyticTrendChartPdfBlock } from './analytic-pdf-chart.builder';
+import type { AnalyticSummaryScope, ResolveTeamTypeFn } from './analytic-summary.helper';
 import { buildActionPlansPdfBlocks, buildEventualTeamsPdfBlock, buildOperationalScorecardPdfTable, buildTaskTimeDrilldownPdfBlocks } from './action-plan-pdf.builder';
 import { buildRoundedBox, buildTmrSecundarioDrilldownPdfBlocks } from './tmr-secundario-pdf.builder';
 import type { OperationalDisplayOptions, OperationalOsExpansionMode } from '../components/operational-display-options-dropdown.component';
@@ -44,7 +45,7 @@ export interface PdfHelpers {
   retornoAlertBody: (flag: string, ev: { alertTexts?: Record<string, string> }) => string;
   getAlerts: (kpi: string, ev: any) => any[];
     getDynamicIncidenceForOrder?: (kpi: string, team: string, ev: any) => import('../../../core/api/scanner-api.service').EnrichedIncidence | undefined;
-  operationalDisplayOptions?: OperationalDisplayOptions; incidenceDetailUrlTemplate?: string;
+  operationalDisplayOptions?: OperationalDisplayOptions; incidenceDetailUrlTemplate?: string; analyticSummaryScope?: AnalyticSummaryScope; resolveTeamType?: ResolveTeamTypeFn;
 }
 
 export interface SemOsDetail {
@@ -1588,24 +1589,10 @@ export class DashboardPdfService {
 
     const content: any[] = [...cover.filter(Boolean)];
 
-    // Executive summary
+    // Resumo Gerencial Analítico (por KPI e Meta — Azul/Vermelho, respeitando escopo Todas/Próprias/Parceiras)
     const opOpts = helpers.operationalDisplayOptions;
-    const osMode: OperationalOsExpansionMode = opOpts?.osExpansionMode ?? 'default';
-    if (es && opOpts?.showExecutiveSummary !== false) {
-      content.push(
-        { text: 'Resumo Executivo', style: 'sectionHeader', margin: [0, 0, 0, 10] },
-        {
-          columns: [
-            { stack: [{ text: `${es.totalTeams}`, fontSize: 20, bold: true, color: DARK }, { text: 'Equipes', fontSize: 7, color: MUTED }], alignment: 'center' as const },
-            es.periodDays > 0 ? { stack: [{ text: `${es.periodDays}`, fontSize: 20, bold: true, color: DARK }, { text: 'Dias analisados', fontSize: 7, color: MUTED }], alignment: 'center' as const } : {},
-            { stack: [{ text: `${es.kpiAlerts.length}`, fontSize: 20, bold: true, color: RED }, { text: 'KPIs em alerta', fontSize: 7, color: MUTED }], alignment: 'center' as const },
-            { stack: [{ text: `${es.teamsBelowMetaCount}`, fontSize: 20, bold: true, color: RED }, { text: 'Equipes críticas', fontSize: 7, color: MUTED }], alignment: 'center' as const },
-          ],
-          columnGap: 12,
-          margin: [0, 0, 0, 16],
-        },
-      );
-      content.push({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 0.8, lineColor: '#cbd5e1' }], margin: [0, 0, 0, 16] });
+    if (opOpts?.showExecutiveSummary !== false) {
+      content.push(...buildAnalyticSummaryPdfBlock(report, helpers.analyticSummaryScope ?? 'all', helpers.resolveTeamType));
     }
 
     // Macro KPIs

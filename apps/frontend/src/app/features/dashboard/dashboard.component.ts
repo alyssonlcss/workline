@@ -41,7 +41,7 @@ import { DisplayOptionsDropdownComponent, AnalyticDisplayOptions } from './compo
 import { OperationalDisplayOptionsDropdownComponent, OperationalDisplayOptions, createDefaultOperationalDisplayOptions } from './components/operational-display-options-dropdown.component';
 import { isOperationalKpiVisible } from '../../shared/utils/operational-display-filter.util';
 import { buildKpiDateGroups, type KpiDateGroup } from '../../shared/utils/kpi-date-groups.util';
-import { KpiDateGroupsListComponent } from './components/kpi-date-groups-list.component';
+import { KpiDateGroupsListComponent } from './components/kpi-date-groups-list.component'; import { AnalyticExecutiveSummaryComponent } from './components/analytic-executive-summary.component'; import type { AnalyticSummaryScope } from './services/analytic-summary.helper';
 import { TmrSecundarioDetailComponent } from './components/tmr-secundario-detail.component';
 import { buildExcessiveImpWarningLegend, buildRecurrentWarningLegend, formatExcessiveImpTeamBlock, formatRecurrentDesvioLines } from './services/warning-message-formatter.helper';
 import { buildPdfShareSummaryText } from './services/share-summary-formatter.helper';
@@ -217,7 +217,7 @@ type SavedFilterState = {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, TocNavComponent, TimelineVisualComponent, DisplayOptionsDropdownComponent, OperationalDisplayOptionsDropdownComponent, TmrSecundarioDetailComponent, KpiDateGroupsListComponent],
+  imports: [CommonModule, TocNavComponent, TimelineVisualComponent, DisplayOptionsDropdownComponent, OperationalDisplayOptionsDropdownComponent, TmrSecundarioDetailComponent, KpiDateGroupsListComponent, AnalyticExecutiveSummaryComponent],
   template: `
     <main class="shell">
       <!-- Incidencias Loading Banner -->
@@ -1699,6 +1699,7 @@ type SavedFilterState = {
 
               <!-- TOC sidebar — mesmo sistema do modo operacional -->
               <app-toc-nav [kpis]="report.kpis" />
+              <app-analytic-executive-summary [report]="report" [scope]="analyticSummaryScope()" [resolveTeamType]="resolveTeamTypeBound" (scopeChange)="analyticSummaryScope.set($event)" />
 
               <!-- Gráfico de Tendência Macro por KPI -->
               <section class="analytic-kpi-section" [id]="'kpi-' + i" *ngFor="let kpi of report.kpis; let i = index">
@@ -5572,6 +5573,8 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   }
   protected readonly warningModalOpen = signal(false);
   protected readonly displayOptions = signal<AnalyticDisplayOptions>({ contrastarTipo: false, detalharBases: false, mediaGlobal: false, mediaParceira: false, mediaPropria: false });
+  protected readonly analyticSummaryScope = signal<AnalyticSummaryScope>('all');
+  protected readonly resolveTeamTypeBound = (team: string): 'propria' | 'parceira' | null => this.parseTeamBase(team)?.teamType ?? null;
   protected readonly operationalDisplayOptions = signal<OperationalDisplayOptions>(createDefaultOperationalDisplayOptions());
   protected availableOperationalKpiNames(kpis: GeneratedReport['kpis']): string[] { return (kpis ?? []).map((k) => k.kpi); }
   protected visibleOperationalKpis(kpis: GeneratedReport['kpis']): GeneratedReport['kpis'] { const opts = this.operationalDisplayOptions(); return (kpis ?? []).filter((k) => isOperationalKpiVisible(k.kpi, opts)); }
@@ -6705,7 +6708,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
       retornoAlertBody: (flag: string, ev: any) => this.retornoAlertBody(flag, ev),
       getAlerts: (kpi: string, ev: any) => this.getAlerts(kpi, ev),
       getDynamicIncidenceForOrder: (kpi: string, team: string, ev: any) => this.getDynamicIncidenceForOrder(kpi, team, ev),
-      operationalDisplayOptions: this.operationalDisplayOptions(), incidenceDetailUrlTemplate: this.incidenceDetailUrlTemplate,
+      operationalDisplayOptions: this.operationalDisplayOptions(), incidenceDetailUrlTemplate: this.incidenceDetailUrlTemplate, analyticSummaryScope: this.analyticSummaryScope(), resolveTeamType: this.resolveTeamTypeBound,
     };
   }
 
