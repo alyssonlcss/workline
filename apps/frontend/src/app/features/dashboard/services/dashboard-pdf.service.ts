@@ -4,7 +4,7 @@ import { IncidencePdfFormatter } from '../utils/incidence-pdf-formatter.util';
 import { Injectable } from '@angular/core';
 import type { GeneratedReport, ReportKpiInsight } from '../../../core/api/scanner-api.service';
 import { buildTimelineSegments, extractTime, parseDt, getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
-import { buildSlimTimelinePdfBlock } from './timeline-pdf.builder'; import { buildPdfHeaderWithPills, buildPdfRoundedLeftBar, classifyPdfHeaderPills, estimatePdfTextWidth } from './pdf-visual.util';
+import { buildSlimTimelinePdfBlock } from './timeline-pdf.builder'; import { buildPdfHeaderWithPills, buildPdfRoundedLeftBar, classifyPdfHeaderPills, estimatePdfTextWidth } from './pdf-visual.util'; import { buildOperationalSummaryPdfBlocks } from './operational-summary-pdf.builder';
 import { computeKpiBarWidthPct, computeKpiMetaLinePct, getKpiDescription, getKpiVisualMeta } from '../../../shared/utils/kpi-descriptions.util'; import { getTempoPadraoExceedLabel } from '../../../shared/utils/dashboard-presentation.utils';
 import { buildAnalyticSummaryPdfBlock, buildAnalyticTrendChartPdfBlock } from './analytic-pdf-chart.builder';
 import type { AnalyticSummaryScope, ResolveTeamTypeFn } from './analytic-summary.helper';
@@ -456,54 +456,8 @@ export class DashboardPdfService {
     const opOpts = helpers.operationalDisplayOptions;
     const osMode: OperationalOsExpansionMode = opOpts?.osExpansionMode ?? 'default';
     if (es && opOpts?.showExecutiveSummary !== false) {
-      content.push(
-        { text: 'Resumo Executivo', style: 'sectionHeader', margin: [0, 0, 0, 10] },
-        {
-          columns: [
-            { stack: [{ text: `${es.totalTeams}`, fontSize: 20, bold: true, color: DARK }, { text: 'Equipes', fontSize: 7, color: MUTED }], alignment: 'center' as const },
-            es.periodDays > 0 ? { stack: [{ text: `${es.periodDays}`, fontSize: 20, bold: true, color: DARK }, { text: 'Dias analisados', fontSize: 7, color: MUTED }], alignment: 'center' as const } : {},
-            { stack: [{ text: `${es.kpiAlerts.length}`, fontSize: 20, bold: true, color: RED }, { text: 'KPIs em alerta', fontSize: 7, color: MUTED }], alignment: 'center' as const },
-            { stack: [{ text: `${es.teamsBelowMetaCount}`, fontSize: 20, bold: true, color: RED }, { text: 'Equipes críticas', fontSize: 7, color: MUTED }], alignment: 'center' as const },
-          ],
-          columnGap: 12,
-          margin: [0, 0, 0, 8],
-        },
-      );
-      if (es.kpiAlerts.length > 0) {
-        content.push({ text: 'KPIs em Alerta', bold: true, fontSize: 8, color: GRAY, margin: [0, 0, 0, 6] });
-        es.kpiAlerts.forEach((a) => {
-          const pct = Math.round((a.teamsBelowMeta / Math.max(es.totalTeams, 1)) * 100);
-          content.push({
-            columns: [
-              { text: a.kpi, bold: true, fontSize: 8, width: 80 },
-              {
-                stack: [{
-                  canvas: [
-                    { type: 'rect', x: 0, y: 4, w: 200, h: 6, r: 3, color: '#f0ede8' },
-                    { type: 'rect', x: 0, y: 4, w: Math.max(4, pct * 2), h: 6, r: 3, color: RED },
-                  ],
-                }],
-                width: 200,
-              },
-              { text: `${a.teamsBelowMeta}/${es.totalTeams}`, bold: true, color: RED, fontSize: 7.5, width: 40, alignment: 'right' as const },
-              { text: `crítico: ${a.worst.team} (${a.worst.value})`, fontSize: 7, color: GRAY, width: '*' },
-            ],
-            columnGap: 8,
-            margin: [0, 0, 0, 3],
-          });
-        });
-      }
-      if (es.topActionIssues.length > 0) {
-        const shortLabel = (s: string): string => s.split(':')[0].trim();
-        content.push({ text: `Recorrentes: ${es.topActionIssues.map(shortLabel).join(' · ')}`, fontSize: 7.5, color: GRAY, margin: [0, 8, 0, 0] });
-      }
-      const alertBadges: string[] = [];
-      if (es.retornoBaseAlertCount > 0) alertBadges.push(`[!] ${es.retornoBaseAlertCount} equipe(s) com Retorno a Base acima da meta`);
-      if (es.tmeImpAlertCount > 0) alertBadges.push(`[!] ${es.tmeImpAlertCount} equipe(s) com TME IMP acima da meta`);
-      if (alertBadges.length > 0) {
-        content.push({ text: `ALERTAS: ${alertBadges.join('   ')}`, fontSize: 7.5, bold: true, color: RED, margin: [0, 6, 0, 0] });
-      }
-      content.push({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: 515, y2: 0, lineWidth: 0.8, lineColor: '#cbd5e1' }], margin: [0, 16, 0, 0], pageBreak: 'after' });
+      const visibleOpKpis = report.kpis.filter((k) => isOperationalKpiVisible(k.kpi, opOpts));
+      content.push(...buildOperationalSummaryPdfBlocks(report, visibleOpKpis));
     }
 
     // KPI sections

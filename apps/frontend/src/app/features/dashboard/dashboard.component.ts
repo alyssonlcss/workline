@@ -41,7 +41,7 @@ import { DisplayOptionsDropdownComponent, AnalyticDisplayOptions } from './compo
 import { OperationalDisplayOptionsDropdownComponent, OperationalDisplayOptions, createDefaultOperationalDisplayOptions } from './components/operational-display-options-dropdown.component';
 import { isOperationalKpiVisible } from '../../shared/utils/operational-display-filter.util';
 import { buildKpiDateGroups, type KpiDateGroup } from '../../shared/utils/kpi-date-groups.util';
-import { KpiDateGroupsListComponent } from './components/kpi-date-groups-list.component'; import { AnalyticExecutiveSummaryComponent } from './components/analytic-executive-summary.component'; import type { AnalyticSummaryScope } from './services/analytic-summary.helper';
+import { KpiDateGroupsListComponent } from './components/kpi-date-groups-list.component'; import { AnalyticExecutiveSummaryComponent } from './components/analytic-executive-summary.component'; import { OperationalExecutiveSummaryComponent } from './components/operational-executive-summary.component'; import type { AnalyticSummaryScope } from './services/analytic-summary.helper';
 import { TmrSecundarioDetailComponent } from './components/tmr-secundario-detail.component';
 import { buildExcessiveImpWarningLegend, buildRecurrentWarningLegend, formatExcessiveImpTeamBlock, formatRecurrentDesvioLines } from './services/warning-message-formatter.helper';
 import { buildPdfShareSummaryText } from './services/share-summary-formatter.helper';
@@ -217,7 +217,7 @@ type SavedFilterState = {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, TocNavComponent, TimelineVisualComponent, UiIconComponent, DisplayOptionsDropdownComponent, OperationalDisplayOptionsDropdownComponent, TmrSecundarioDetailComponent, KpiDateGroupsListComponent, AnalyticExecutiveSummaryComponent],
+  imports: [CommonModule, TocNavComponent, TimelineVisualComponent, UiIconComponent, DisplayOptionsDropdownComponent, OperationalDisplayOptionsDropdownComponent, TmrSecundarioDetailComponent, KpiDateGroupsListComponent, AnalyticExecutiveSummaryComponent, OperationalExecutiveSummaryComponent],
   template: `
     <main class="shell">
       <!-- Incidencias Loading Banner -->
@@ -735,66 +735,7 @@ type SavedFilterState = {
 
             <!-- TOC Scroll Spy sidebar -->
             <app-toc-nav [kpis]="visibleOperationalKpis(report.kpis)" />
-            <div class="exec-summary" id="rpt-exec-summary" *ngIf="operationalDisplayOptions().showExecutiveSummary && report.executiveSummary as es">
-
-              <!-- Row 1: stat counters -->
-              <div class="exec-stats-row">
-                <div class="exec-stat">
-                  <span class="exec-stat-value">{{ es.totalTeams }}</span>
-                  <span class="exec-stat-label">Equipes</span>
-                </div>
-                <div class="exec-stat-divider"></div>
-                <div class="exec-stat" *ngIf="es.periodDays > 0">
-                  <span class="exec-stat-value">{{ es.periodDays }}</span>
-                  <span class="exec-stat-label">Dias analisados</span>
-                </div>
-                <div class="exec-stat-divider" *ngIf="es.periodDays > 0"></div>
-                <div class="exec-stat">
-                  <span class="exec-stat-value exec-stat-value--alert">{{ es.kpiAlerts.length }}</span>
-                  <span class="exec-stat-label">KPIs em alerta</span>
-                </div>
-                <div class="exec-stat-divider"></div>
-                <div class="exec-stat">
-                  <span class="exec-stat-value exec-stat-value--alert">{{ es.teamsBelowMetaCount }}</span>
-                  <span class="exec-stat-label">Equipes críticas</span>
-                </div>
-              </div>
-
-              <!-- Row 2: KPI alerts -->
-              <div class="exec-kpi-alerts" *ngIf="es.kpiAlerts.length > 0">
-                <div class="exec-kpi-row" *ngFor="let alert of es.kpiAlerts">
-                  <span class="exec-kpi-name">{{ alert.kpi }}</span>
-                  <div class="exec-kpi-bar-wrap">
-                    <div class="exec-kpi-bar" [style.width.%]="(alert.teamsBelowMeta / es.totalTeams) * 100"></div>
-                  </div>
-                  <span class="exec-kpi-count">{{ alert.teamsBelowMeta }}/{{ es.totalTeams }}</span>
-                  <span class="exec-kpi-worst">crítico: <strong>{{ alert.worst.team }}</strong> ({{ alert.worst.value }})</span>
-                </div>
-              </div>
-
-              <!-- Row 3: highlights + top issues -->
-              <div class="exec-footer-row">
-                <div class="exec-badges-horizontal">
-                  <span class="exec-badges-label">ALERTAS</span>
-                  <div class="exec-badges">
-                    <div class="exec-badge exec-badge--yellow" *ngIf="es.idleHighlight">
-                      <app-ui-icon name="hourglass" [size]="13" /><span>{{ es.idleHighlight }}</span>
-                    </div>
-                    <div class="exec-badge exec-badge--red" *ngIf="es.retornoBaseAlertCount > 0">
-                      <app-ui-icon name="alert-triangle" [size]="13" /><span>{{ es.retornoBaseAlertCount }} eq. Retorno Base > meta</span>
-                    </div>
-                    <div class="exec-badge exec-badge--red" *ngIf="es.tmeImpAlertCount > 0">
-                      <app-ui-icon name="alert-triangle" [size]="13" /><span>{{ es.tmeImpAlertCount }} eq. TME IMP > meta</span>
-                    </div>
-                  </div>
-                </div>
-                <div class="exec-top-issues" *ngIf="es.topActionIssues.length > 0">
-                  <span class="exec-top-issues-label">Recorrentes</span>
-                  <span class="exec-issue-tag" *ngFor="let issue of es.topActionIssues" [title]="issue">{{ issue.split(':')[0] }}</span>
-                </div>
-              </div>
-
-            </div>
+            <app-operational-executive-summary id="rpt-exec-summary" *ngIf="operationalDisplayOptions().showExecutiveSummary && report.executiveSummary" [report]="report" [visibleKpis]="visibleOperationalKpis(report.kpis)" (selectKpi)="scrollToKpiSection($event)" />
 
             <!-- KPI sections with bar charts -->
             <ng-container *ngIf="report.kpis.length > 0">
@@ -5648,6 +5589,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   protected kpiWeight(kpiName: string) { return getKpiVisualMeta(kpiName); }
   protected fmtKpiVal(value: number | null | undefined, kpiName: string): string { return formatKpiValue(value, kpiName); }
   protected scorecardRowBg(score: number | null | undefined): string { return getScorecardRowBg(score); }
+  protected scrollToKpiSection(index: number): void { document.getElementById(`kpi-${index}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   protected cleanTrendLabel(label?: string): string { return (label ?? '').replace(/^[\uD83C-\uDBFF][\uDC00-\uDFFF]\s*/, '').trim(); }
   protected kpiMetaPct(_kpiName: string, metaTarget: number, kpi?: any): number { return computeKpiMetaLinePct(metaTarget, kpi); }
 
