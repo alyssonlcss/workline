@@ -131,7 +131,7 @@ export function enrichOsDiaEvidence(orders: OsDiaOrderEvidence[], team?: string,
             const hdPct = ev.hd_total_min > 0
               ? Math.round(trEfetivo / ev.hd_total_min * 10000) / 100
               : ev.hd_pct_tr;
-            alertTexts[flag] = `esta OS registrou TR Ordem: ${ev.tr_ordem_min} min${intervalNote} — ${hdPct}% da jornada de ${ev.hd_total_min} min, acima do limite de 20%. Avaliar se houve espera por material/apoio ou demora para liberar no E-order após a conclusão segura.${getAvgText(team, globalAverages, 'tr_ordem')}`;
+            alertTexts[flag] = `${ev.tr_ordem_min} min${intervalNote} de TR Ordem — ${hdPct}% da jornada de ${ev.hd_total_min} min, acima do limite de 20%. Avaliar se houve espera por material/apoio ou demora para liberar no E-order após a conclusão segura.${getAvgText(team, globalAverages, 'tr_ordem')}`;
             break;
           }
           case 'tr_alto': {
@@ -152,11 +152,11 @@ export function enrichOsDiaEvidence(orders: OsDiaOrderEvidence[], team?: string,
             const hdPct = ev.hd_total_min > 0
               ? Math.round(trEfetivo / ev.hd_total_min * 10000) / 100
               : ev.hd_pct_tr;
-            alertTexts[flag] = `esta OS registrou TR Ordem: ${ev.tr_ordem_min} min${intervalNote} — ${hdPct}% da jornada de ${ev.hd_total_min} min, acima do limite de 20%. Avaliar se houve espera por material/apoio ou demora para liberar no E-order após a conclusão segura.${getAvgText(team, globalAverages, 'tr_ordem')}`;
+            alertTexts[flag] = `${ev.tr_ordem_min} min${intervalNote} de TR Ordem — ${hdPct}% da jornada de ${ev.hd_total_min} min, acima do limite de 20%. Avaliar se houve espera por material/apoio ou demora para liberar no E-order após a conclusão segura.${getAvgText(team, globalAverages, 'tr_ordem')}`;
             break;
           }
           case 'tl_excede_hd':
-            alertTexts[flag] = `o técnico passou ${ev.tl_ordem_min} min em deslocamento nesta OS — ${ev.global_avg_tl_min > 0 ? nfBr((ev.tl_ordem_min - ev.global_avg_tl_min) / ev.global_avg_tl_min * 100, 0, 0) : '?'}% acima da média geral de ${nfBr(ev.global_avg_tl_min)} min, representando ${ev.hd_pct_tl}% da jornada de ${ev.hd_total_min} min. Deslocamentos muito longos consomem boa parte do dia e diminuem o número de OS atendidas.${getAvgText(team, globalAverages, 'triagem')}`;
+            alertTexts[flag] = `${ev.tl_ordem_min} min em deslocamento nesta OS — ${ev.global_avg_tl_min > 0 ? nfBr((ev.tl_ordem_min - ev.global_avg_tl_min) / ev.global_avg_tl_min * 100, 0, 0) : '?'}% acima da média geral de ${nfBr(ev.global_avg_tl_min)} min, representando ${ev.hd_pct_tl}% da jornada de ${ev.hd_total_min} min. Deslocamentos muito longos consomem boa parte do dia e diminuem o número de OS atendidas.${getAvgText(team, globalAverages, 'triagem')}`;
             break;
           case 'temp_prep_alto': {
             const tempPrepMin = ev.temp_prep_os_min ?? 0;
@@ -165,7 +165,7 @@ export function enrichOsDiaEvidence(orders: OsDiaOrderEvidence[], team?: string,
             const subject = ev.prev_liberada
               ? 'a Despachada e o registro de saída nesta OS'
               : 'a Despachada e o registro de saída desta 1ª OS';
-            alertTexts[flag] = `o técnico levou ${tempPrepMin} min entre ${subject} — ${pct}% acima do limite de ${limit} min. Esse tempo representa espera antes de se deslocar para o próximo atendimento.${getAvgText(team, globalAverages, 'temp_prep')}`;
+            alertTexts[flag] = `${tempPrepMin} min entre ${subject} — ${pct}% acima do limite de ${limit} min. Esse tempo representa espera antes de se deslocar para o próximo atendimento.${getAvgText(team, globalAverages, 'temp_prep')}`;
             break;
           }
           case 'sem_os_alto': {
@@ -183,7 +183,7 @@ export function enrichOsDiaEvidence(orders: OsDiaOrderEvidence[], team?: string,
               const linTs = parseDt(logInVal || '');
               const delayMin = icalTs > 0 && linTs > 0 ? Math.round((linTs - icalTs) / 60000) : getLoginAtrasadoLimit(polo);
               const waitMin = Math.max(0, totalMin - delayMin);
-              alertTexts[flag] = `a distribuição de OS ocorre apenas após o acesso ao sistema. Como a equipe iniciou com ${nfBr(delayMin)} min de atraso no Log In, o despacho da primeira OS foi naturalmente impactado. No total, passaram-se ${nfBr(totalMin)} min entre o início da jornada programada e o recebimento da OS (sendo ${nfBr(waitMin)} min de espera após o acesso).${getAvgText(team, globalAverages, 'sem_os')}`;
+              alertTexts[flag] = `${nfBr(totalMin)} min entre o início da jornada e o recebimento da 1ª OS (${nfBr(delayMin)} min de atraso no Log In + ${nfBr(waitMin)} min de espera após o acesso) — a distribuição de OS ocorre apenas após o acesso ao sistema, impactando naturalmente o 1º despacho.${getAvgText(team, globalAverages, 'sem_os')}`;
             } else {
               alertTexts[flag] = `${nfBr(totalMin)} min do Início Calendário até o primeiro despacho — acima do limite de ${getSemOsLimit(polo)} min. Esse tempo representa espera ociosa no início da jornada.${getAvgText(team, globalAverages, 'sem_os')}`;
             }
@@ -202,7 +202,7 @@ export function enrichOsDiaEvidence(orders: OsDiaOrderEvidence[], team?: string,
             const icalTs = parseDt(ev.inicio_calendario || '');
             const linTs = parseDt(logInVal || '');
             const delayMin = icalTs > 0 && linTs > 0 ? Math.round((linTs - icalTs) / 60000) : getLoginAtrasadoLimit(polo);
-            alertTexts[flag] = `a equipe registrou acesso ao sistema (Log In) com ${delayMin} min de atraso em relação ao Início Calendário (acima do limite de ${getLoginAtrasadoLimit(polo)} min). O atraso compromete diretamente o tempo de deslocamento.${getAvgText(team, globalAverages, 'login')}`;
+            alertTexts[flag] = `${delayMin} min de atraso no acesso ao sistema (Log In) em relação ao Início Calendário (acima do limite de ${getLoginAtrasadoLimit(polo)} min). O atraso compromete diretamente o tempo de deslocamento.${getAvgText(team, globalAverages, 'login')}`;
             break;
           }
           case 'calendario_errado': {
@@ -210,7 +210,7 @@ export function enrichOsDiaEvidence(orders: OsDiaOrderEvidence[], team?: string,
             const icalTs = parseDt(ev.inicio_calendario || '');
             const linTs = parseDt(logInVal2 || '');
             const earlyMin = icalTs > 0 && linTs > 0 ? Math.round((icalTs - linTs) / 60000) : getCalendarioErradoLimit(polo);
-            alertTexts[flag] = `o login foi realizado ${earlyMin} min antes do Início Calendário (acima do limite de ${getCalendarioErradoLimit(polo)} min de antecedência). Verifique se o horário do calendário de trabalho da equipe está configurado corretamente.`;
+            alertTexts[flag] = `${earlyMin} min de antecedência no login em relação ao Início Calendário (acima do limite de ${getCalendarioErradoLimit(polo)} min). Verifique se o horário do calendário de trabalho da equipe está configurado corretamente.`;
             break;
           }
           case 'retorno_excedente':
@@ -238,7 +238,7 @@ export function enrichOsDiaEvidence(orders: OsDiaOrderEvidence[], team?: string,
             const val = ev.ocioso_min ?? 0;
             const limit = getPrimeiroDeslocLimit(polo);
             const pct = Math.round((val - limit) / limit * 100);
-            alertTexts[flag] = `o tempo desde o Início Calendário até o primeiro registro de 'A Caminho' foi de ${nfBr(val)} min — ${pct}% acima do limite de ${limit} min. Esse tempo reflete o tempo total ocioso no início da jornada antes do primeiro deslocamento.${getAvgText(team, globalAverages, 'desloc')}`;
+            alertTexts[flag] = `${nfBr(val)} min do Início Calendário até o primeiro registro de 'A Caminho' — ${pct}% acima do limite de ${limit} min. Esse tempo reflete o tempo total ocioso no início da jornada antes do primeiro deslocamento.${getAvgText(team, globalAverages, 'desloc')}`;
             break;
           }
         }
@@ -299,7 +299,7 @@ export function enrichEficienciaEvidence(
             alertTexts[flag] = `${ev.tr_ordem_min} min de execução — ${analysis.globalAvgExecucaoMin > 0 ? nfBr((analysis.globalAvgExecucaoMin - ev.tr_ordem_min) / analysis.globalAvgExecucaoMin * 100, 0, 0) : '?'}% abaixo da média geral de ${nfBr(analysis.globalAvgExecucaoMin)} min. Deslocamento registrado (TL): ${ev.tl_ordem_min} min${ev.tl_ordem_min > analysis.globalAvgDeslocamentoMin ? ' — TL elevado indica erro no apontamento de "A Caminho" ou "No Local", comprimindo artificialmente o TR' : ' — grande possibilidade de erro de apontamento de "A Caminho" ou "No Local"'}.`;
             break;
           case 'deslocamento_curto':
-            alertTexts[flag] = `o tempo de deslocamento desta OS foi de apenas ${ev.tl_ordem_min} min — inferior a 25% da média geral de ${nfBr(analysis.globalAvgDeslocamentoMin)} min. Pode indicar atendimento sem deslocamento real ou lançamento incorreto no sistema.`;
+            alertTexts[flag] = `${ev.tl_ordem_min} min de deslocamento — inferior a 25% da média geral de ${nfBr(analysis.globalAvgDeslocamentoMin)} min. Pode indicar atendimento sem deslocamento real ou lançamento incorreto no sistema.`;
             break;
           case 'tr_excede_hd': {
             let trEfetivo = ev.tr_ordem_min;
@@ -326,11 +326,11 @@ export function enrichEficienciaEvidence(
             const hdPct = ev.hd_total_min > 0
               ? Math.round(trEfetivo / ev.hd_total_min * 10000) / 100
               : ev.hd_pct_tr;
-            alertTexts[flag] = `esta OS registrou TR Ordem: ${ev.tr_ordem_min} min${intervalNote} — ${hdPct}% da jornada de ${ev.hd_total_min} min, acima do limite de 20%. Avaliar se houve espera por material/apoio ou demora para liberar no E-order após a conclusão segura.`;
+            alertTexts[flag] = `${ev.tr_ordem_min} min${intervalNote} de TR Ordem — ${hdPct}% da jornada de ${ev.hd_total_min} min, acima do limite de 20%. Avaliar se houve espera por material/apoio ou demora para liberar no E-order após a conclusão segura.`;
             break;
           }
           case 'tempo_padrao_vazio':
-            alertTexts[flag] = `esta OS foi atendida em ${ev.tr_ordem_min} min, mas não tem tempo padrão definido no M300. Sem esse dado, a eficiência é calculada como zero, prejudicando o resultado da equipe mesmo que o atendimento tenha sido realizado.`;
+            alertTexts[flag] = `${ev.tr_ordem_min} min de atendimento sem tempo padrão definido no M300. Sem esse dado, a eficiência é calculada como zero, prejudicando o resultado da equipe mesmo que o atendimento tenha sido realizado.`;
             break;
         }
       }
@@ -396,7 +396,7 @@ export function enrichUtilizacaoEvidence(orders: UtilizacaoOrderEvidence[], team
             const hdPct = ev.hd_total_min > 0
               ? Math.round(trEfetivo / ev.hd_total_min * 10000) / 100
               : ev.hd_pct_tr;
-            alertTexts[flag] = `esta OS registrou TR Ordem: ${ev.tr_ordem_min} min${intervalNote} — ${hdPct}% da jornada de ${ev.hd_total_min} min, acima do limite de 20%. Avaliar se houve espera por material/apoio ou demora para liberar no E-order após a conclusão segura.${getAvgText(team, globalAverages, 'tr_ordem')}`;
+            alertTexts[flag] = `${ev.tr_ordem_min} min${intervalNote} de TR Ordem — ${hdPct}% da jornada de ${ev.hd_total_min} min, acima do limite de 20%. Avaliar se houve espera por material/apoio ou demora para liberar no E-order após a conclusão segura.${getAvgText(team, globalAverages, 'tr_ordem')}`;
             break;
           }
           case 'temp_prep_alto': {
@@ -406,7 +406,7 @@ export function enrichUtilizacaoEvidence(orders: UtilizacaoOrderEvidence[], team
             const subject = ev.prev_liberada
               ? 'a Despachada e o registro de saída nesta OS'
               : 'a Despachada e o registro de saída desta 1ª OS';
-            alertTexts[flag] = `o técnico levou ${tempPrepMin} min entre ${subject} — ${pct}% acima do limite de ${limit} min. Esse tempo representa espera antes de se deslocar para o próximo atendimento.${getAvgText(team, globalAverages, 'temp_prep')}`;
+            alertTexts[flag] = `${tempPrepMin} min entre ${subject} — ${pct}% acima do limite de ${limit} min. Esse tempo representa espera antes de se deslocar para o próximo atendimento.${getAvgText(team, globalAverages, 'temp_prep')}`;
             break;
           }
           case 'sem_os_alto': {
@@ -424,7 +424,7 @@ export function enrichUtilizacaoEvidence(orders: UtilizacaoOrderEvidence[], team
               const linTs = parseDt(logInVal || '');
               const delayMin = icalTs > 0 && linTs > 0 ? Math.round((linTs - icalTs) / 60000) : getLoginAtrasadoLimit(polo);
               const waitMin = Math.max(0, totalMin - delayMin);
-              alertTexts[flag] = `a distribuição de OS ocorre apenas após o acesso ao sistema. Como a equipe iniciou com ${nfBr(delayMin)} min de atraso no Log In, o despacho da primeira OS foi naturalmente impactado. No total, passaram-se ${nfBr(totalMin)} min entre o início da jornada programada e o recebimento da OS (sendo ${nfBr(waitMin)} min de espera após o acesso).${getAvgText(team, globalAverages, 'sem_os')}`;
+              alertTexts[flag] = `${nfBr(totalMin)} min entre o início da jornada e o recebimento da 1ª OS (${nfBr(delayMin)} min de atraso no Log In + ${nfBr(waitMin)} min de espera após o acesso) — a distribuição de OS ocorre apenas após o acesso ao sistema, impactando naturalmente o 1º despacho.${getAvgText(team, globalAverages, 'sem_os')}`;
             } else {
               alertTexts[flag] = `${nfBr(totalMin)} min do Início Calendário até o primeiro despacho — acima do limite de ${getSemOsLimit(polo)} min. Esse tempo representa espera ociosa no início da jornada.${getAvgText(team, globalAverages, 'sem_os')}`;
             }
@@ -443,7 +443,7 @@ export function enrichUtilizacaoEvidence(orders: UtilizacaoOrderEvidence[], team
             const icalTs = parseDt(ev.inicio_calendario || '');
             const linTs = parseDt(logInVal || '');
             const delayMin = icalTs > 0 && linTs > 0 ? Math.round((linTs - icalTs) / 60000) : getLoginAtrasadoLimit(polo);
-            alertTexts[flag] = `a equipe registrou acesso ao sistema (Log In) com ${delayMin} min de atraso em relação ao Início Calendário (acima do limite de ${getLoginAtrasadoLimit(polo)} min). O atraso compromete diretamente o tempo de deslocamento.${getAvgText(team, globalAverages, 'login')}`;
+            alertTexts[flag] = `${delayMin} min de atraso no acesso ao sistema (Log In) em relação ao Início Calendário (acima do limite de ${getLoginAtrasadoLimit(polo)} min). O atraso compromete diretamente o tempo de deslocamento.${getAvgText(team, globalAverages, 'login')}`;
             break;
           }
           case 'retorno_excedente':
@@ -471,7 +471,7 @@ export function enrichUtilizacaoEvidence(orders: UtilizacaoOrderEvidence[], team
             const val2d = ev.ocioso_min ?? 0;
             const limit2d = getPrimeiroDeslocLimit();
             const pct2d = Math.round((val2d - limit2d) / limit2d * 100);
-            alertTexts[flag] = `o tempo desde o Início Calendário até o primeiro registro de 'A Caminho' foi de ${nfBr(val2d)} min — ${pct2d}% acima do limite de ${limit2d} min. Esse tempo reflete o tempo total ocioso no início da jornada antes do primeiro deslocamento.${getAvgText(team, globalAverages, 'desloc')}`;
+            alertTexts[flag] = `${nfBr(val2d)} min do Início Calendário até o primeiro registro de 'A Caminho' — ${pct2d}% acima do limite de ${limit2d} min. Esse tempo reflete o tempo total ocioso no início da jornada antes do primeiro deslocamento.${getAvgText(team, globalAverages, 'desloc')}`;
             break;
           }
         }
@@ -510,10 +510,10 @@ export function enrichTmeImpEvidence(orders: TmeImpOrderEvidence[], team?: strin
       for (const flag of ev.flags) {
         switch (flag) {
           case 'tme_muito_alto':
-            alertTexts[flag] = `esta OS acumulou ${nfBr(ev.tme_imp_min)} min de tempo improdutivo — acima da média da equipe (${nfBr(ev.team_avg_tme_min)} min) e da média geral (${nfBr(ev.global_avg_tme_min)} min). Esse é o tempo entre a chegada ao local (No Local) e a liberação da OS, sem execução produtiva registrada. Quanto maior esse tempo, mais prejudica a pontuação da equipe.${getAvgText(team, globalAverages, 'tme_imp')}`;
+            alertTexts[flag] = `${nfBr(ev.tme_imp_min)} min de tempo improdutivo — acima da média da equipe (${nfBr(ev.team_avg_tme_min)} min) e da média geral (${nfBr(ev.global_avg_tme_min)} min). Esse é o tempo entre a chegada ao local (No Local) e a liberação da OS, sem execução produtiva registrada. Quanto maior esse tempo, mais prejudica a pontuação da equipe.${getAvgText(team, globalAverages, 'tme_imp')}`;
             break;
           case 'sem_deslocamento':
-            alertTexts[flag] = `a OS tem ${nfBr(ev.tl_ordem_min)} min de deslocamento, mas não há horário de saída lançado no sistema. O técnico se deslocou mas não atualizou o aplicativo, impedindo o cálculo correto do tempo improdutivo.`;
+            alertTexts[flag] = `${nfBr(ev.tl_ordem_min)} min de deslocamento sem horário de saída lançado no sistema. O técnico se deslocou mas não atualizou o aplicativo, impedindo o cálculo correto do tempo improdutivo.`;
             break;
           case 'sem_execucao':
             alertTexts[flag] = `esta OS não tem registro de execução, mas acumulou tempo improdutivo. Pode indicar uma OS encerrada sem atendimento real ou lançamento incorreto no sistema.`;
@@ -531,13 +531,13 @@ export function enrichLoginEvidence(days: PrimeiroLoginDayEvidence[], metaTarget
       for (const flag of ev.flags) {
         switch (flag as string) {
           case 'login_muito_tardio':
-            alertTexts[flag] = `o técnico levou ${nfBr(ev.primeiro_login_min)} min para entrar no sistema — mais do que o dobro da meta de ${metaTarget} min. Um atraso tão grande atrasa o primeiro despacho e reduz bastante o tempo disponível para atendimento no dia.${getAvgText(team, globalAverages, 'login')}`;
+            alertTexts[flag] = `${nfBr(ev.primeiro_login_min)} min para entrar no sistema — mais do que o dobro da meta de ${metaTarget} min. Um atraso tão grande atrasa o primeiro despacho e reduz bastante o tempo disponível para atendimento no dia.${getAvgText(team, globalAverages, 'login')}`;
             break;
           case 'login_tardio':
-            alertTexts[flag] = `o técnico levou ${nfBr(ev.primeiro_login_min)} min para entrar no sistema — acima da meta de ${metaTarget} min (média da equipe: ${nfBr(ev.team_avg_login_min)} min). Quanto mais tarde o técnico acessa o sistema, mais tarde recebe o primeiro despacho e menos chamados consegue atender no dia.${getAvgText(team, globalAverages, 'login')}`;
+            alertTexts[flag] = `${nfBr(ev.primeiro_login_min)} min para entrar no sistema — acima da meta de ${metaTarget} min (média da equipe: ${nfBr(ev.team_avg_login_min)} min). Quanto mais tarde o técnico acessa o sistema, mais tarde recebe o primeiro despacho e menos chamados consegue atender no dia.${getAvgText(team, globalAverages, 'login')}`;
             break;
           case 'login_antes_inicio':
-            alertTexts[flag] = `o técnico acessou o sistema com ${Math.abs(ev.primeiro_login_min)} min de antecedência em relação ao horário de Início Calendário. Verifique se o horário do calendário de trabalho da equipe está configurado corretamente.`;
+            alertTexts[flag] = `${Math.abs(ev.primeiro_login_min)} min de antecedência em relação ao horário de Início Calendário. Verifique se o horário do calendário de trabalho da equipe está configurado corretamente.`;
             break;
         }
       }
@@ -553,19 +553,19 @@ export function enrichDeslocEvidence(days: PrimeiroDeslocDayEvidence[], metaTarg
         switch (flag) {
           case 'despacho_tardio':
             if (ev.flags.includes('login_atrasado')) {
-              alertTexts[flag] = `a distribuição de OS ocorre apenas após o acesso ao sistema. Como a equipe iniciou com ${nfBr(ev.login_atraso_min)} min de atraso no Log In, o despacho da primeira OS foi naturalmente impactado pela regra de negócio. No total, passaram-se ${nfBr(ev.despacho_apos_inicio_min)} min entre o início da jornada programada e o recebimento da OS (sendo ${nfBr(ev.despacho_apos_inicio_min - ev.login_atraso_min)} min de espera após o acesso).${getAvgText(team, globalAverages, 'sem_os')}`;
+              alertTexts[flag] = `${nfBr(ev.despacho_apos_inicio_min)} min entre o início da jornada e o recebimento da 1ª OS (${nfBr(ev.login_atraso_min)} min de atraso no Log In + ${nfBr(ev.despacho_apos_inicio_min - ev.login_atraso_min)} min de espera após o acesso) — a distribuição de OS ocorre apenas após o acesso ao sistema, impactando naturalmente o 1º despacho.${getAvgText(team, globalAverages, 'sem_os')}`;
             } else {
-              alertTexts[flag] = `a equipe recebeu a primeira OS com ${nfBr(ev.despacho_apos_inicio_min)} min de atraso em relação ao início da jornada - acima do limite de ${getSemOsLimit()} min. Esse atraso na fila inicial de distribuição reduz o tempo disponível para atendimentos no dia.${getAvgText(team, globalAverages, 'sem_os')}`;
+              alertTexts[flag] = `${nfBr(ev.despacho_apos_inicio_min)} min de atraso para receber a 1ª OS em relação ao início da jornada — acima do limite de ${getSemOsLimit()} min. Esse atraso na fila inicial de distribuição reduz o tempo disponível para atendimentos no dia.${getAvgText(team, globalAverages, 'sem_os')}`;
             }
             break;
           case 'login_atrasado':
-            alertTexts[flag] = `a equipe registrou acesso ao sistema (Log In) às ${ev.log_in_corrigido}, acumulando ${nfBr(ev.login_atraso_min)} min de ociosidade em relação ao início da jornada programada (${ev.inicio_calendario}). O atraso compromete diretamente o tempo de deslocamento.${getAvgText(team, globalAverages, 'login')}`;
+            alertTexts[flag] = `${nfBr(ev.login_atraso_min)} min de atraso no Log In (acesso às ${ev.log_in_corrigido} vs Início Calendário ${ev.inicio_calendario}). O atraso compromete diretamente o tempo de deslocamento.${getAvgText(team, globalAverages, 'login')}`;
             break;
           case 'desloc_muito_lento':
-            alertTexts[flag] = `a equipe acumulou ${nfBr(ev.primeiro_desloc_min)} min desde o início da jornada até registrar a saída para o primeiro atendimento — mais de 1,5× a meta de ${metaTarget} min.${ev.despacho_apos_inicio_min > 0 ? ` Lembre-se que este tempo inclui o atraso de ${nfBr(ev.despacho_apos_inicio_min)} min ocorrido até o recebimento da primeira OS.` : ' Uma demora tão grande indica que o técnico ficou parado por muito tempo antes de se deslocar.'}${getAvgText(team, globalAverages, 'desloc')}`;
+            alertTexts[flag] = `${nfBr(ev.primeiro_desloc_min)} min do início da jornada até a saída para o 1º atendimento — mais de 1,5× a meta de ${metaTarget} min.${ev.despacho_apos_inicio_min > 0 ? ` Lembre-se que este tempo inclui o atraso de ${nfBr(ev.despacho_apos_inicio_min)} min ocorrido até o recebimento da primeira OS.` : ' Uma demora tão grande indica que o técnico ficou parado por muito tempo antes de se deslocar.'}${getAvgText(team, globalAverages, 'desloc')}`;
             break;
           case 'desloc_lento':
-            alertTexts[flag] = `a equipe levou ${nfBr(ev.primeiro_desloc_min)} min entre o início da jornada e o primeiro registro 'A Caminho' — acima da meta de ${metaTarget} min e da média da equipe de ${nfBr(ev.team_avg_desloc_min)} min. Quanto mais demora o primeiro deslocamento, menor o tempo para atender o resto da fila.${getAvgText(team, globalAverages, 'desloc')}`;
+            alertTexts[flag] = `${nfBr(ev.primeiro_desloc_min)} min entre o início da jornada e o primeiro registro 'A Caminho' — acima da meta de ${metaTarget} min e da média da equipe de ${nfBr(ev.team_avg_desloc_min)} min. Quanto mais demora o primeiro deslocamento, menor o tempo para atender o resto da fila.${getAvgText(team, globalAverages, 'desloc')}`;
             break;
           case 'sem_desloc_registrado':
             alertTexts[flag] = `há registro de despacho, mas o técnico não atualizou o status de saída. Isso impede o cálculo real do 1º Desloc. e indica que o deslocamento pode ter ocorrido sem lançamento no sistema.`;
@@ -606,7 +606,7 @@ export function enrichRetornoEvidence(days: RetornoBaseDayEvidence[], metaTarget
           case 'retorno_alto':
             alertTexts[flag] = `${nfBr(ev.retorno_base_min)} min — acima da meta de ${metaTarget} min (média da equipe: ${nfBr(ev.team_avg_retorno_min)} min, média geral: ${nfBr(ev.global_avg_retorno_min)} min). Esse tempo é descontado no cálculo de Utilização, impactando diretamente na nota da equipe.${getAvgText(team, globalAverages, 'retorno')}`;
             break;
-          case 'intervalo_por_ultimo': alertTexts[flag] = ev.true_retorno_min != null && ev.true_retorno_min < ev.retorno_base_min ? `o intervalo foi registrado ao fim do turno (antes do retorno à base / Log Off), poluindo o Retorno à Base oficial (${nfBr(ev.retorno_base_min)} min desde a última Liberada, enquanto o deslocamento real após o intervalo foi de ${nfBr(ev.true_retorno_min)} min). O intervalo deve ser tirado entre ordens de serviço, não ao fim do turno.` : `o intervalo foi registrado ao fim do turno (imediatamente antes do retorno à base / Log Off), poluindo a metrificação do Retorno à Base oficial. O intervalo deve ser tirado entre ordens de serviço, não ao fim do turno.`; break;
+          case 'intervalo_por_ultimo': alertTexts[flag] = ev.true_retorno_min != null && ev.true_retorno_min < ev.retorno_base_min ? `${nfBr(ev.retorno_base_min)} min no Retorno à Base oficial (deslocamento real de ${nfBr(ev.true_retorno_min)} min após o intervalo) — o intervalo foi registrado ao fim do turno (antes do Log Off), poluindo a metrificação oficial. O intervalo deve ser tirado entre ordens de serviço, não ao fim do turno.` : `o intervalo foi registrado ao fim do turno (imediatamente antes do retorno à base / Log Off), poluindo a metrificação do Retorno à Base oficial. O intervalo deve ser tirado entre ordens de serviço, não ao fim do turno.`; break;
         }
       }
       return { ...ev, alertTexts };

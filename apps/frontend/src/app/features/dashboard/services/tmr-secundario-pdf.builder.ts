@@ -184,10 +184,29 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
       const curDateRef = (o.date_ref ?? '').trim() || 'Sem data';
       const isNewDate = curDateRef !== lastDateRef;
       if (isNewDate) {
-        const dayBadge = o.day_tmr_min != null
-          ? `  ·  TMR do dia: ${fmt(o.day_tmr_min, 1)}m (${o.day_orders_count ?? 1} OS · meta <=${a.metaTarget}m)`
-          : '';
-        cardStack.push({ text: `${curDateRef}${dayBadge}`, fontSize: 7.8, bold: true, color: c.dark, fillColor: '#e2e8f0', margin: [0, 4, 0, 2], padding: [4, 2, 4, 2] });
+        const dayCount = o.day_orders_count ?? sortedOrders.filter((x) => ((x.date_ref ?? '').trim() || 'Sem data') === curDateRef).length;
+        const dayBadge = o.day_tmr_min != null ? `   ·   TMR do dia: ${fmt(o.day_tmr_min, 1)}m (meta <=${a.metaTarget}m)` : '';
+        cardStack.push({
+          table: {
+            widths: ['*'],
+            body: [[{
+              text: [
+                { text: curDateRef, fontSize: 8.5, bold: true, color: c.dark },
+                { text: `   ·   ${dayCount} ${dayCount === 1 ? 'OS' : 'OSs'}`, fontSize: 7.2, bold: true, color: '#475569' },
+                ...(dayBadge ? [{ text: dayBadge, fontSize: 7.2, bold: true, color: '#991b1b' }] : []),
+              ],
+              fillColor: '#f1f5f9',
+              margin: [6, 3, 6, 3],
+            }]],
+          },
+          layout: {
+            hLineWidth: () => 0,
+            vLineWidth: (i: number) => (i === 0 ? 2.5 : 0),
+            vLineColor: () => '#0f172a',
+            paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0,
+          },
+          margin: [0, 6, 0, 3],
+        });
         lastDateRef = curDateRef;
       }
       const headerRuns: any[] = [

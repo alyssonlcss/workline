@@ -212,17 +212,17 @@ export function analyzeTmrSecundario(deslocRows: CsvRow[], kpis: KpiInsight[], l
       if (exceedsTp) {
         flags.push('estouro_padrao');
         countEstouroPadrao += 1;
-        alertTexts.estouro_padrao = `Tempo registrado (${round1(trSec)} min) acima do Tempo Padrão cadastrado para esta atividade — verificar logística/material, apoio ou demora na liberação no E-order (preservando sempre a execução segura).`;
+        alertTexts.estouro_padrao = `${round1(trSec)} min registrados, acima do Tempo Padrão cadastrado para esta atividade — verificar logística/material, apoio ou demora na liberação no E-order (preservando sempre a execução segura).`;
       } else if (!hasTp && trSec > TMR_SEC_CRITICO) {
         flags.push('tr_critico');
         countTrCritico += 1;
-        alertTexts.tr_critico = `TR elevado de ${round1(trSec)} min (sem Tempo Padrão cadastrado), puxando fortemente o TMR Secundário do dia (${daySt.avgTr} min).`;
+        alertTexts.tr_critico = `${round1(trSec)} min de reparo (sem Tempo Padrão cadastrado), puxando fortemente o TMR Secundário do dia (${daySt.avgTr} min).`;
       }
 
       if (tlVal !== null && Number.isFinite(tlVal) && tlVal <= 1 && (daySt.avgTr > meta || exceedsTp)) {
         flags.push('possivel_apontamento');
         countPossivelApontamento += 1;
-        alertTexts.possivel_apontamento = `Deslocamento de apenas ${round1(tlVal)} min sugere marcação tardia de "A Caminho"/"No Local", podendo distorcer o TR.`;
+        alertTexts.possivel_apontamento = `${round1(tlVal)} min de deslocamento sugere marcação tardia de "A Caminho"/"No Local", podendo distorcer o TR.`;
       }
       if (isImp && (daySt.avgTr > meta || trSec > meta)) {
         flags.push('improdutiva_bt');

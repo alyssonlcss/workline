@@ -4,15 +4,19 @@ import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output, TemplateRef } from '@angular/core';
 import { type KpiDateGroup, splitKpiDateGroups } from '../../../shared/utils/kpi-date-groups.util';
 import { getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
+import { UiIconComponent } from '../../../shared/components/ui-icon/ui-icon.component';
 
 @Component({
   selector: 'app-kpi-date-groups-list',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, UiIconComponent],
   template: `
     <!-- Dias com red flags / desvios sempre acima -->
     <ng-container *ngFor="let grp of flaggedGroups; trackBy: trackByDateRef">
-      <div class="ev-date-group-header">{{ grp.dateRef }}</div>
+      <div class="ev-date-group-header">
+        <span class="ev-date-label"><app-ui-icon name="calendar" [size]="13" /> {{ grp.dateRef }}</span>
+        <span class="ev-date-count">{{ totalOrders(grp) }} {{ totalOrders(grp) === 1 ? 'OS' : 'OSs' }}</span>
+      </div>
       <div class="osdia-ev-item"
            [class.osdia-ev-item--yellow]="evidenceColor(ev) === 'yellow'"
            [class.osdia-ev-item--green]="evidenceColor(ev) === 'green'"
@@ -48,7 +52,10 @@ import { getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
       </button>
       <div class="ev-clean-days-list" *ngIf="cleanBlockExpanded">
         <div class="ev-clean-day-item" *ngFor="let grp of cleanGroups; trackBy: trackByDateRef">
-          <div class="ev-date-group-header ev-date-group-header--clean">{{ grp.dateRef }}</div>
+          <div class="ev-date-group-header ev-date-group-header--clean">
+            <span class="ev-date-label"><app-ui-icon name="calendar" [size]="13" /> {{ grp.dateRef }}</span>
+            <span class="ev-date-count ev-date-count--clean">{{ totalOrders(grp) }} {{ totalOrders(grp) === 1 ? 'OS' : 'OSs' }}</span>
+          </div>
           <div class="osdia-ev-item"
                [class.osdia-ev-item--yellow]="evidenceColor(ev) === 'yellow'"
                [class.osdia-ev-item--green]="evidenceColor(ev) === 'green'"
@@ -97,20 +104,54 @@ import { getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
     }
 
     .ev-date-group-header {
-      font-size: 0.72rem;
-      font-weight: 800;
-      color: #334155;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      padding: 8px 4px 2px;
-      border-top: 1px solid rgba(148, 163, 184, 0.3);
-      margin-top: 4px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      margin-top: 10px;
+      margin-bottom: 2px;
+      border-radius: 8px;
+      background: linear-gradient(90deg, rgba(15, 23, 42, 0.075) 0%, rgba(15, 23, 42, 0.02) 70%, transparent 100%);
+      border-left: 3.5px solid #0f172a;
+      font-variant-numeric: tabular-nums;
     }
 
     .ev-date-group-header--clean {
-      border-top: none;
-      margin-top: 0;
-      padding: 0 2px 2px;
+      margin-top: 4px;
+      background: linear-gradient(90deg, rgba(37, 99, 235, 0.1) 0%, rgba(37, 99, 235, 0.02) 70%, transparent 100%);
+      border-left-color: #2563eb;
+    }
+
+    .ev-date-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: 0.02em;
+    }
+
+    .ev-date-group-header--clean .ev-date-label {
+      color: #1e3a8a;
+    }
+
+    .ev-date-count {
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.68rem;
+      font-weight: 800;
+      color: #334155;
+      background: #ffffff;
+      border: 1px solid rgba(15, 23, 42, 0.16);
+      border-radius: 999px;
+      padding: 1px 8px;
+    }
+
+    .ev-date-count--clean {
+      color: #1e40af;
+      border-color: rgba(37, 99, 235, 0.3);
+      background: #eff6ff;
     }
 
     .team-ver-mais {
@@ -259,6 +300,10 @@ export class KpiDateGroupsListComponent {
       return [...grp.visibleItems, ...grp.hiddenItems];
     }
     return grp.visibleItems;
+  }
+
+  protected totalOrders(grp: KpiDateGroup<any>): number {
+    return (grp.visibleItems?.length ?? 0) + (grp.hiddenItems?.length ?? 0);
   }
 
   protected verMaisGradient(hiddenItems: any[]): string {

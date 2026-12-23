@@ -735,7 +735,7 @@ type SavedFilterState = {
 
             <!-- TOC Scroll Spy sidebar -->
             <app-toc-nav [kpis]="visibleOperationalKpis(report.kpis)" />
-            <div class="exec-summary" *ngIf="operationalDisplayOptions().showExecutiveSummary && report.executiveSummary as es">
+            <div class="exec-summary" id="rpt-exec-summary" *ngIf="operationalDisplayOptions().showExecutiveSummary && report.executiveSummary as es">
 
               <!-- Row 1: stat counters -->
               <div class="exec-stats-row">
@@ -1535,7 +1535,7 @@ type SavedFilterState = {
             </ng-container>
 
             <!-- Scorecard por Equipe -->
-            <section class="rpt-section" *ngIf="operationalDisplayOptions().showScorecard && report.teamScorecard && report.teamScorecard.length > 0">
+            <section class="rpt-section" id="rpt-scorecard" *ngIf="operationalDisplayOptions().showScorecard && report.teamScorecard && report.teamScorecard.length > 0">
               <h2 class="rpt-section-title"><app-ui-icon name="award" [size]="18" /> Scorecard & Ranking Ponderado por Equipe</h2>
               <p class="rpt-section-desc">Pontuação oficial ponderada (85 pts batendo todas as metas · até 111,2 pts no teto máximo). Azul = meta atingida, vermelho = abaixo da meta.</p>
               <div class="scorecard-scroll-wrap">
@@ -1581,7 +1581,7 @@ type SavedFilterState = {
             </section>
 
             <!-- Desvios -->
-            <section class="rpt-section" *ngIf="report.deviations.mostRecurring.length > 0">
+            <section class="rpt-section" id="rpt-deviations" *ngIf="report.deviations.mostRecurring.length > 0">
               <h2 class="rpt-section-title"><app-ui-icon name="alert-triangle" [size]="18" /> Desvios de Padrão Operacional</h2>
               <div class="rpt-devs-layout">
                 <div class="rpt-glass-card">
@@ -1605,7 +1605,7 @@ type SavedFilterState = {
               </div>
             </section>
             <!-- Plano de Ação -->
-            <section class="rpt-section" *ngIf="operationalDisplayOptions().showActionPlan && report.specialAnalysis.actionPlan.length > 0">
+            <section class="rpt-section" id="rpt-action-plan" *ngIf="operationalDisplayOptions().showActionPlan && report.specialAnalysis.actionPlan.length > 0">
               <h2 class="rpt-section-title"><app-ui-icon name="clipboard" [size]="18" /> Plano de Ação Inteligente por Equipe</h2>
               <p class="rpt-section-desc">Diagnóstico consolidado por causa raiz (sem repetição), priorizado pelos pontos recuperáveis no Ranking Oficial e endereçado ao responsável direto.</p>
               <div class="rpt-action-grid">
@@ -1648,7 +1648,7 @@ type SavedFilterState = {
 
               <!-- TOC sidebar — mesmo sistema do modo operacional -->
               <app-toc-nav [kpis]="report.kpis" />
-              <app-analytic-executive-summary [report]="report" [scope]="analyticSummaryScope()" [resolveTeamType]="resolveTeamTypeBound" (scopeChange)="analyticSummaryScope.set($event)" />
+              <app-analytic-executive-summary id="rpt-exec-summary" [report]="report" [scope]="analyticSummaryScope()" [resolveTeamType]="resolveTeamTypeBound" (scopeChange)="analyticSummaryScope.set($event)" />
 
               <!-- Gráfico de Tendência Macro por KPI -->
               <section class="analytic-kpi-section" [id]="'kpi-' + i" *ngFor="let kpi of report.kpis; let i = index" [class.analytic-kpi-section--hit]="kpi.direction === 'higher-is-better' ? kpi.average >= kpi.metaTarget : kpi.average <= kpi.metaTarget" [class.analytic-kpi-section--miss]="kpi.direction === 'higher-is-better' ? kpi.average < kpi.metaTarget : kpi.average > kpi.metaTarget">
@@ -3325,11 +3325,14 @@ type SavedFilterState = {
 
       /* ── Team Scorecard ── */
       .scorecard-scroll-wrap {
-        overflow-x: auto;
+        overflow: auto;
+        max-height: 68vh;
         border-radius: 16px;
         border: 1px solid var(--border);
         box-shadow: 0 2px 12px rgba(60, 40, 30, 0.07);
         background: #fff;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(100, 116, 139, 0.35) transparent;
       }
 
       .scorecard-table {
@@ -3342,18 +3345,18 @@ type SavedFilterState = {
       .sc-th {
         padding: 9px 5px;
         white-space: nowrap;
-        background: #f5f7fa;
+        background: #f8fafc;
         font-size: 0.67rem;
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.07em;
-        color: #8392a5;
-        border-bottom: 2px solid #e4e9f0;
-        white-space: nowrap;
+        color: #334155;
+        border-bottom: 2px solid #cbd5e1;
+        box-shadow: 0 2px 6px rgba(15, 23, 42, 0.07);
         text-align: center;
         position: sticky;
         top: 0;
-        z-index: 1;
+        z-index: 20;
       }
 
       .sc-th:first-child {

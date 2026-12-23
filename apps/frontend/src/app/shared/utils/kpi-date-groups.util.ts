@@ -123,14 +123,18 @@ export interface PdfDateGroupState {
   lastDateRef: string;
   cleanBannerShown: boolean;
   cleanDayCount: number;
+  countsByDate: Map<string, number>;
 }
 
 export function createPdfDateGroupState(pdfOrders: any[]): PdfDateGroupState {
   const cleanDates = new Set<string>();
+  const countsByDate = new Map<string, number>();
   for (const ev of pdfOrders ?? []) {
-    if (ev?._isCleanDay) cleanDates.add(ev.date_ref || 'Sem data');
+    const ref = ev?.date_ref || 'Sem data';
+    countsByDate.set(ref, (countsByDate.get(ref) ?? 0) + 1);
+    if (ev?._isCleanDay) cleanDates.add(ref);
   }
-  return { lastDateRef: '', cleanBannerShown: false, cleanDayCount: cleanDates.size };
+  return { lastDateRef: '', cleanBannerShown: false, cleanDayCount: cleanDates.size, countsByDate };
 }
 
 /** Insere cabeçalho de dia (e o banner de dias sem desvios quando aplicável) no array de itens do PDF. */
@@ -141,14 +145,30 @@ export function appendPdfDateHeaderIfChanged(teamItems: any[], ev: any, state: P
       teamItems.push(buildPdfCleanDaysBanner(state.cleanDayCount));
       state.cleanBannerShown = true;
     }
+    const cnt = state.countsByDate.get(curDateRef) ?? 1;
+    const isClean = Boolean(ev?._isCleanDay);
     teamItems.push({
-      text: curDateRef,
-      fontSize: 8,
-      bold: true,
-      color: ev?._isCleanDay ? '#1e40af' : darkColor,
-      fillColor: ev?._isCleanDay ? '#dbeafe' : '#e2e8f0',
-      margin: [0, 4, 0, 2],
-      padding: [4, 2, 4, 2],
+      table: {
+        widths: ['*'],
+        body: [[{
+          text: [
+            { text: curDateRef, fontSize: 8.5, bold: true, color: isClean ? '#1e3a8a' : darkColor },
+            { text: `   ·   ${cnt} ${cnt === 1 ? 'OS' : 'OSs'}`, fontSize: 7.2, bold: true, color: isClean ? '#1d4ed8' : '#475569' },
+          ],
+          fillColor: isClean ? '#eff6ff' : '#f1f5f9',
+          margin: [6, 3, 6, 3],
+        }]],
+      },
+      layout: {
+        hLineWidth: () => 0,
+        vLineWidth: (i: number) => (i === 0 ? 2.5 : 0),
+        vLineColor: () => (isClean ? '#2563eb' : '#0f172a'),
+        paddingLeft: () => 0,
+        paddingRight: () => 0,
+        paddingTop: () => 0,
+        paddingBottom: () => 0,
+      },
+      margin: [0, 6, 0, 3],
     });
     state.lastDateRef = curDateRef;
   }

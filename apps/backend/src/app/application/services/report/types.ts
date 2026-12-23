@@ -420,7 +420,7 @@ export interface UtilizacaoOrderEvidence {
   };
   retorno_excedente_min?: number;
   sem_os_total_min?: number;
-  flags: Array<'temp_prep_alto' | 'sem_os_alto' | 'inicio_jornada_alto' | 'desloc_intervalo_alto' | 'retorno_excedente' | 'antes_log_off_alto' | 'tr_excede_hd' | 'triagem_alto' | 'primeiro_desloc_alto' | 'calendario_errado' | 'login_atrasado'>;
+  flags: Array<'temp_prep_alto' | 'sem_os_alto' | 'inicio_jornada_alto' | 'desloc_intervalo_alto' | 'retorno_excedente' | 'antes_log_off_alto' | 'tr_excede_hd' | 'triagem_alto' | 'primeiro_desloc_alto' | 'intervalo_por_ultimo' | 'calendario_errado' | 'login_atrasado'>;
   alertTexts?: Record<string, string>;
   /**
    * When set, another OS (this nr_ordem) was dispatched to the team BEFORE this OS's
