@@ -18,22 +18,70 @@ function fmtBr(n: number, dec = 1): string {
   return n.toFixed(dec).replace('.', ',');
 }
 
+const COI_SEM_OS_DAILY_LIMIT_MIN = 40;
+
+function computeDailySemOsMetrics(
+  orders: Array<{ nr_ordem?: string; date_ref?: string; sem_os_details?: Array<{ type: string; min: number }>; sem_os_total_min?: number; flags?: readonly string[] }>,
+  workedDays: number,
+): { avgPerDay: number; totalMin: number; occurrences: number; peakMin: number; daysEvaluated: number } {
+  const seen = new Set<string>();
+  const uniqueDates = new Set<string>();
+  let totalMin = 0;
+  let occurrences = 0;
+  let peakMin = 0;
+
+  for (const o of orders) {
+    const key = `${o.date_ref ?? ''}|${o.nr_ordem ?? ''}`;
+    if (key !== '|' && seen.has(key)) continue;
+    if (key !== '|') seen.add(key);
+    if (o.date_ref) uniqueDates.add(o.date_ref);
+
+    const coiDetails = (o.sem_os_details ?? []).filter(
+      (d) => (d.type === 'entre_ordens' || d.type === 'inicio_jornada') && d.min > 0,
+    );
+    if (coiDetails.length > 0) {
+      for (const d of coiDetails) {
+        totalMin += d.min;
+        occurrences += 1;
+        if (d.min > peakMin) peakMin = d.min;
+      }
+    } else if (hasFlag(o.flags, 'sem_os_alto') && (o.sem_os_total_min ?? 0) > 0) {
+      const m = o.sem_os_total_min ?? 0;
+      totalMin += m;
+      occurrences += 1;
+      if (m > peakMin) peakMin = m;
+    }
+  }
+
+  const daysEvaluated = Math.max(1, workedDays || uniqueDates.size || 1);
+  return {
+    avgPerDay: round1(totalMin / daysEvaluated),
+    totalMin: round1(totalMin),
+    occurrences,
+    peakMin: Math.round(peakMin),
+    daysEvaluated,
+  };
+}
+
 export function buildDispatchAndRoutingCandidate(ctx: TeamPlanContext): CandidatePlanItem | null {
   const { scorecard: sc, osDia, util, desloc, retorno, workedDays } = ctx;
   const idleRef = osDia ?? util;
   const orders = idleRef?.flaggedOrders ?? [];
+  const allOrders = [...orders, ...(idleRef?.extraFlaggedOrders ?? [])];
 
+  const semOsDaily = computeDailySemOsMetrics(allOrders, workedDays);
+  const highDailySemOs = semOsDaily.avgPerDay > COI_SEM_OS_DAILY_LIMIT_MIN;
   const semOsOrders = orders.filter((o) => hasFlag(o.flags, 'sem_os_alto'));
   const tlLongOrders = orders.filter((o) => hasFlag(o.flags, 'tl_excede_hd'));
   const lateFirstDispatch = desloc?.summary.countDespachoTardio ?? 0;
   const geoRetornoDays = (retorno?.summary.countRetornoMuitoAlto ?? 0) === 0 ? (retorno?.summary.countRetornoAlto ?? 0) : 0;
 
-  if (semOsOrders.length === 0 && tlLongOrders.length === 0 && lateFirstDispatch === 0 && geoRetornoDays === 0) {
+  if (!highDailySemOs && semOsOrders.length === 0 && tlLongOrders.length === 0 && lateFirstDispatch === 0 && geoRetornoDays === 0) {
     return null;
   }
 
   const pts = round1(
-    (semOsOrders.length > 0 ? lostPts(sc, 'utilizacao') * 0.6 : 0) +
+    ((highDailySemOs || semOsOrders.length > 0) ? lostPts(sc, 'utilizacao') * 0.6 : 0) +
     (tlLongOrders.length > 0 ? lostPts(sc, 'taskTime') * 0.4 : 0) +
     (geoRetornoDays > 0 ? lostPts(sc, 'retornoBase') : 0),
   );
@@ -41,16 +89,21 @@ export function buildDispatchAndRoutingCandidate(ctx: TeamPlanContext): Candidat
   const parts: string[] = [];
   let wastedMin = 0;
 
+  if (highDailySemOs) {
+    wastedMin += semOsDaily.avgPerDay;
+    parts.push(
+      `média de ${fmtBr(semOsDaily.avgPerDay)} min/dia sem OS (acima de ${COI_SEM_OS_DAILY_LIMIT_MIN} min/dia em ${semOsDaily.daysEvaluated} dia(s); ${semOsDaily.occurrences} janela(s), pico ${semOsDaily.peakMin} min)`,
+    );
+  } else if (semOsOrders.length > 0) {
+    const avgSemOs = round2(semOsOrders.reduce((s, o) => s + (o.sem_os_total_min ?? 0), 0) / semOsOrders.length);
+    wastedMin += avgSemOs;
+    parts.push(`${semOsOrders.length} janela(s) sem ordem entre atendimentos (média ${avgSemOs} min aguardando próximo despacho)`);
+  }
   if (lateFirstDispatch > 0 && desloc) {
     const tardios = desloc.flaggedDays.filter((d) => d.flags.includes('despacho_tardio'));
     const avgWait = tardios.length > 0 ? round2(tardios.reduce((s, d) => s + d.despacho_apos_inicio_min, 0) / tardios.length) : 15;
     wastedMin += avgWait;
     parts.push(`${lateFirstDispatch} dia(s) com vácuo matinal aguardando a 1ª OS cair na tela (média ${avgWait} min)`);
-  }
-  if (semOsOrders.length > 0) {
-    const avgSemOs = round2(semOsOrders.reduce((s, o) => s + (o.sem_os_total_min ?? 0), 0) / semOsOrders.length);
-    wastedMin += avgSemOs;
-    parts.push(`${semOsOrders.length} janela(s) sem ordem entre atendimentos (média ${avgSemOs} min aguardando próximo despacho)`);
   }
   if (tlLongOrders.length > 0) {
     const worstTl = [...tlLongOrders].sort((a, b) => b.tl_ordem_min - a.tl_ordem_min)[0];
@@ -64,15 +117,20 @@ export function buildDispatchAndRoutingCandidate(ctx: TeamPlanContext): Candidat
   const impactKpis = ['Utilização', 'TaskTime', ...(geoRetornoDays > 0 ? ['Retorno Base'] : [])];
 
   return {
-    title: 'Vácuo de Despacho e Dispersão de Rota (COI)',
+    title: highDailySemOs
+      ? `Tempo Sem OS Elevado (${fmtBr(semOsDaily.avgPerDay)} min/dia) — Despacho (COI)`
+      : 'Vácuo de Despacho e Dispersão de Rota (COI)',
     owner: 'Despacho (COI)',
-    severity: pts >= 8 || wastedMin >= 45 ? 'critico' : 'alto',
-    recurrence: formatRecurrence(Math.max(lateFirstDispatch + geoRetornoDays, Math.min(workedDays, semOsOrders.length)), workedDays),
+    severity: highDailySemOs || pts >= 8 || wastedMin >= 45 ? 'critico' : 'alto',
+    recurrence: formatRecurrence(
+      Math.max(highDailySemOs ? semOsDaily.daysEvaluated : 0, lateFirstDispatch + geoRetornoDays, Math.min(workedDays, semOsOrders.length)),
+      workedDays,
+    ),
     pointsLost: pts,
     impactKpis,
     diagnosis: `${parts.join('; ')}.`,
     action: `Alinhar com o COI o pré-despacho da próxima OS logo após a liberação da anterior, clusterizar atendimentos por micro-região e direcionar a última OS da tarde no sentido da base.`,
-    weightScore: pts * 11 + wastedMin,
+    weightScore: pts * 11 + wastedMin + (highDailySemOs ? 45 : 0),
     bottleneckLabel: 'Despacho & Roteirização (COI)',
   };
 }
