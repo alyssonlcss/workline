@@ -84,7 +84,9 @@ export function buildFieldDisciplineCandidate(ctx: TeamPlanContext): CandidatePl
 
   const tempPrepOrders = orders.filter((o) => hasFlag(o.flags, 'temp_prep_alto'));
   const preIntervalOrders = orders.filter((o) => o.sem_os_details?.some((d) => d.type === 'intervalo_deslocamento'));
-  const intEndOrders = orders.filter((o) => hasFlag(o.flags, 'intervalo_por_ultimo'));
+  const intEndFromOrders = orders.filter((o) => hasFlag(o.flags, 'intervalo_por_ultimo')).length;
+  const intEndFromRetorno = (retorno?.flaggedDays ?? []).filter((d) => hasFlag(d.flags, 'intervalo_por_ultimo')).length;
+  const intEndCount = Math.max(intEndFromOrders, intEndFromRetorno);
   const beforeLogoffOrders = orders.filter((o) => hasFlag(o.flags, 'antes_log_off_alto'));
   const extremeRetornoDays = retorno?.summary.countRetornoMuitoAlto ?? 0;
   const ia = idleRef?.idleAnalysis;
@@ -97,7 +99,7 @@ export function buildFieldDisciplineCandidate(ctx: TeamPlanContext): CandidatePl
   if (
     tempPrepOrders.length === 0 &&
     preIntervalOrders.length === 0 &&
-    intEndOrders.length === 0 &&
+    intEndCount === 0 &&
     beforeLogoffOrders.length === 0 &&
     extremeRetornoDays === 0 &&
     !heWithIdle &&
@@ -106,7 +108,7 @@ export function buildFieldDisciplineCandidate(ctx: TeamPlanContext): CandidatePl
     return null;
   }
 
-  const pts = round1(lostPts(sc, 'utilizacao') + (extremeRetornoDays > 0 ? lostPts(sc, 'retornoBase') : 0));
+  const pts = round1(lostPts(sc, 'utilizacao') + ((extremeRetornoDays > 0 || intEndCount > 0) ? lostPts(sc, 'retornoBase') : 0));
   const parts: string[] = [];
   let wastedMin = 0;
 
@@ -119,8 +121,8 @@ export function buildFieldDisciplineCandidate(ctx: TeamPlanContext): CandidatePl
     parts.push(`${preIntervalOrders.length} ocorrência(s) de deslocamento longo pré-almoço`);
     wastedMin += 20;
   }
-  if (intEndOrders.length > 0) {
-    parts.push(`${intEndOrders.length} lançamento(s) de intervalo no fim do expediente`);
+  if (intEndCount > 0) {
+    parts.push(`${intEndCount} dia(s) com intervalo no fim do turno (poluindo o Retorno à Base oficial ao contabilizar a pausa entre a última Liberada e o Log Off)`);
   }
   if (extremeRetornoDays > 0 && retorno) {
     const worstRet = [...retorno.flaggedDays].sort((a, b) => (b.true_retorno_min ?? b.retorno_base_min) - (a.true_retorno_min ?? a.retorno_base_min))[0];
@@ -137,7 +139,7 @@ export function buildFieldDisciplineCandidate(ctx: TeamPlanContext): CandidatePl
     parts.push(`desvios recorrentes: ${devLogoffOrInt.slice(0, 2).join(', ')}`);
   }
 
-  const impactKpis = ['Utilização', ...(extremeRetornoDays > 0 ? ['Retorno Base'] : [])];
+  const impactKpis = ['Utilização', ...(extremeRetornoDays > 0 || intEndCount > 0 ? ['Retorno Base'] : [])];
 
   return {
     title: 'Vazamento de Ociosidade e Disciplina de Jornada em Campo',

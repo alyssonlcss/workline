@@ -3,7 +3,6 @@ import type { RetornoBaseTeamAnalysis, RetornoBaseDayEvidence, KpiInsight, Globa
 import { createAccessor, parseNumber, normalizeToken, round2, parseDateTimeBr, minutesBetween } from '../csv-utils.js';
 import { enrichRetornoEvidence } from './domain-enrichers.js';
 import { countDistinctDates } from './os-dia.analyzer.js';
-import { getLimit } from '../../../../infrastructure/config/env.js';
 
 export function analyzeRetornoBase(deslocRows: CsvRow[], kpis: KpiInsight[], globalAverages?: GlobalAveragesMap): RetornoBaseTeamAnalysis[] {
     if (deslocRows.length === 0) return [];
@@ -24,9 +23,14 @@ export function analyzeRetornoBase(deslocRows: CsvRow[], kpis: KpiInsight[], glo
     const dateCol          = deslocAcc.resolve(['Data Referência', 'Data Referencia']);
     const retornoBaseCol   = deslocAcc.resolve(['Retorno a base', 'Retorno a Base', 'Retorno Base']);
     const horaUltimaCol    = deslocAcc.resolve(['Hora Ultima Ordem', 'Hora Última Ordem']);
-    const logOffCorCol     = deslocAcc.resolve(['Log Off Corrigido', 'LogOff Corrigido']);
+    const logOffCorCol     = deslocAcc.resolve(['Log Off Corrigido', 'LogOff Corrigido', 'Log Off', 'LogOff']);
+    const fimCalCol        = deslocAcc.resolve(['Fim Calendario', 'Fim Calendário', 'Fim do Calendario', 'Fim do Calendário']);
+    const inicioIntervaloCol = deslocAcc.resolve(['Inicio Intervalo', 'Início Intervalo', 'Inicio do Intervalo']);
     const fimIntervaloCol  = deslocAcc.resolve(['Fim Intervalo', 'Fim do Intervalo']);
-    const nrOrdemCol       = deslocAcc.resolve(['Nr_Ordem', 'Nr Ordem', 'NR_ORDEM', 'Numero OS', 'Número OS']);
+    const nrOrdemCol       = deslocAcc.resolve(['Nr_Ordem', 'Nr Ordem', 'NR_ORDEM', 'Numero Ordem', 'Numero OS', 'Número OS']);
+    const classeCol        = deslocAcc.resolve(['CLASSE', 'Classe']);
+    const causaCol         = deslocAcc.resolve(['CAUSA', 'Causa']);
+    const noLocalCol       = deslocAcc.resolve(['No_Local', 'No Local']);
     const liberadaCol      = deslocAcc.resolve(['Liberada']);
 
     if (!teamCol) return [];
@@ -58,23 +62,34 @@ export function analyzeRetornoBase(deslocRows: CsvRow[], kpis: KpiInsight[], glo
       }
       if (teamRows.length === 0) continue;
 
-      const polo = globalAverages?.teamAverages[team.toUpperCase()]?.polo;
-      const limitMin = getLimit('LIMIT_RETORNO_EXCEDENTE_MIN', polo, 60);
+      const RETORNO_META = 40;
+      const RETORNO_MARGINAL_TOLERANCE = 10; // +1 a +10 min (41–50 min) recolhidos sem Red Flag
+      const redFlagLimitMin = RETORNO_META + RETORNO_MARGINAL_TOLERANCE; // 50 min
 
-      // Deduplicate by date + identifica a última OS liberada de cada dia
+      // Deduplicate by date + identifica a última OS liberada de cada dia (com No Local e Liberada)
       const seenDates = new Set<string>();
       const jornadaRows: CsvRow[] = [];
-      const lastOrderByDate = new Map<string, { nr: string; ts: number }>();
+      const lastOrderByDate = new Map<string, { nr?: string; classe?: string; causa?: string; no_local?: string; liberada?: string; inicio_intervalo?: string; fim_intervalo?: string; ts: number }>();
       for (const row of teamRows) {
         const date = dateCol ? String(row[dateCol] ?? '').trim() : '';
         if (!seenDates.has(date)) { seenDates.add(date); jornadaRows.push(row); }
-        if (date && nrOrdemCol) {
-          const nr = String(row[nrOrdemCol] ?? '').trim();
-          if (nr) {
-            const libDt = liberadaCol ? parseDateTimeBr(String(row[liberadaCol] ?? '')) : null;
-            const ts = libDt ? libDt.getTime() : 0;
-            const prev = lastOrderByDate.get(date);
-            if (!prev || ts >= prev.ts) lastOrderByDate.set(date, { nr, ts });
+        if (date) {
+          const nr = nrOrdemCol ? String(row[nrOrdemCol] ?? '').trim() : '';
+          const libStr = liberadaCol ? String(row[liberadaCol] ?? '').trim() : '';
+          const libDt = libStr ? parseDateTimeBr(libStr) : null;
+          const ts = libDt ? libDt.getTime() : 0;
+          const prev = lastOrderByDate.get(date);
+          if (!prev || ts >= prev.ts) {
+            lastOrderByDate.set(date, {
+              nr: nr || prev?.nr,
+              classe: classeCol ? String(row[classeCol] ?? '').trim() || undefined : undefined,
+              causa: causaCol ? String(row[causaCol] ?? '').trim() || undefined : undefined,
+              no_local: noLocalCol ? String(row[noLocalCol] ?? '').trim() || undefined : undefined,
+              liberada: libStr || undefined,
+              inicio_intervalo: inicioIntervaloCol ? String(row[inicioIntervaloCol] ?? '').trim() || undefined : undefined,
+              fim_intervalo: fimIntervaloCol ? String(row[fimIntervaloCol] ?? '').trim() || undefined : undefined,
+              ts,
+            });
           }
         }
       }
@@ -83,7 +98,6 @@ export function analyzeRetornoBase(deslocRows: CsvRow[], kpis: KpiInsight[], glo
       const rowEvaluations = jornadaRows.map((row) => {
         const rawRetornoMin = retornoBaseCol ? parseNumber(String(row[retornoBaseCol] ?? '')) : null;
         let trueRetornoMin: number | undefined;
-        let divergenceDetected = false;
 
         if (rawRetornoMin !== null && Number.isFinite(rawRetornoMin) && rawRetornoMin > 0 && fimIntervaloCol && logOffCorCol) {
           const logOffStr = String(row[logOffCorCol] ?? '').trim();
@@ -94,57 +108,77 @@ export function analyzeRetornoBase(deslocRows: CsvRow[], kpis: KpiInsight[], glo
             const diff = minutesBetween(logOffDt, fimIntervaloDt);
             if (diff > 0 && diff < rawRetornoMin) {
               trueRetornoMin = diff;
-              divergenceDetected = true;
             }
           }
         }
         
-        const effectiveRetorno = trueRetornoMin ?? rawRetornoMin;
-        if (effectiveRetorno !== null && Number.isFinite(effectiveRetorno) && effectiveRetorno > 0) {
-          teamRetornoValues.push(effectiveRetorno);
+        const officialRetorno = rawRetornoMin;
+        if (officialRetorno !== null && Number.isFinite(officialRetorno) && officialRetorno > 0) {
+          teamRetornoValues.push(officialRetorno);
         }
 
-        return { row, rawRetornoMin, trueRetornoMin, effectiveRetorno, divergenceDetected };
+        return { row, rawRetornoMin, trueRetornoMin, officialRetorno };
       });
 
       const teamAvgRetorno = teamRetornoValues.length > 0
         ? teamRetornoValues.reduce((s, x) => s + x, 0) / teamRetornoValues.length : 0;
 
-      const valuesAboveLimit = teamRetornoValues.filter((v) => v > limitMin);
+      const valuesAboveLimit = teamRetornoValues.filter((v) => v > RETORNO_META);
       const diasAcimaMetaCount = valuesAboveLimit.length;
 
       const flaggedDays: RetornoBaseDayEvidence[] = [];
       const marginalDays: RetornoBaseDayEvidence[] = [];
-      const RETORNO_MARGINAL_TOLERANCE = 5; // +1 a +5 min recolhidos sem Red Flag
       let countRetornoAlto = 0;
       let countRetornoMuitoAlto = 0;
 
       for (const evalObj of rowEvaluations) {
-        const { row, rawRetornoMin, trueRetornoMin, effectiveRetorno, divergenceDetected } = evalObj;
-        if (effectiveRetorno === null || !Number.isFinite(effectiveRetorno) || effectiveRetorno <= 0) continue;
+        const { row, rawRetornoMin, trueRetornoMin, officialRetorno } = evalObj;
+        if (officialRetorno === null || !Number.isFinite(officialRetorno) || officialRetorno <= 0) continue;
 
         const flags: RetornoBaseDayEvidence['flags'] = [];
 
-        if (effectiveRetorno > limitMin * 1.5) { flags.push('retorno_muito_alto'); countRetornoMuitoAlto++; }
-        else if (effectiveRetorno > limitMin + RETORNO_MARGINAL_TOLERANCE) { flags.push('retorno_alto'); countRetornoAlto++; }
-
-        if (divergenceDetected) {
-          flags.push('retorno_divergente');
-        }
-
-        const isMarginal = flags.length === 0 && effectiveRetorno > limitMin;
-        if (flags.length === 0 && !isMarginal) continue;
+        if (officialRetorno > RETORNO_META * 1.5) { flags.push('retorno_muito_alto'); countRetornoMuitoAlto++; }
+        else if (officialRetorno > redFlagLimitMin) { flags.push('retorno_alto'); countRetornoAlto++; }
 
         const dateStr = dateCol ? String(row[dateCol] ?? '').trim() : '';
+        const lastOrd = lastOrderByDate.get(dateStr);
+        const horaUltStr = horaUltimaCol ? String(row[horaUltimaCol] ?? '').trim() : '';
+        const logOffStr = logOffCorCol ? String(row[logOffCorCol] ?? '').trim() : '';
+        const libForTl = lastOrd?.liberada || horaUltStr;
+        const noLocalForTl = lastOrd?.no_local;
+        const libTs = libForTl ? (parseDateTimeBr(libForTl)?.getTime() ?? 0) : 0;
+        const winStartTs = (noLocalForTl ? parseDateTimeBr(noLocalForTl)?.getTime() : undefined) ?? (libTs || 0);
+        const winEndTs = logOffStr ? (parseDateTimeBr(logOffStr)?.getTime() ?? 0) : 0;
+        const iniIntTs = lastOrd?.inicio_intervalo ? (parseDateTimeBr(lastOrd.inicio_intervalo)?.getTime() ?? 0) : 0;
+        const fimIntTs = lastOrd?.fim_intervalo ? (parseDateTimeBr(lastOrd.fim_intervalo)?.getTime() ?? 0) : 0;
+        const intInWindow = winStartTs > 0 && winEndTs > winStartTs && iniIntTs >= winStartTs && (fimIntTs === 0 || fimIntTs <= winEndTs);
+        const isEndInterval = libTs > 0 && winEndTs > libTs && (
+          (iniIntTs >= libTs && (fimIntTs === 0 || fimIntTs <= winEndTs)) ||
+          (fimIntTs > libTs && fimIntTs <= winEndTs)
+        );
+        if (isEndInterval) {
+          flags.push('intervalo_por_ultimo');
+        }
+
+        const isMarginal = flags.length === 0 && officialRetorno > RETORNO_META;
+        if (flags.length === 0 && !isMarginal) continue;
+
         const dayEvidence: RetornoBaseDayEvidence = {
           date_ref: dateStr,
-          nr_ordem: lastOrderByDate.get(dateStr)?.nr,
+          nr_ordem: lastOrd?.nr,
+          classe: lastOrd?.classe,
+          causa: lastOrd?.causa,
           retorno_base_min: round2(rawRetornoMin ?? 0),
           true_retorno_min: trueRetornoMin ? round2(trueRetornoMin) : undefined,
           team_avg_retorno_min: round2(teamAvgRetorno),
           global_avg_retorno_min: round2(globalAvgRetorno),
-          hora_ultima_ordem: horaUltimaCol ? String(row[horaUltimaCol] ?? '').trim() : '',
-          log_off_corrigido: logOffCorCol  ? String(row[logOffCorCol] ?? '').trim()  : '',
+          no_local: noLocalForTl,
+          liberada: libForTl || undefined,
+          hora_ultima_ordem: horaUltStr,
+          log_off_corrigido: logOffStr,
+          fim_calendario: fimCalCol ? String(row[fimCalCol] ?? '').trim() || undefined : undefined,
+          inicio_intervalo: (intInWindow || isEndInterval) ? lastOrd?.inicio_intervalo : undefined,
+          fim_intervalo: (intInWindow || isEndInterval) ? lastOrd?.fim_intervalo : undefined,
           flags,
         };
         if (isMarginal) marginalDays.push(dayEvidence);
@@ -155,19 +189,19 @@ export function analyzeRetornoBase(deslocRows: CsvRow[], kpis: KpiInsight[], glo
       marginalDays.sort((a, b) => b.retorno_base_min - a.retorno_base_min);
       const extraDays = [...flaggedDays.slice(10), ...marginalDays];
 
-      const enrichedFlagged = enrichRetornoEvidence(flaggedDays.slice(0, 10), limitMin, team, globalAverages);
+      const enrichedFlagged = enrichRetornoEvidence(flaggedDays.slice(0, 10), RETORNO_META, team, globalAverages);
       const extraFlagged = extraDays.length > 0
-        ? enrichRetornoEvidence(extraDays, limitMin, team, globalAverages)
+        ? enrichRetornoEvidence(extraDays, RETORNO_META, team, globalAverages)
         : [];
 
       result.push({
         team,
         retornoBaseValue: retornoValue,
-        metaTarget: limitMin,
-        gap: round2(retornoValue - limitMin),
+        metaTarget: RETORNO_META,
+        gap: round2(retornoValue - RETORNO_META),
         avgRetornoMin: round2(teamAvgRetorno),
         globalAvgRetornoMin: round2(globalAvgRetorno),
-        limitMin: limitMin,
+        limitMin: redFlagLimitMin,
         totalDays: jornadaRows.length,
         diasAcimaMetaCount,
         flaggedDays: enrichedFlagged,

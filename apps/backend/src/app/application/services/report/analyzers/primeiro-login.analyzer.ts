@@ -24,9 +24,13 @@ export function analyzePrimeiroLogin(deslocRows: CsvRow[], kpis: KpiInsight[], g
     const teamCol            = deslocAcc.resolve(['Equipe']);
     const dateCol            = deslocAcc.resolve(['Data Referência', 'Data Referencia']);
     const inicioCalCol       = deslocAcc.resolve(['Inicio Calendario', 'Início Calendário', 'Inicio Calendário', 'Início Calendario']);
-    const logInCorrigidoCol  = deslocAcc.resolve(['Log In Corrigido', 'LogIn Corrigido', 'Login Corrigido']);
+    const logInCorrigidoCol  = deslocAcc.resolve(['Log In Corrigido', 'LogIn Corrigido', 'Login Corrigido', 'Log In', 'LogIn']);
     const primeiroLoginCorCol = deslocAcc.resolve(['1º Login Corrigido', '1o Login Corrigido']);
     const primeiroLoginCol   = deslocAcc.resolve(['1º Login', '1o Login']);
+    const nrOrdemCol         = deslocAcc.resolve(['Nr_Ordem', 'Nr Ordem', 'NR_ORDEM', 'Numero Ordem', 'Numero OS', 'Número OS']);
+    const despachadaCol      = deslocAcc.resolve(['Despachada']);
+    const horaPrimDespachoCol = deslocAcc.resolve(['Hora 1º Despacho', 'Hora 1o Despacho']);
+    const caminhoCol         = deslocAcc.resolve(['A_Caminho', 'A Caminho']);
 
     // Resolves the login-delay in minutes for a given row.
     // Priority: pre-computed numeric column → time-difference fallback (Log In Corrigido âˆ’ Inicio Calendário).
@@ -85,12 +89,29 @@ export function analyzePrimeiroLogin(deslocRows: CsvRow[], kpis: KpiInsight[], g
       }
       if (teamRows.length === 0) continue;
 
-      // Deduplicate by date (one row per day for jornada-level metrics)
+      // Deduplicate by date + identifica a 1ª OS despachada de cada dia para timeline (Início/Log In → Despachada)
       const seenDates = new Set<string>();
       const jornadaRows: CsvRow[] = [];
+      const firstOrderByDate = new Map<string, { nr?: string; despachada?: string; ts: number }>();
       for (const row of teamRows) {
         const date = dateCol ? String(row[dateCol] ?? '').trim() : '';
         if (!seenDates.has(date)) { seenDates.add(date); jornadaRows.push(row); }
+        if (date) {
+          const despStr = (despachadaCol ? String(row[despachadaCol] ?? '').trim() : '')
+            || (horaPrimDespachoCol ? String(row[horaPrimDespachoCol] ?? '').trim() : '');
+          const camStr = caminhoCol ? String(row[caminhoCol] ?? '').trim() : '';
+          const ts = (camStr ? parseDateTimeBr(camStr)?.getTime() : undefined)
+            ?? (despStr ? parseDateTimeBr(despStr)?.getTime() : undefined)
+            ?? Number.MAX_SAFE_INTEGER;
+          const prev = firstOrderByDate.get(date);
+          if (!prev || ts < prev.ts) {
+            firstOrderByDate.set(date, {
+              nr: nrOrdemCol ? String(row[nrOrdemCol] ?? '').trim() || undefined : undefined,
+              despachada: despStr || undefined,
+              ts,
+            });
+          }
+        }
       }
 
       const teamLoginValues: number[] = [];
@@ -122,10 +143,15 @@ export function analyzePrimeiroLogin(deslocRows: CsvRow[], kpis: KpiInsight[], g
         const isMarginal = flags.length === 0 && loginMin > LOGIN_META;
         if (flags.length === 0 && !isMarginal) continue;
 
+        const dateStr = dateCol ? String(row[dateCol] ?? '').trim() : '';
+        const firstOrder = firstOrderByDate.get(dateStr);
+        const fallbackDesp = horaPrimDespachoCol ? String(row[horaPrimDespachoCol] ?? '').trim() || undefined : undefined;
         const dayEvidence: PrimeiroLoginDayEvidence = {
-          date_ref: dateCol ? String(row[dateCol] ?? '').trim() : '',
+          date_ref: dateStr,
+          nr_ordem: firstOrder?.nr,
           inicio_calendario: inicioCalCol ? String(row[inicioCalCol] ?? '').trim() : '',
           log_in_corrigido:  logInCorrigidoCol ? String(row[logInCorrigidoCol] ?? '').trim() : '',
+          despachada:        firstOrder?.despachada || fallbackDesp,
           primeiro_login_min: round2(loginMin),
           team_avg_login_min: round2(teamAvgLogin),
           global_avg_login_min: round2(globalAvgLogin),

@@ -86,8 +86,10 @@ export function buildSlimTimelinePdfBlock(
   stripEmoji: (text: string) => string,
   hidePartida = false,
   trimToACaminho = false,
+  startAtKey?: 'a_caminho' | 'no_local',
+  endAtKey?: 'despachada' | 'liberada',
 ): any | null {
-  const segs = buildTimelineSegments(ev, hidePartida, trimToACaminho);
+  const segs = buildTimelineSegments(ev, hidePartida, trimToACaminho, startAtKey, endAtKey);
   if (!segs.length) return null;
 
   const CHAR_W = 3.7;

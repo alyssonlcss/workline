@@ -86,19 +86,9 @@ export function enrichOsDiaEvidence(orders: OsDiaOrderEvidence[], team?: string,
       }
 
       if (ev.fim_intervalo) {
-        const fInt = parseDt(ev.fim_intervalo);
-        const aCam = ev.a_caminho ? parseDt(ev.a_caminho) : 0;
-        const desp = ev.despachada ? parseDt(ev.despachada) : 0;
-        
-        if (fInt > 0 && (aCam === 0 || fInt > aCam) && (desp === 0 || fInt > desp)) {
-          const isEndInterval = ev.retorno_excedente_details?.from === ev.fim_intervalo ||
-                                ev.sem_os_details?.some((d: Record<string, any>) => d['type'] === 'fim_jornada' && d['from'] === ev.fim_intervalo) ||
-                                (ev.liberada && fInt > parseDt(ev.liberada));
-          if (isEndInterval) {
-            if (!ev.flags.includes('intervalo_por_ultimo' as any)) {
-              ev.flags.push('intervalo_por_ultimo' as any);
-            }
-          }
+        const fInt = parseDt(ev.fim_intervalo), aCam = ev.a_caminho ? parseDt(ev.a_caminho) : 0, desp = ev.despachada ? parseDt(ev.despachada) : 0;
+        if (fInt > 0 && (aCam === 0 || fInt > aCam) && (desp === 0 || fInt > desp) && (ev.retorno_excedente_details?.from === ev.fim_intervalo || ev.sem_os_details?.some((d: Record<string, any>) => d['type'] === 'fim_jornada' && d['from'] === ev.fim_intervalo) || (ev.liberada && fInt > parseDt(ev.liberada)))) {
+          if (!ev.flags.includes('intervalo_por_ultimo' as any)) ev.flags.push('intervalo_por_ultimo' as any);
         }
       }
 
@@ -205,7 +195,7 @@ export function enrichOsDiaEvidence(orders: OsDiaOrderEvidence[], team?: string,
             break;
           }
           case 'intervalo_por_ultimo':
-            alertTexts[flag] = `o intervalo foi registrado ao fim do turno (imediatamente antes do Log Off). O intervalo deve ser tirado entre ordens de serviço, não ao fim do turno, pois isso ocasiona erros na metrificação do retorno a base, que fica vazio.`;
+            alertTexts[flag] = `o intervalo foi registrado ao fim do turno (imediatamente antes do retorno à base / Log Off). O intervalo deve ser tirado entre ordens de serviço, não ao fim do turno, pois isso distorce a metrificação do retorno à base.`;
             break;
           case 'login_atrasado': {
             const logInVal = (ev as any).log_in_corrigido || (ev as any).log_in;
@@ -361,6 +351,12 @@ export function enrichUtilizacaoEvidence(orders: UtilizacaoOrderEvidence[], team
     };
 
     return orders.map((ev) => {
+      if (ev.fim_intervalo) {
+        const fInt = parseDt(ev.fim_intervalo), aCam = ev.a_caminho ? parseDt(ev.a_caminho) : 0, desp = ev.despachada ? parseDt(ev.despachada) : 0;
+        if (fInt > 0 && (aCam === 0 || fInt > aCam) && (desp === 0 || fInt > desp) && (ev.retorno_excedente_details?.from === ev.fim_intervalo || ev.sem_os_details?.some((d: Record<string, any>) => d['type'] === 'fim_jornada' && d['from'] === ev.fim_intervalo) || (ev.liberada && fInt > parseDt(ev.liberada)))) {
+          if (!ev.flags.includes('intervalo_por_ultimo' as any)) ev.flags.push('intervalo_por_ultimo' as any);
+        }
+      }
       const logInVal = (ev as any).log_in_corrigido || (ev as any).log_in;
       if (!ev.prev_liberada && ev.inicio_calendario && logInVal) {
         const icalTs = parseDt(ev.inicio_calendario);
@@ -439,6 +435,9 @@ export function enrichUtilizacaoEvidence(orders: UtilizacaoOrderEvidence[], team
             alertTexts[flag] = `${Math.round(detail?.min ?? 0)} min de Deslocamento de Intervalo — acima do limite de ${getSemOsLimit(polo)} min. Esse tempo ocioso ocorreu antes de iniciar o deslocamento ou durante a pausa.${getAvgText(team, globalAverages, 'sem_os')}`;
             break;
           }
+          case 'intervalo_por_ultimo':
+            alertTexts[flag] = `o intervalo foi registrado ao fim do turno (imediatamente antes do retorno à base / Log Off). O intervalo deve ser tirado entre ordens de serviço, não ao fim do turno, pois isso distorce a metrificação do retorno à base.`;
+            break;
           case 'login_atrasado': {
             const logInVal = (ev as any).log_in_corrigido || (ev as any).log_in;
             const icalTs = parseDt(ev.inicio_calendario || '');
@@ -607,9 +606,7 @@ export function enrichRetornoEvidence(days: RetornoBaseDayEvidence[], metaTarget
           case 'retorno_alto':
             alertTexts[flag] = `${nfBr(ev.retorno_base_min)} min — acima da meta de ${metaTarget} min (média da equipe: ${nfBr(ev.team_avg_retorno_min)} min, média geral: ${nfBr(ev.global_avg_retorno_min)} min). Esse tempo é descontado no cálculo de Utilização, impactando diretamente na nota da equipe.${getAvgText(team, globalAverages, 'retorno')}`;
             break;
-          case 'retorno_divergente':
-            alertTexts[flag] = `Atenção: o tempo real de retorno (após o fim do intervalo) foi de ${nfBr(ev.true_retorno_min ?? 0)} min, mas o sistema apontou ${nfBr(ev.retorno_base_min)} min (desde a última Liberada).`;
-            break;
+          case 'intervalo_por_ultimo': alertTexts[flag] = ev.true_retorno_min != null && ev.true_retorno_min < ev.retorno_base_min ? `o intervalo foi registrado ao fim do turno (antes do retorno à base / Log Off), poluindo o Retorno à Base oficial (${nfBr(ev.retorno_base_min)} min desde a última Liberada, enquanto o deslocamento real após o intervalo foi de ${nfBr(ev.true_retorno_min)} min). O intervalo deve ser tirado entre ordens de serviço, não ao fim do turno.` : `o intervalo foi registrado ao fim do turno (imediatamente antes do retorno à base / Log Off), poluindo a metrificação do Retorno à Base oficial. O intervalo deve ser tirado entre ordens de serviço, não ao fim do turno.`; break;
         }
       }
       return { ...ev, alertTexts };

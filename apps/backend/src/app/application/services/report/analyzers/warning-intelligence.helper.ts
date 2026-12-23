@@ -130,8 +130,10 @@ export function inferProbableCauseForDesvio(d: EnrichedDesvioItem, ctx: Probable
       } else if (h && h.highRetornoDays >= 2 && h.highRetornoLastIsDtDays >= h.highRetornoLastIsIncidenciaDays) {
         habits.push(`mesmo fechando com DT em ${h.highRetornoLastIsDtDays}/${h.highRetornoDays} dias de retorno alto, o tempo seguiu elevado (avaliar escolha de DTs mais próximas da base ou demora no Log Off)`);
       }
-      if (h && h.daysIntAfterLastOs >= 2) {
-        habits.push(`hábito de tirar intervalo após a última OS (${h.daysIntAfterLastOs}/${h.workedDays} dias)`);
+      const intEndFlagDays = (ctx.retornoAna?.flaggedDays ?? []).filter((d) => d.flags?.includes('intervalo_por_ultimo')).length;
+      const intEndDays = Math.max(h?.daysIntAfterLastOs ?? 0, intEndFlagDays);
+      if (intEndDays >= 1) {
+        habits.push(`intervalo registrado no fim do turno em ${intEndDays} dia(s), poluindo o Retorno à Base oficial (pausa somada entre a última Liberada e o Log Off)`);
       }
       if (h && h.daysWaitedFimCalToLogOff >= 2) {
         habits.push(`encerra última OS cedo (méd. ${fmtClockFromMin(h.avgLastOsHourMin)}) e aguarda Fim Calendário (${fmtClockFromMin(h.avgFimCalHourMin)}) para Log Off em ${h.daysWaitedFimCalToLogOff}/${h.workedDays}d`);
@@ -293,6 +295,9 @@ export function buildDirectRecurrentAction(
       }
       return 'Antecipar checklist/separação de materiais para sair da base em até 25 min após o 1º despacho.';
     case 'Retorno a Base':
+      if (habit && habit.daysIntAfterLastOs >= 1) {
+        return `Orientar a equipe a realizar o intervalo entre ordens de serviço (e não ao fim do turno, pois a pausa após a última OS polui o Retorno à Base oficial até o Log Off) e encerrar o turno ao chegar na base (meta ≤40m).`;
+      }
       if (habit && habit.highRetornoDays >= 2 && habit.highRetornoLastIsIncidenciaDays > habit.highRetornoLastIsDtDays) {
         return `No fim do turno, priorizar incidências de baixa complexidade na rota de retorno ou, na ausência delas, DTs próximas à base (em ${habit.highRetornoLastIsIncidenciaDays}/${habit.highRetornoDays} dias de retorno alto fechou com Incidência) e efetuar Log Off ao chegar (meta ≤40m).`;
       }

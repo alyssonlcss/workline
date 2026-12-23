@@ -1253,40 +1253,7 @@ type SavedFilterState = {
                             <span class="osdia-ev-causa-sep" *ngIf="ev.classe && ev.causa"> · </span>
                             <span *ngIf="ev.causa"><strong>Causa:</strong> {{ ev.causa }}</span>
                           </p>
-                          <div class="kpi-ev-timeline">
-                            <span class="kpi-tl-node kpi-tl-node--prev">
-                              <span class="kpi-tl-label">OS Anterior</span>
-                            </span>
-                            <span class="kpi-tl-arrow">→</span>
-                            <span class="kpi-tl-node">
-                              <span class="kpi-tl-label">Lib. Anterior</span>
-                              <span class="kpi-tl-time">{{ ev.prev_liberada || '—' }}</span>
-                            </span>
-                            <span class="kpi-tl-sep">|</span>
-                            <span class="kpi-tl-node kpi-tl-node--cur">
-                              <span class="kpi-tl-label">OS Atual</span>
-                            </span>
-                            <span class="kpi-tl-arrow">→</span>
-                            <span class="kpi-tl-node">
-                              <span class="kpi-tl-label">Despachada</span>
-                              <span class="kpi-tl-time">{{ ev.despachada }}</span>
-                            </span>
-                            <span class="kpi-tl-arrow">→</span>
-                            <span class="kpi-tl-node">
-                              <span class="kpi-tl-label">A Caminho</span>
-                              <span class="kpi-tl-time">{{ ev.a_caminho }}</span>
-                            </span>
-                            <span class="kpi-tl-arrow">→</span>
-                            <span class="kpi-tl-node">
-                              <span class="kpi-tl-label">No Local</span>
-                              <span class="kpi-tl-time">{{ ev.no_local }}</span>
-                            </span>
-                            <span class="kpi-tl-arrow">→</span>
-                            <span class="kpi-tl-node kpi-tl-node--end">
-                              <span class="kpi-tl-label">Liberada</span>
-                              <span class="kpi-tl-time">{{ ev.liberada }}</span>
-                            </span>
-                          </div>
+                          <app-timeline-visual [ev]="ev" [hidePartida]="true" [trimToACaminho]="true"></app-timeline-visual>
                           <ul class="osdia-ev-alerts">
                             <li *ngFor="let alert of getAlerts('TME Improdutivo', ev)" class="osdia-ev-alert" [class.osdia-ev-alert--warn]="alert.isWarn">
                               <strong>{{ alert.title }}</strong> <span [innerHTML]="highlightMin(alert.bodyHtml)"></span>
@@ -1358,17 +1325,7 @@ type SavedFilterState = {
     </ng-container>
                             <span class="rpt-osdia-flag" *ngFor="let f of ev.flags">{{ loginFlagLabel(f) }}</span>
                           </div>
-                          <div class="kpi-ev-timeline">
-                            <span class="kpi-tl-node kpi-tl-node--prev">
-                              <span class="kpi-tl-label">Início Calendário</span>
-                              <span class="kpi-tl-time">{{ ev.inicio_calendario }}</span>
-                            </span>
-                            <span class="kpi-tl-arrow">→</span>
-                            <span class="kpi-tl-node kpi-tl-node--end">
-                              <span class="kpi-tl-label">Log In Corrigido</span>
-                              <span class="kpi-tl-time">{{ ev.log_in_corrigido }}</span>
-                            </span>
-                          </div>
+                          <app-timeline-visual [ev]="ev" endAt="despachada"></app-timeline-visual>
                           <ul class="osdia-ev-alerts">
                             <li *ngFor="let alert of getAlerts('1º Login', ev)" class="osdia-ev-alert" [class.osdia-ev-alert--warn]="alert.isWarn">
                               <strong>{{ alert.title }}</strong> <span [innerHTML]="highlightMin(alert.bodyHtml)"></span>
@@ -1529,17 +1486,8 @@ type SavedFilterState = {
     </ng-container>
                             <span class="rpt-osdia-flag" *ngFor="let f of ev.flags">{{ retornoFlagLabel(f) }}</span>
                           </div>
-                          <div class="kpi-ev-timeline">
-                            <span class="kpi-tl-node kpi-tl-node--prev">
-                              <span class="kpi-tl-label">Última OS Liberada</span>
-                              <span class="kpi-tl-time">{{ ev.hora_ultima_ordem }}</span>
-                            </span>
-                            <span class="kpi-tl-arrow">→</span>
-                            <span class="kpi-tl-node kpi-tl-node--end">
-                              <span class="kpi-tl-label">Log Off Corrigido</span>
-                              <span class="kpi-tl-time">{{ ev.log_off_corrigido }}</span>
-                            </span>
-                          </div>
+                          <p class="osdia-ev-causa" *ngIf="ev.classe || ev.causa || ev.fim_calendario"><span *ngIf="ev.classe"><strong>Classe:</strong> {{ ev.classe }}</span><span class="osdia-ev-causa-sep" *ngIf="ev.classe && ev.causa"> · </span><span *ngIf="ev.causa"><strong>Causa:</strong> {{ ev.causa }}</span><span class="osdia-ev-causa-sep" *ngIf="(ev.classe || ev.causa) && ev.fim_calendario"> · </span><span *ngIf="ev.fim_calendario"><strong>Fim do Calendário:</strong> {{ ev.fim_calendario }}</span></p>
+                          <app-timeline-visual [ev]="ev" startAt="no_local"></app-timeline-visual>
                           <ul class="osdia-ev-alerts">
                             <li *ngFor="let alert of getAlerts('Retorno Base', ev)" class="osdia-ev-alert" [class.osdia-ev-alert--warn]="alert.isWarn">
                               <strong>{{ alert.title }}</strong> <span [innerHTML]="highlightMin(alert.bodyHtml)"></span>

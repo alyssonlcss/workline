@@ -320,7 +320,7 @@ export class PostDownloadReportService {
           sem_os_alto:           'Sem Ordem ≥ 10min',
           inicio_jornada_alto:   '1º Desp. ≥ 10min',
           desloc_intervalo_alto: 'Desl. Intervalo ≥ 10min',
-          intervalo_por_ultimo:  'Intervalo por último',
+          intervalo_por_ultimo:  'Intervalo no fim',
           calendario_errado:     'Calendário errado',
           retorno_excedente:     'Retorno Excedente',
           deslocamento_curto:    'Deslocamento Curto',

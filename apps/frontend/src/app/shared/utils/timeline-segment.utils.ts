@@ -52,20 +52,35 @@ export function tlFlexGrow(durationMin: number): number {
 }
 
 /** Constrói e mescla os segmentos de timeline a partir de um evento de evidência. */
-export function buildTimelineSegments(ev: any, hidePartida: boolean, trimToACaminho = false): TimelineSegment[] {
+export function buildTimelineSegments(
+  ev: any,
+  hidePartida: boolean,
+  trimToACaminho = false,
+  startAtKey?: 'a_caminho' | 'no_local',
+  endAtKey?: 'despachada' | 'liberada',
+): TimelineSegment[] {
   if (!ev) return [];
 
   const logIn = ev.log_in_corrigido || ev.log_in;
   const despachada = ev.despachada || ev.hora_primeiro_despacho;
   const aCaminho = ev.a_caminho || ev.hora_primeiro_deslocamento;
+  const liberadaVal = ev.liberada || ev.hora_ultima_ordem;
 
-  const prevLibTs = ev.prev_liberada ? parseDt(ev.prev_liberada) : 0;
-  const despTs = despachada ? parseDt(despachada) : 0;
+  const normalizeTsStr = (val: string | undefined): string | undefined => {
+    const trimmed = (val ?? '').trim();
+    if (!trimmed) return undefined;
+    if (!trimmed.includes('/') && ev.date_ref) return `${String(ev.date_ref).trim()} ${trimmed}`;
+    return trimmed;
+  };
+
+  const prevLibTs = ev.prev_liberada ? parseDt(normalizeTsStr(ev.prev_liberada) ?? '') : 0;
+  const despTs = despachada ? parseDt(normalizeTsStr(despachada) ?? '') : 0;
   const despAfterPrevLib = prevLibTs > 0 && despTs > 0 && prevLibTs > despTs;
 
   const pts: { key: string; ts: number; label: string; raw: string }[] = [];
   const addPt = (key: string, val: string | undefined, label: string) => {
-    if (val) { const ts = parseDt(val); if (ts > 0) pts.push({ key, ts, label, raw: val }); }
+    const norm = normalizeTsStr(val);
+    if (norm) { const ts = parseDt(norm); if (ts > 0) pts.push({ key, ts, label, raw: norm }); }
   };
 
   if (ev.prev_liberada) {
@@ -83,7 +98,7 @@ export function buildTimelineSegments(ev: any, hidePartida: boolean, trimToACami
   }
   addPt('a_caminho', aCaminho, 'A Caminho');
   addPt('no_local', ev.no_local, 'No Local');
-  addPt('liberada', ev.liberada, 'Liberada');
+  addPt('liberada', liberadaVal, 'Liberada');
   
   const intStartTs = ev.inicio_intervalo ? parseDt(ev.inicio_intervalo) : 0;
   const intEndTs = ev.fim_intervalo ? parseDt(ev.fim_intervalo) : 0;
@@ -100,24 +115,30 @@ export function buildTimelineSegments(ev: any, hidePartida: boolean, trimToACami
   const uniquePts = pts.filter(p => seen.has(p.key) ? false : (seen.add(p.key), true));
   uniquePts.sort((a, b) => a.ts - b.ts);
 
-  if (trimToACaminho) {
-    const aCaminhoPt = uniquePts.find(p => p.key === 'a_caminho');
-    if (aCaminhoPt) {
-      let cutStart = uniquePts.indexOf(aCaminhoPt);
+  const effectiveStart = startAtKey ?? (trimToACaminho ? 'a_caminho' : undefined);
+  const effectiveEnd = endAtKey ?? (trimToACaminho ? 'liberada' : undefined);
+
+  if (effectiveStart) {
+    const startPt = uniquePts.find(p => p.key === effectiveStart)
+      ?? (effectiveStart === 'no_local' ? uniquePts.find(p => p.key === 'liberada') : undefined);
+    if (startPt) {
+      let cutStart = uniquePts.indexOf(startPt);
       if (ev._keepAdjacentInterval) {
         const iniIdx = uniquePts.findIndex(p => p.key === 'inicio_intervalo');
         if (iniIdx !== -1 && iniIdx < cutStart) cutStart = iniIdx;
       }
       uniquePts.splice(0, cutStart);
     }
-    const liberadaIdx = uniquePts.findIndex(p => p.key === 'liberada');
-    if (liberadaIdx !== -1) {
-      let cutEnd = liberadaIdx + 1;
-      if (ev._keepAdjacentInterval) {
+  }
+  if (effectiveEnd) {
+    const endIdx = uniquePts.findIndex(p => p.key === effectiveEnd);
+    if (endIdx !== -1) {
+      let cutEnd = endIdx + 1;
+      if (ev._keepAdjacentInterval && effectiveEnd === 'liberada') {
         const fimIdx = uniquePts.findIndex(p => p.key === 'fim_intervalo');
         const iniIdx = uniquePts.findIndex(p => p.key === 'inicio_intervalo');
-        if (fimIdx >= liberadaIdx) cutEnd = fimIdx + 1;
-        else if (iniIdx >= liberadaIdx) cutEnd = iniIdx + 1;
+        if (fimIdx >= endIdx) cutEnd = fimIdx + 1;
+        else if (iniIdx >= endIdx) cutEnd = iniIdx + 1;
       }
       uniquePts.splice(cutEnd);
     }
@@ -186,6 +207,7 @@ export function buildTimelineSegments(ev: any, hidePartida: boolean, trimToACami
         else if (ev.tr_sec_min !== undefined) durationMin = Math.max(ev.tr_sec_min, 1);
       }
       if (ev.flags?.includes('tr_excede_hd')) flags.push('TR > 20% HD e M300');
+      if (ev.flags?.includes('tme_muito_alto')) flags.push('TME IMP Elevado');
       if (ev.tr_sec_min !== undefined) {
         if (ev.flags?.includes('estouro_padrao')) flags.push('Acima do Tempo Padrão');
         else if (ev.flags?.includes('tr_critico')) flags.push('TR Elevado (sem T. Padrão)');
@@ -226,7 +248,7 @@ export function buildTimelineSegments(ev: any, hidePartida: boolean, trimToACami
       if (icalPt && linPt) {
         if (ev.flags?.includes('calendario_errado')) {
           flags.push('Calendário errado');
-        } else if (ev.flags?.includes('login_atrasado')) {
+        } else if (ev.flags?.includes('login_atrasado') || ev.flags?.includes('login_tardio') || ev.flags?.includes('login_muito_tardio')) {
           flags.push('login_atrasado');
         }
       }
@@ -250,6 +272,23 @@ export function buildTimelineSegments(ev: any, hidePartida: boolean, trimToACami
           if (pctGlobal > 0) fText += ` | ${pctGlobal}% acima da média geral (${Math.round(globalAvg)} min)`;
         }
         flags.push(fText + '.');
+      }
+    } else if (isInterval) {
+      const libTs = liberadaVal ? parseDt(normalizeTsStr(liberadaVal) ?? '') : 0;
+      const isEndInterval = Boolean(
+        ev.flags?.includes('intervalo_por_ultimo') ||
+        (libTs > 0 && p1.ts >= libTs) ||
+        (p2.key === 'fim_intervalo' && (
+          uniquePts[i + 2]?.key === 'log_off' ||
+          ev.retorno_excedente_details?.from === ev.fim_intervalo ||
+          (i + 2 >= uniquePts.length)
+        ))
+      );
+      if (isEndInterval) {
+        label = 'Intervalo no fim';
+        if (!flags.includes('Intervalo no fim')) {
+          flags.push('Intervalo no fim');
+        }
       }
     } else if (label.startsWith('1º Desp.') || ['Sem OS', 'Desl. Intervalo | Sem OS', 'Retorno Vazio', 'Retorno a Base'].includes(label)) {
       let md: any = null;
@@ -280,25 +319,6 @@ export function buildTimelineSegments(ev: any, hidePartida: boolean, trimToACami
         }
       }
 
-      if (isInterval) {
-        const libTs = ev.liberada ? parseDt(ev.liberada) : 0;
-        const isEndInterval = Boolean(
-          ev.flags?.includes('intervalo_por_ultimo') ||
-          (libTs > 0 && p1.ts >= libTs) ||
-          (p2.key === 'fim_intervalo' && (
-            uniquePts[i + 2]?.key === 'log_off' ||
-            ev.retorno_excedente_details?.from === ev.fim_intervalo ||
-            (i + 2 >= uniquePts.length)
-          ))
-        );
-        if (isEndInterval) {
-          label = 'Intervalo por último';
-          if (!flags.includes('Intervalo por último')) {
-            flags.push('Intervalo por último');
-          }
-        }
-      }
-
       if (md) {
         if (label === 'Retorno Vazio' || label === 'Retorno a Base') {
           if (md.retorno_base_discounted != null) {
@@ -317,6 +337,12 @@ export function buildTimelineSegments(ev: any, hidePartida: boolean, trimToACami
           }
         }
       } else if (label === 'Retorno Vazio' || label === 'Retorno a Base') {
+        if (ev.retorno_base_min != null) {
+          label = 'Retorno a base';
+          if (ev.flags?.includes('retorno_alto') || ev.flags?.includes('retorno_muito_alto')) {
+            flags.push('Retorno Base > meta');
+          }
+        }
         const excessM: number | undefined = ev.retorno_excedente_min ?? (ev.flags?.includes('retorno_excedente') ? 37 : undefined);
         if (excessM != null && excessM > 0) {
           excessMinVal = excessM;

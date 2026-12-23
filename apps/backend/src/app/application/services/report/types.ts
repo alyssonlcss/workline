@@ -511,8 +511,10 @@ export interface TmeImpTeamAnalysis {
 // ─── 1º Login ──────────────────────────────────────────────────────────────
 export interface PrimeiroLoginDayEvidence {
   date_ref: string;
+  nr_ordem?: string;
   inicio_calendario: string;
   log_in_corrigido: string;
+  despachada?: string;
   primeiro_login_min: number;   // 1º Login Corrigido (min)
   team_avg_login_min: number;
   global_avg_login_min: number;
@@ -595,12 +597,19 @@ export interface PrimeiroDeslocTeamAnalysis {
 export interface RetornoBaseDayEvidence {
   date_ref: string;
   nr_ordem?: string;
+  classe?: string;
+  causa?: string;
   retorno_base_min: number;
   team_avg_retorno_min: number;
   global_avg_retorno_min: number;
+  no_local?: string;
+  liberada?: string;
   hora_ultima_ordem: string;
   log_off_corrigido: string;
-  flags: Array<'retorno_alto' | 'retorno_muito_alto' | 'retorno_divergente'>;
+  fim_calendario?: string;
+  inicio_intervalo?: string;
+  fim_intervalo?: string;
+  flags: Array<'retorno_alto' | 'retorno_muito_alto' | 'intervalo_por_ultimo'>;
   true_retorno_min?: number;
   /** Pre-computed alert text per flag code. */
   alertTexts?: Record<string, string>;

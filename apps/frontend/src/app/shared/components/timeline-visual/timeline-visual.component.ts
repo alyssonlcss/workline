@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 // Software proprietário e confidencial. Uso não autorizado é proibido.
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, Input, OnChanges, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TimelineSegment, buildTimelineSegments, tlFlexGrow } from '../../utils/timeline-segment.utils';
 
@@ -75,7 +75,7 @@ import { TimelineSegment, buildTimelineSegments, tlFlexGrow } from '../../utils/
       display: flex;
       flex-direction: column;
       gap: 7px;
-      min-width: max(92px, max-content);
+      min-width: max(84px, max-content);
       font-variant-numeric: tabular-nums;
       --tl-text: #1e3a8a;
       --tl-node: #2563eb;
@@ -243,10 +243,12 @@ import { TimelineSegment, buildTimelineSegments, tlFlexGrow } from '../../utils/
     }
   `],
 })
-export class TimelineVisualComponent implements OnInit {
+export class TimelineVisualComponent implements OnInit, OnChanges {
   @Input() ev: any;
   @Input() hidePartida = false;
   @Input() trimToACaminho = false;
+  @Input() startAt?: 'a_caminho' | 'no_local';
+  @Input() endAt?: 'despachada' | 'liberada';
 
   segments: TimelineSegment[] = [];
 
@@ -255,8 +257,16 @@ export class TimelineVisualComponent implements OnInit {
   ]);
 
   ngOnInit(): void {
-    if (!this.ev) return;
-    this.segments = buildTimelineSegments(this.ev, this.hidePartida ?? false, this.trimToACaminho ?? false);
+    this.rebuild();
+  }
+
+  ngOnChanges(): void {
+    this.rebuild();
+  }
+
+  private rebuild(): void {
+    if (!this.ev) { this.segments = []; return; }
+    this.segments = buildTimelineSegments(this.ev, this.hidePartida ?? false, this.trimToACaminho ?? false, this.startAt, this.endAt);
   }
 
   getFlexGrow(durationMin: number): number {

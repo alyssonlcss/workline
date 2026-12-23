@@ -117,8 +117,14 @@ export class DashboardPdfService {
     return total > 0 ? total : null;
   }
 
-  private buildTimelinePdfBlock(ev: any, hidePartida = false, trimToACaminho = false): any | null {
-    return buildSlimTimelinePdfBlock(ev, (t) => this.stripEmojiForPdf(t), hidePartida, trimToACaminho);
+  private buildTimelinePdfBlock(
+    ev: any,
+    hidePartida = false,
+    trimToACaminho = false,
+    startAtKey?: 'a_caminho' | 'no_local',
+    endAtKey?: 'despachada' | 'liberada',
+  ): any | null {
+    return buildSlimTimelinePdfBlock(ev, (t) => this.stripEmojiForPdf(t), hidePartida, trimToACaminho, startAtKey, endAtKey);
   }
 
   /**
@@ -1153,10 +1159,8 @@ export class DashboardPdfService {
               if (ev.classe || ev.causa) {
                 orderItems.push({ text: [ev.classe ? `Classe: ${ev.classe}` : '', ev.classe && ev.causa ? '  \u00b7  ' : '', ev.causa ? `Causa: ${ev.causa}` : ''].join(''), fontSize: 7, color: GRAY, margin: [0, 0, 0, 2] });
               }
-              if (ev.prev_liberada) {
-                orderItems.push(tl('OS Anterior', `Lib.: ${ev.prev_liberada}`));
-              }
-              orderItems.push(tl('OS Atual', `Despachada: ${ev.despachada || '\u2014'}`, `A Caminho: ${ev.a_caminho || '\u2014'}`, `No Local: ${ev.no_local || '\u2014'}`, `Liberada: ${ev.liberada || '\u2014'}`));
+              const tmeTl = this.buildTimelinePdfBlock(ev, true, true);
+              if (tmeTl) orderItems.push(tmeTl);
 
               const alerts = helpers.getAlerts(kpi.kpi, ev);
               alerts.forEach((alert: any) => {
@@ -1204,7 +1208,8 @@ export class DashboardPdfService {
           const teamItems: any[] = [chipRow(chips)];
           analysis.flaggedDays?.forEach((ev: any, evIdx: number, evArr: any[]) => {
             const dayItems: any[] = [];
-            dayItems.push(tl('Inicio Cal.', ev.inicio_calendario || '\u2014', `Log In: ${ev.log_in_corrigido || '\u2014'}`));
+            const loginTl = this.buildTimelinePdfBlock(ev, false, false, undefined, 'despachada');
+            if (loginTl) dayItems.push(loginTl);
             
             const alerts = helpers.getAlerts(kpi.kpi, ev);
             alerts.forEach((alert: any) => {
@@ -1324,7 +1329,12 @@ export class DashboardPdfService {
           const teamItems: any[] = [chipRow(chips)];
           analysis.flaggedDays?.forEach((ev: any, evIdx: number, evArr: any[]) => {
             const dayItems: any[] = [];
-            dayItems.push(tl('Ultima OS Lib.', ev.hora_ultima_ordem || '\u2014', `Log Off: ${ev.log_off_corrigido || '\u2014'}`));
+            if (ev.classe || ev.causa || ev.fim_calendario) {
+              const metaParts = [ev.classe ? `Classe: ${ev.classe}` : '', ev.causa ? `Causa: ${ev.causa}` : '', ev.fim_calendario ? `Fim do Calendário: ${ev.fim_calendario}` : ''].filter(Boolean);
+              dayItems.push({ text: metaParts.join('  \u00b7  '), fontSize: 7, color: GRAY, margin: [0, 0, 0, 2] });
+            }
+            const retTl = this.buildTimelinePdfBlock(ev, false, false, 'no_local');
+            if (retTl) dayItems.push(retTl);
             
             const alerts = helpers.getAlerts(kpi.kpi, ev);
             alerts.forEach((alert: any) => {

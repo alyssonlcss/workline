@@ -167,7 +167,7 @@ export function getDashboardAlerts(kpi: string, ev: any): DashboardAlert[] {
         alerts.push({ title, bodyHtml: alertTexts['inicio_jornada_alto'] });
       }
       addFlag('desloc_intervalo_alto', 'Desl. Intervalo | Sem OS:');
-      addFlag('intervalo_por_ultimo', 'Intervalo por último:');
+      addFlag('intervalo_por_ultimo', 'Intervalo no fim:');
       addFlag('calendario_errado', 'Calendário errado:');
       addFlag('login_atrasado', 'Log In atrasado:');
       addFlag('retorno_excedente', 'Retorno Excedente:');
@@ -189,7 +189,7 @@ export function getDashboardAlerts(kpi: string, ev: any): DashboardAlert[] {
         alerts.push({ title, bodyHtml: alertTexts['inicio_jornada_alto'] });
       }
       addFlag('desloc_intervalo_alto', 'Desl. Intervalo | Sem OS:');
-      addFlag('intervalo_por_ultimo', 'Intervalo por último:');
+      addFlag('intervalo_por_ultimo', 'Intervalo no fim:');
       addFlag('calendario_errado', 'Calendário errado:');
       addFlag('login_atrasado', 'Log In atrasado:');
       addFlag('tr_excede_hd', 'Tempo de Reparo alto:');
@@ -240,7 +240,7 @@ export function getDashboardAlerts(kpi: string, ev: any): DashboardAlert[] {
       break;
     
     case 'Retorno Base':
-      addFlag('retorno_divergente', 'Divergência detectada:', true);
+      addFlag('intervalo_por_ultimo', 'Intervalo no fim:');
       addFlag('retorno_muito_alto', 'Retorno muito alto:');
       addFlag('retorno_alto', 'Retorno acima da meta:');
       addFlag('desvio_deslocamento', 'Anomalia de Deslocamento:');

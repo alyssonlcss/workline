@@ -60,7 +60,7 @@ export function analyzeOsDia(deslocRows: CsvRow[], kpis: KpiInsight[], globalAve
     const tempoPadraoCol      = deslocAcc.resolve(['tempo_padrao', 'Tempo Padrao', 'Tempo_Padrao', 'TempoPadrao']);
     const inicioCalendarioCol  = deslocAcc.resolve(['Inicio Calendario', 'Início Calendário', 'Inicio Calendário', 'Início Calendario']);
     const logInCorrigidoCol    = deslocAcc.resolve(['Log In Corrigido', 'LogIn Corrigido', 'Login Corrigido']);
-    const logOffCorrigidoCol2  = deslocAcc.resolve(['Log Off Corrigido', 'LogOff Corrigido']);
+    const logOffCorrigidoCol2  = deslocAcc.resolve(['Log Off Corrigido', 'LogOff Corrigido', 'Log Off', 'LogOff']);
     const retornoBaseCol       = deslocAcc.resolve(['Retorno a base', 'Retorno a Base', 'Retorno Base']);
     const horasExtrasCol       = deslocAcc.resolve(['Horas Extras', 'Horas extras']);
     // Timestamp of the first dispatch of the day (team-day aggregate) — different from the duration column firstDespachoCol
@@ -403,10 +403,10 @@ export function analyzeOsDia(deslocRows: CsvRow[], kpis: KpiInsight[], globalAve
         }
       }
       let dayRetornoExcedente = 0;
-      if (Number.isFinite(semOsFimDirectGapMin) && semOsFimDirectGapMin > 60) {
-        const excess = round2(semOsFimDirectGapMin - 60);
-        teamRetornoExcedenteSum.set(team, (teamRetornoExcedenteSum.get(team) ?? 0) + excess);
-        dayRetornoExcedente = excess;
+      const RETORNO_BASE_META = 40, RETORNO_BASE_RED_FLAG_MIN = 50;
+      if (Number.isFinite(semOsFimDirectGapMin) && semOsFimDirectGapMin > RETORNO_BASE_RED_FLAG_MIN) {
+        const excess = round2(semOsFimDirectGapMin - RETORNO_BASE_META);
+        teamRetornoExcedenteSum.set(team, (teamRetornoExcedenteSum.get(team) ?? 0) + excess); dayRetornoExcedente = excess;
       }
       const dayIdleTotal =
         tempPrepValues.reduce((s, v) => s + (Number.isFinite(v) && v > 0 ? v : 0), 0) +
@@ -810,7 +810,7 @@ export function analyzeOsDia(deslocRows: CsvRow[], kpis: KpiInsight[], globalAve
         const logOffStr = logOffCorrigidoCol2 ? String(lastRow[logOffCorrigidoCol2] ?? '').trim() || undefined : undefined;
         const liberadaStr = liberadaCol ? String(lastRow[liberadaCol] ?? '').trim() || undefined : undefined;
         if (logOffStr) {
-          const retornoExcedenteThreshold = Number.isFinite(semOsFimDirectGapMin) && semOsFimDirectGapMin > 60;
+          const retornoExcedenteThreshold = Number.isFinite(semOsFimDirectGapMin) && semOsFimDirectGapMin > RETORNO_BASE_RED_FLAG_MIN;
           const fimDeslAbove = Number.isFinite(semOsFimDeslIntervalMin) && semOsFimDeslIntervalMin >= getSemOsThreshold() + TOLERANCE_MIN;
           const semOsAbove = fimDeslAbove;
           const retornoDetail: NonNullable<OsDiaOrderEvidence['retorno_excedente_details']> = {
@@ -820,7 +820,7 @@ export function analyzeOsDia(deslocRows: CsvRow[], kpis: KpiInsight[], globalAve
             to:   logOffStr,
             retorno_base_discounted: semOsFimRetornoBaseUsedRow ? round2(semOsFimRetornoBaseRowVal) : undefined,
             retorno_base_used_row:   semOsFimRetornoBaseUsedRow || undefined,
-            excess_min: retornoExcedenteThreshold ? round2(semOsFimDirectGapMin - 60) : undefined,
+            excess_min: retornoExcedenteThreshold ? round2(semOsFimDirectGapMin - RETORNO_BASE_META) : undefined,
           };
           const fimInicioIntervalo = semOsFimHasIntervalInWindow && inicioIntervaloCol ? String(lastRow[inicioIntervaloCol] ?? '').trim() : '';
           const fimFimIntervalo    = semOsFimHasIntervalInWindow && fimIntervaloCol    ? String(lastRow[fimIntervaloCol]    ?? '').trim() : '';
@@ -861,12 +861,11 @@ export function analyzeOsDia(deslocRows: CsvRow[], kpis: KpiInsight[], globalAve
                   existingEvidence.flags.push('retorno_excedente');
                 }
               }
-              // Show interval chip when interval is in the fim window
-            if (semOsFimHasIntervalInWindow && !existingEvidence.inicio_intervalo) {
-              existingEvidence.inicio_intervalo = fimInicioIntervalo;
-              existingEvidence.fim_intervalo    = fimFimIntervalo;
-            }
-          } else if (semOsAbove || retornoExcedenteThreshold || ((tempPrepValues[ordered.length - 1] ?? 0) + (retornoDetail.min ?? 0) + (fimDeslDetail?.min ?? 0)) > 0) {
+              if (semOsFimHasIntervalInWindow) {
+                if (!existingEvidence.inicio_intervalo) { existingEvidence.inicio_intervalo = fimInicioIntervalo; existingEvidence.fim_intervalo = fimFimIntervalo; }
+                if (!existingEvidence.flags.includes('intervalo_por_ultimo' as any)) existingEvidence.flags.push('intervalo_por_ultimo' as any);
+              }
+          } else if (semOsAbove || retornoExcedenteThreshold || semOsFimHasIntervalInWindow || ((tempPrepValues[ordered.length - 1] ?? 0) + (retornoDetail.min ?? 0) + (fimDeslDetail?.min ?? 0)) > 0) {
             // Last order had no flags — create evidence entry with full info
             const i = ordered.length - 1;
             const row = lastRow;
@@ -917,18 +916,19 @@ export function analyzeOsDia(deslocRows: CsvRow[], kpis: KpiInsight[], globalAve
               flags:             [
                 ...(semOsAbove ? ['desloc_intervalo_alto' as any] : []),
                 ...(retornoExcedenteThreshold ? ['retorno_excedente' as const] : []),
+                ...(semOsFimHasIntervalInWindow ? ['intervalo_por_ultimo' as any] : []),
               ],
             });
-          } else {
-            // Below threshold: inject fimDetail into the basic order so timeline shows Log Off
-            const basicOrders = teamAllBasicOrders.get(team) ?? [];
-            const basicOrder = basicOrders.find((o) => o.nr_ordem === lastNrOrdem);
-            if (basicOrder) {
-              basicOrder.retorno_excedente_details = retornoDetail;
-              basicOrder.retorno_excedente_min = retornoDetail.excess_min ?? 0;
-              if (fimDeslDetail) {
-                basicOrder.sem_os_details = (basicOrder.sem_os_details ?? []).concat(fimDeslDetail);
-              }
+          }
+          // Sempre injeta retornoDetail na basicOrder correspondente para garantir Log Off mesmo em expansão
+          const basicOrders = teamAllBasicOrders.get(team) ?? [];
+          const basicOrder = basicOrders.find((o) => o.nr_ordem === lastNrOrdem && o.liberada === liberadaStr)
+            ?? basicOrders.find((o) => o.nr_ordem === lastNrOrdem);
+          if (basicOrder && !basicOrder.retorno_excedente_details) {
+            basicOrder.retorno_excedente_details = retornoDetail;
+            basicOrder.retorno_excedente_min = retornoDetail.excess_min ?? 0;
+            if (fimDeslDetail) {
+              basicOrder.sem_os_details = (basicOrder.sem_os_details ?? []).concat(fimDeslDetail);
             }
           }
         }
@@ -982,7 +982,7 @@ export function analyzeOsDia(deslocRows: CsvRow[], kpis: KpiInsight[], globalAve
       for (const o of allMerged) {
         if (finalFlagged.length < 10 && ((o.flags?.length ?? 0) > 0 || ((o.ocioso_min ?? 0) + (o.temp_prep_os_min ?? 0) + (o.sem_os_total_min ?? 0) + (o.flags?.includes('retorno_excedente') ? (o.retorno_excedente_min ?? 0) : 0)) > 0)) {
           finalFlagged.push(o);
-        } else if (finalFlagged.length + finalExtra.length < 50) {
+        } else {
           finalExtra.push(o);
         }
       }

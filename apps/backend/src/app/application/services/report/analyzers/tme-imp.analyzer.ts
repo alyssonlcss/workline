@@ -192,7 +192,7 @@ export function analyzeTmeImp(deslocRows: CsvRow[], kpis: KpiInsight[], globalAv
       for (const o of allMergedTme) {
         if (finalFlagged.length < 10 && (o.flags?.length ?? 0) > 0) {
           finalFlagged.push(o);
-        } else if (finalFlagged.length + finalExtra.length < 50) {
+        } else {
           finalExtra.push(o);
         }
       }
