@@ -88,8 +88,10 @@ import { buildOperationalSummaryView, type OperationalSummaryView } from '../ser
                 <div class="opsum-bar-red" [style.width.%]="100 - card.onMetaPct"></div>
               </div>
               <div class="opsum-kpi-counts">
-                <span class="c-hit">{{ card.onMetaCount }} {{ card.onMetaCount === 1 ? 'equipe' : 'equipes' }} na meta</span>
-                <span class="c-miss" *ngIf="card.offMetaCount > 0">{{ card.offMetaCount }} fora</span>
+                <span class="c-hit" *ngIf="card.onMetaCount > 0">{{ card.onMetaCount }} {{ card.onMetaCount === 1 ? 'equipe' : 'equipes' }} na meta</span>
+                <span class="c-miss" *ngIf="card.offMetaCount > 0" [style.margin-left]="card.onMetaCount === 0 ? 'auto' : null">
+                  {{ card.offMetaCount }} {{ card.offMetaCount === 1 ? 'equipe' : 'equipes' }} fora da meta
+                </span>
               </div>
             </div>
 

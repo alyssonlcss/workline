@@ -54,8 +54,17 @@ function buildKpiSummaryCard(card: OperationalSummaryKpiCard, cardW: number): an
       { ...buildSplitBarCanvas(card.onMetaPct, innerW, 4), margin: [0, 0, 0, 2] },
       {
         columns: [
-          { text: `${card.onMetaCount} ${card.onMetaCount === 1 ? 'equipe' : 'equipes'} na meta`, bold: true, fontSize: 5.8, color: '#1d4ed8', width: '*' },
-          { text: card.offMetaCount > 0 ? `${card.offMetaCount} fora` : '', bold: true, fontSize: 5.8, color: '#be123c', alignment: 'right' as const, width: 'auto' },
+          { text: card.onMetaCount > 0 ? `${card.onMetaCount} ${card.onMetaCount === 1 ? 'equipe' : 'equipes'} na meta` : '', bold: true, fontSize: 5.8, color: '#1d4ed8', width: '*' },
+          {
+            text: card.offMetaCount > 0
+              ? `${card.offMetaCount} ${card.offMetaCount === 1 ? 'equipe' : 'equipes'} fora da meta`
+              : '',
+            bold: true,
+            fontSize: 5.8,
+            color: '#be123c',
+            alignment: 'right' as const,
+            width: 'auto',
+          },
         ],
         margin: [0, 0, 0, 3],
       },
