@@ -304,9 +304,9 @@ import {
       border-right: 0 solid transparent;
       border-bottom: 0 solid transparent;
       border-top-left-radius: 10px;
-      clip-path: polygon(0 0, 85% 0, 10% 3.5px, 3.5px 10%, 0 85%);
-      -webkit-mask-image: radial-gradient(ellipse 80% 85% at 0% 0%, #000 0%, rgba(0, 0, 0, 0.45) 40%, transparent 78%);
-      mask-image: radial-gradient(ellipse 80% 85% at 0% 0%, #000 0%, rgba(0, 0, 0, 0.45) 40%, transparent 78%);
+      clip-path: polygon(0 0, 100% 0, 14% 3.5px, 3.5px 14%, 0 100%);
+      -webkit-mask-image: radial-gradient(ellipse 115% 115% at 0% 0%, #000 0%, rgba(0, 0, 0, 0.72) 52%, rgba(0, 0, 0, 0.22) 82%, transparent 100%);
+      mask-image: radial-gradient(ellipse 115% 115% at 0% 0%, #000 0%, rgba(0, 0, 0, 0.72) 52%, rgba(0, 0, 0, 0.22) 82%, transparent 100%);
       pointer-events: none;
     }
 
