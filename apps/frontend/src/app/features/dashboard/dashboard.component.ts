@@ -532,7 +532,6 @@ type SavedFilterState = {
                   </div>
 
                   <div style="display: flex; align-items: center; gap: 8px;">
-                    <span style="font-size: 13px; user-select: none; cursor: pointer;" [style.font-weight]="exportFormat() === 'pdf' ? '800' : '500'" [style.color]="exportFormat() === 'pdf' ? '#1e40af' : '#64748b'" (click)="exportFormat.set('pdf'); pendingShareMode.set(null)">PDF</span>
                     <label style="position: relative; display: inline-block; width: 36px; height: 20px; margin: 0; cursor: pointer;">
                       <input type="checkbox" style="opacity: 0; width: 0; height: 0; position: absolute;" id="exportFormatToggle" [checked]="exportFormat() === 'html'" (change)="exportFormat.set(exportFormat() === 'html' ? 'pdf' : 'html'); pendingShareMode.set(null)" />
                       <span style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; transition: .3s; border-radius: 20px;"
@@ -541,7 +540,11 @@ type SavedFilterState = {
                               [style.transform]="exportFormat() === 'html' ? 'translateX(16px)' : 'translateX(0)'"></span>
                       </span>
                     </label>
-                    <label for="exportFormatToggle" style="font-size: 13px; cursor: pointer; user-select: none;" [style.font-weight]="exportFormat() === 'html' ? '800' : '500'" [style.color]="exportFormat() === 'html' ? '#1e40af' : '#64748b'">HTML Interativo</label>
+                    <label for="exportFormatToggle" style="display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; user-select: none;">
+                      <span [style.font-weight]="exportFormat() === 'pdf' ? '800' : '500'" [style.color]="exportFormat() === 'pdf' ? '#2563eb' : '#94a3b8'">PDF</span>
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16l-4-4 4-4"/><path d="M17 8l4 4-4 4"/><path d="M3 12h18"/></svg>
+                      <span [style.font-weight]="exportFormat() === 'html' ? '800' : '500'" [style.color]="exportFormat() === 'html' ? '#2563eb' : '#94a3b8'">HTML</span>
+                    </label>
                   </div>
                 </div>
 

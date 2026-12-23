@@ -342,7 +342,7 @@ export function buildPdfShareSummaryText(
         const idlePct = osDiaMap.get(team.team)?.idleAnalysis?.idlePct
           ?? utilMap.get(team.team)?.idleAnalysis?.idlePct
           ?? 0;
-        const semOsStats = computeDailySemOsStats(utilMap.get(team.team), osDiaMap.get(team.team), team.daysWorked);
+        const semOsStats = computeDailySemOsStats(utilMap.get(team.team), osDiaMap.get(team.team), team.diasTrabalhados);
         const highSemOsCoi = semOsStats.avgMinPerDay > COI_SEM_OS_DAILY_LIMIT_MIN;
         const utilVal = team.kpis?.utilizacao ?? 100;
         const score = team.score ?? ap?.currentScore ?? rw?.score ?? 100;
