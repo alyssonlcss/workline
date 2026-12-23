@@ -294,14 +294,20 @@ import {
       transition: transform 0.12s ease, box-shadow 0.12s ease;
     }
 
+    /* Borda curva nas duas arestas (topo + esquerda) sobrepondo a borda do card e afinando até 0px */
     .asum-kpi::before {
       content: '';
       position: absolute;
-      left: 0;
-      top: 0;
-      bottom: 0;
-      width: 4px;
-      background: linear-gradient(180deg, #94a3b8 0%, rgba(148, 163, 184, 0.22) 100%);
+      inset: -1px;
+      border-top: 3.5px solid #94a3b8;
+      border-left: 3.5px solid #94a3b8;
+      border-right: 0 solid transparent;
+      border-bottom: 0 solid transparent;
+      border-top-left-radius: 10px;
+      clip-path: polygon(0 0, 85% 0, 10% 3.5px, 3.5px 10%, 0 85%);
+      -webkit-mask-image: radial-gradient(ellipse 80% 85% at 0% 0%, #000 0%, rgba(0, 0, 0, 0.45) 40%, transparent 78%);
+      mask-image: radial-gradient(ellipse 80% 85% at 0% 0%, #000 0%, rgba(0, 0, 0, 0.45) 40%, transparent 78%);
+      pointer-events: none;
     }
 
     .asum-kpi:hover {
@@ -311,20 +317,38 @@ import {
 
     .asum-kpi--hit {
       border-color: #bfdbfe;
-      background: linear-gradient(135deg, rgba(37, 99, 235, 0.08), rgba(255, 255, 255, 0.94));
+      background:
+        radial-gradient(
+          ellipse 95% 115% at 0% 0%,
+          rgba(37, 99, 235, 0.24) 0%,
+          rgba(37, 99, 235, 0.11) 28%,
+          rgba(37, 99, 235, 0.03) 62%,
+          rgba(255, 255, 255, 0) 100%
+        ),
+        rgba(255, 255, 255, 0.96);
     }
 
     .asum-kpi--hit::before {
-      background: linear-gradient(180deg, #2563eb 0%, #60a5fa 65%, rgba(37, 99, 235, 0.2) 100%);
+      border-top-color: #2563eb;
+      border-left-color: #2563eb;
     }
 
     .asum-kpi--miss {
       border-color: #fecdd3;
-      background: linear-gradient(135deg, rgba(192, 18, 45, 0.08), rgba(255, 255, 255, 0.94));
+      background:
+        radial-gradient(
+          ellipse 95% 115% at 0% 0%,
+          rgba(192, 18, 45, 0.24) 0%,
+          rgba(192, 18, 45, 0.11) 28%,
+          rgba(192, 18, 45, 0.03) 62%,
+          rgba(255, 255, 255, 0) 100%
+        ),
+        rgba(255, 255, 255, 0.96);
     }
 
     .asum-kpi--miss::before {
-      background: linear-gradient(180deg, #c0122d 0%, #f43f5e 65%, rgba(192, 18, 45, 0.2) 100%);
+      border-top-color: #c0122d;
+      border-left-color: #c0122d;
     }
 
     .asum-kpi--empty {
