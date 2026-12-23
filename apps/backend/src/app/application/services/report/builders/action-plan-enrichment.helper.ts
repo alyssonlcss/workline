@@ -42,7 +42,7 @@ export function classifyGapTier(actual: number, meta: number, direction: 'higher
 
 function computeQuickWinSummary(sc: TeamKpiScorecard | undefined): string | undefined {
   if (!sc) return undefined;
-  const target = sc.targetScore ?? 100;
+  const target = sc.targetScore ?? 85;
   const gapToTarget = round1(Math.max(0, target - sc.score));
 
   const lostItems = KPI_META_LIST
@@ -93,7 +93,7 @@ function computePeerBenchmark(
     peers = allScorecard.filter((o) => o.team !== team);
   }
 
-  const target = sc.targetScore ?? 100;
+  const target = sc.targetScore ?? 85;
   let refPeers = peers.filter((p) => p.score >= target);
   if (refPeers.length === 0) {
     const topCount = Math.max(1, Math.ceil(peers.length * 0.3));

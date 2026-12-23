@@ -322,7 +322,7 @@ function buildSingleActionPlanCard(
     headerCols.push({ svg: rankPill.svg, width: rankPill.width, height: rankPill.height });
   }
   if (plan.currentScore != null) {
-    const scPill = buildPdfPillSvg(`${fmt(plan.currentScore, 1)}/${fmt(plan.targetScore ?? 100, 0)} pts`, '#1d4ed8', '#eff6ff', '#93c5fd', 5.6, 4.5, 10.5);
+    const scPill = buildPdfPillSvg(`${fmt(plan.currentScore, 1)}/${fmt(plan.targetScore ?? 85, 0)} pts`, '#1d4ed8', '#eff6ff', '#93c5fd', 5.6, 4.5, 10.5);
     headerCols.push({ svg: scPill.svg, width: scPill.width, height: scPill.height });
   }
   headerCols.push({ text: '', width: '*' });

@@ -8,7 +8,7 @@ import type {
   TeamKpiScorecard,
   TeamRecurrentWarning,
 } from '../../../core/api/scanner-api.service';
-import type { LastOrderDistanceFn } from './warning-message-formatter.helper';
+import { getScoreStatusEmoji, type LastOrderDistanceFn } from './warning-message-formatter.helper';
 
 export interface ShareSummarySection {
   report: GeneratedReport;
@@ -18,6 +18,7 @@ export interface ShareSummarySection {
 export interface ShareSummaryOptions {
   periodLabel?: string;
   isMultiDay?: boolean;
+  fileFormat?: 'pdf' | 'html';
   getDist?: LastOrderDistanceFn;
 }
 
@@ -44,6 +45,16 @@ const L3 = '   ';
 
 function fmtBr(n: number, dec = 1): string {
   return Number.isFinite(n) ? n.toFixed(dec).replace('.', ',') : '0';
+}
+
+function condenseDiagnosis(raw: string): string {
+  return raw
+    .replace(/\s*Ordens IMP não somam no TaskTime e consomem disponibilidade da equipe\.?/gi, '')
+    .replace(/\s*\(que zeram TaskTime\)/gi, '')
+    .replace(/,\s*que zeram TaskTime\)/gi, ')')
+    .replace(/O restante da jornada foi consumido por\s+/gi, 'Demais tempos: ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
 }
 
 function normalizeOwnerLabel(owner?: string): 'Supervisor / Equipe' | 'Despacho (COI)' | 'Backoffice' {
@@ -86,8 +97,8 @@ function formatImpactedKpis(team: TeamKpiScorecard): string {
 
   if (below.length === 0) return '';
   const shown = below.slice(0, 4).map(({ k, val, lost }) => {
-    const ptsStr = lost > 0.2 ? ` (-${fmtBr(lost)} pts)` : '';
-    return `_${k.label}:_ *${k.fmt(val)}*${ptsStr}`;
+    const ptsStr = lost > 0.2 ? ` (-${fmtBr(lost)})` : '';
+    return `${k.label} *${k.fmt(val)}*${ptsStr}`;
   });
   const extra = below.length > 4 ? ` (+${below.length - 4})` : '';
   return shown.join(' · ') + extra;
@@ -131,23 +142,24 @@ function buildTeamAttentionBlock(
   const score = team.score ?? actionPlan?.currentScore ?? rw?.score ?? 0;
   const lostTotal = rw?.pointsLostTotal ?? actionPlan?.potentialGainPts ?? Math.max(0, targetScore - score);
 
-  const sevEmoji = score < 65 || rw?.severity === 'critico'
-    ? '🔴'
-    : (score < 85 || rw?.severity === 'alto' || idlePct >= 15) ? '🟠' : '🟡';
+  const sevEmoji = getScoreStatusEmoji(score, targetScore);
 
   const metaChips: string[] = [];
-  if (lostTotal > 0.2) metaChips.push(`-${fmtBr(lostTotal)} pts`);
   if (team.kpisBelowMeta > 0) metaChips.push(`${team.kpisBelowMeta}/${team.totalKpis ?? 9} KPIs abaixo`);
   if (idlePct >= 15) metaChips.push(`Ociosidade ${fmtBr(idlePct)}%`);
   const trendLabel = actionPlan?.trendLabel ?? rw?.trendLabel;
   if (trendLabel) metaChips.push(trendLabel);
 
+  const lostTag = lostTotal > 0.2 ? ` (-${fmtBr(lostTotal)} pts)` : '';
   const lines: string[] = [];
-  lines.push(`${sevEmoji} *${team.team}* — Score *${fmtBr(score)} / ${targetScore} pts*${metaChips.length ? ` (${metaChips.join(' | ')})` : ''}`);
+  lines.push(`${sevEmoji} *${team.team}* · Score *${fmtBr(score)} / ${targetScore} pts*${lostTag}`);
+  if (metaChips.length > 0) {
+    lines.push(`${L3}_${metaChips.join(' · ')}_`);
+  }
 
   const kpisStr = formatImpactedKpis(team);
   if (kpisStr) {
-    lines.push(`${L3}📉 *KPIs abaixo:* ${kpisStr}`);
+    lines.push(`${L3}📉 *KPIs:* ${kpisStr}`);
   }
 
   // Top 2 gargalos priorizados do Plano de Ação (inteligência por impacto em pontos + dono)
@@ -162,9 +174,9 @@ function buildTeamAttentionBlock(
       owners.add(owner);
       const ptsTag = item.pointsLost > 0 ? ` (-${fmtBr(item.pointsLost)} pts)` : '';
       const recTag = item.recurrence ? ` · ${item.recurrence}` : '';
-      lines.push(`${L3}🎯 *${item.title}*${ptsTag} [${owner}]${recTag}`);
+      lines.push(`${L3}🎯 *${item.title}*${ptsTag} · [${owner}]${recTag}`);
       if (item.diagnosis) {
-        lines.push(`${L3}   ↳ _Diagnóstico:_ ${item.diagnosis}`);
+        lines.push(`${L3}   ↳ ${condenseDiagnosis(item.diagnosis)}`);
       }
     }
   } else if (rw && rw.desvios?.length > 0) {
@@ -177,10 +189,10 @@ function buildTeamAttentionBlock(
       owners.add(owner);
       const ptsTag = d.pointsLost && d.pointsLost > 0 ? ` (-${fmtBr(d.pointsLost)} pts)` : '';
       const detail = d.detailTag ? d.detailTag : `${d.count}x (méd. ${d.avgMin}m)`;
-      lines.push(`${L3}⚠️ *${d.name}:* ${detail}${ptsTag} [${owner}]`);
+      lines.push(`${L3}⚠️ *${d.name}:* ${detail}${ptsTag} · [${owner}]`);
       const distNote = d.name === 'Retorno a Base' ? summarizeRetornoDistance(rw, getDist) : null;
       const cause = [d.probableCause, distNote].filter(Boolean).join(' + ');
-      if (cause) lines.push(`${L3}   ↳ _Causa provável:_ ${cause}`);
+      if (cause) lines.push(`${L3}   ↳ ${cause}`);
     }
   } else {
     const fallback = formatFallbackRawDeviations(utilAnalysis, osDiaAnalysis);
@@ -189,7 +201,7 @@ function buildTeamAttentionBlock(
 
   // Alerta de improdutividade excessiva (se não coberto explicitamente no topo)
   if (impWarning && impWarning.pctImp >= 0.10) {
-    const wasteStr = impWarning.wastedMinPerDay ? ` · -${impWarning.wastedMinPerDay}m/dia na jornada` : '';
+    const wasteStr = impWarning.wastedMinPerDay ? ` · -${impWarning.wastedMinPerDay}m/dia` : '';
     const originStr = impWarning.originLabel ? ` · ${impWarning.originLabel}` : '';
     lines.push(`${L3}⏳ *Improdutivas:* ${fmtBr(impWarning.pctImp * 100)}% (${impWarning.impOrders}/${impWarning.totalOrders} OS)${wasteStr}${originStr}`);
   }
@@ -201,7 +213,7 @@ function buildTeamAttentionBlock(
 
   const directAction = actionPlan?.quickWinSummary || topPlanItems[0]?.action || rw?.directAction || impWarning?.directAction;
   if (directAction) {
-    lines.push(`${L3}➡️ *Ação prioritária:* ${directAction}`);
+    lines.push(`${L3}➡️ *Ação:* ${directAction}`);
   }
 
   return { lines, owners };
@@ -215,11 +227,12 @@ export function buildPdfShareSummaryText(
   sections: ShareSummarySection[],
   options: ShareSummaryOptions = {},
 ): string {
+  const attachmentLabel = options.fileFormat === 'html' ? 'relatório HTML interativo em anexo' : 'PDF em anexo';
   const periodInfo = options.periodLabel ? `📅 *Período:* ${options.periodLabel}\n` : '';
   const header =
     `📊 *Resumo Analítico Operacional*\n` +
     `${periodInfo}` +
-    `Segue o panorama executivo e os principais gargalos priorizados por impacto no Score. O detalhamento completo por equipe e evidências está no PDF em anexo.\n\n`;
+    `Panorama executivo com os principais gargalos priorizados por impacto no Score. O detalhamento completo por equipe e evidências está no ${attachmentLabel}.\n\n`;
 
   const bodyParts: string[] = [];
   let totalAttentionTeams = 0;
@@ -274,26 +287,28 @@ export function buildPdfShareSummaryText(
       .sort((a, b) => b.teamsBelowMeta - a.teamsBelowMeta)
       .slice(0, 3);
 
-    let baseText = `📍 *Base ${s.title}*\n`;
+    const divider = '━━━━━━━━━━━━━━━━━━━━';
+    let baseText = `${divider}\n📍 *Base ${s.title}*\n`;
     if (scorecard.length > 0) {
-      baseText += `📈 Score médio: *${fmtBr(avgScore)} pts* | ${scorecard.length} equipe(s) avaliada(s) (${criticalCount} crítica(s) <65 · ${belowMetaCount} abaixo de 85)\n`;
+      baseText += `📈 Score médio: *${fmtBr(avgScore)} pts* · ${scorecard.length} equipe(s) (${criticalCount} crítica(s) <65 · ${belowMetaCount} abaixo de 85)\n`;
     }
     if (kpiAlerts.length > 0) {
       const kpiList = kpiAlerts.map((a) => `${a.kpi} (${a.teamsBelowMeta})`).join(' · ');
-      baseText += `📌 Principais KPIs em alerta: ${kpiList}\n`;
+      baseText += `📌 KPIs em alerta: ${kpiList}\n`;
     }
 
     if (scoredCandidates.length === 0) {
-      baseText += `✅ Nenhuma equipe em faixa crítica ou atenção prioritária neste período.\n`;
+      baseText += `\n✅ Nenhuma equipe em faixa crítica ou atenção prioritária neste período.\n`;
       bodyParts.push(baseText.trimEnd());
       continue;
     }
 
     totalAttentionTeams += scoredCandidates.length;
     const topTeams = scoredCandidates.slice(0, 3);
-    baseText += `⚠️ *Prioridades de Atenção (Top ${topTeams.length}${scoredCandidates.length > 3 ? ` de ${scoredCandidates.length}` : ''}):*\n`;
+    baseText += `\n⚠️ *Prioridades de Atenção (Top ${topTeams.length}${scoredCandidates.length > 3 ? ` de ${scoredCandidates.length}` : ''}):*\n\n`;
 
     const ownerCounts = new Map<string, number>();
+    const teamBlocks: string[] = [];
     for (const c of topTeams) {
       const { lines, owners } = buildTeamAttentionBlock(
         c.team,
@@ -306,14 +321,15 @@ export function buildPdfShareSummaryText(
         options.getDist,
       );
       for (const o of owners) ownerCounts.set(o, (ownerCounts.get(o) ?? 0) + 1);
-      baseText += `${lines.join('\n')}\n`;
+      teamBlocks.push(lines.join('\n'));
     }
+    baseText += `${teamBlocks.join('\n\n')}\n`;
 
     if (ownerCounts.size > 1 || ownerCounts.has('Despacho (COI)') || ownerCounts.has('Backoffice')) {
       const ownerSummary = Array.from(ownerCounts.entries())
         .map(([owner, count]) => `${owner} (${count})`)
         .join(' · ');
-      baseText += `🧭 _Frentes envolvidas:_ ${ownerSummary}\n`;
+      baseText += `\n🧭 _Frentes envolvidas:_ ${ownerSummary}\n`;
     }
 
     bodyParts.push(baseText.trimEnd());
@@ -324,7 +340,7 @@ export function buildPdfShareSummaryText(
   }
 
   const footer = totalAttentionTeams > 0
-    ? `\n\n_Obs.: Gargalos marcados com [Despacho (COI)] ou [Backoffice] indicam atuação conjunta fora da equipe de campo; valide os detalhes no PDF anexo antes da tratativa._`
+    ? `\n\n_Obs.: Gargalos com [Despacho (COI)] ou [Backoffice] indicam atuação conjunta fora da equipe de campo; valide os detalhes no ${attachmentLabel} antes da tratativa._`
     : '';
 
   return `${header}${bodyParts.join('\n\n')}${footer}`.trim();

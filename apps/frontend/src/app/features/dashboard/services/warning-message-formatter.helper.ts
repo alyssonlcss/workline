@@ -10,6 +10,14 @@ function fmtBr(n: number, dec = 1): string {
 
 export type LastOrderDistanceFn = (team: string, nrOrdem: string) => { km: number; estMin: number } | null;
 
+/** Bolinha de status padronizada conforme a meta oficial do Score (85 pts; Azul = Na Meta). */
+export function getScoreStatusEmoji(score: number, targetScore = 85): string {
+  if (score >= targetScore) return '🔵';
+  if (score >= targetScore - 5) return '🟡';
+  if (score >= 65) return '🟠';
+  return '🔴';
+}
+
 function summarizeLastOrdersDistance(rw: TeamRecurrentWarning, getDist?: LastOrderDistanceFn): string | null {
   if (!getDist || !rw.highRetornoLastOrders?.length) return null;
   const samples = rw.highRetornoLastOrders
@@ -38,10 +46,11 @@ export function formatRecurrentDesvioLines(rw: TeamRecurrentWarning, getDist?: L
 
   const lines: string[] = [];
   if (rw.score != null) {
-    const sevEmoji = rw.severity === 'critico' ? '🔴' : rw.severity === 'alto' ? '🟠' : '🟢';
+    const target = rw.targetScore ?? 85;
+    const sevEmoji = getScoreStatusEmoji(rw.score, target);
     const trendTxt = rw.trendLabel ? ` | ${rw.trendLabel}` : '';
     const lostTxt = rw.pointsLostTotal && rw.pointsLostTotal > 0 ? ` (-${fmtBr(rw.pointsLostTotal)} pts)` : '';
-    lines.push(`${L3}${sevEmoji} Score: *${fmtBr(rw.score)} / ${rw.targetScore ?? 85} pts*${lostTxt}${trendTxt}`);
+    lines.push(`${L3}${sevEmoji} Score: *${fmtBr(rw.score)} / ${target} pts*${lostTxt}${trendTxt}`);
   }
 
   for (const d of top3) {

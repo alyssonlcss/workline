@@ -59,7 +59,8 @@ export const KPI_THRESHOLDS: KpiThreshold[] = [
   { kpi: 'Retorno Base',   direction: 'lower-is-better',  worst: 50,  meta: 40,  metaScore: 5,  best: 35,  maxScore: 7.5   },
 ];
 
-export const SCORECARD_TARGET_POINTS = KPI_THRESHOLDS.reduce((s, t) => s + t.metaScore, 0); // 100
+/** Meta oficial do Scorecard de Produtividade (85 pts; soma dos 9 KPIs na meta = 100 pts; teto máximo = 129,65 pts). */
+export const SCORECARD_TARGET_POINTS = 85;
 export const SCORECARD_MAX_POINTS = Math.round(KPI_THRESHOLDS.reduce((s, t) => s + t.maxScore, 0) * 100) / 100; // 129.65
 
 /** Column config for computing per-day KPI averages from the desloc (Tab_Completa) CSV. */

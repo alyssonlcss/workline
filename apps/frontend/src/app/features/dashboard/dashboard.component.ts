@@ -1570,7 +1570,7 @@ type SavedFilterState = {
                     <div class="rpt-action-title-row">
                       <h3 class="rpt-action-team">{{ plan.team }}</h3>
                       <span class="rpt-action-rank" *ngIf="plan.rankPosition">#{{ plan.rankPosition }}{{ plan.totalTeams ? '/' + plan.totalTeams : '' }}</span>
-                      <span class="rpt-action-score" *ngIf="plan.currentScore != null">{{ plan.currentScore | number:'1.1-1' }} / {{ plan.targetScore ?? 100 }} pts</span>
+                      <span class="rpt-action-score" *ngIf="plan.currentScore != null">{{ plan.currentScore | number:'1.1-1' }} / {{ plan.targetScore ?? 85 }} pts</span>
                       <span class="rpt-action-gain" *ngIf="plan.potentialGainPts && plan.potentialGainPts > 0">+{{ plan.potentialGainPts | number:'1.1-1' }} pts recuperáveis</span>
                     </div>
                     <div class="rpt-action-focus" *ngIf="plan.primaryBottleneck"><app-ui-icon name="target" [size]="13" /> Foco nº 1: <strong>{{ plan.primaryBottleneck }}</strong><span class="rpt-badge" *ngIf="plan.trendLabel" [class.rpt-badge--good]="plan.trendStatus === 'improving'" [class.rpt-badge--danger]="plan.trendStatus === 'worsening'" style="margin-left:6px"><app-ui-icon [name]="plan.trendStatus === 'improving' ? 'trending-up' : 'trending-down'" [size]="12" /> {{ cleanTrendLabel(plan.trendLabel) }}</span></div>
@@ -6070,7 +6070,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     return buildPdfShareSummaryText(sections, {
       periodLabel: this.periodRangeLabel(),
       isMultiDay: (this.buildReportFiltersPayload().dates?.length ?? 1) > 1,
-      getDist,
+      fileFormat: this.exportFormat(), getDist,
     });
   }
 
