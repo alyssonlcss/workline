@@ -111,9 +111,9 @@ export const HTML_EXPORT_CSS = `
   .hl-min { font-weight: 800; color: #b91c3a; }
 
   /* Slim Connected Timeline */
-  .tl-wrap { margin: 4px 0 6px; padding: 2px 2px 38px; overflow-x: auto; overflow-y: hidden; }
-  .tl-bar { display: flex; width: 100%; align-items: flex-end; }
-  .tl-seg { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 82px; }
+  .tl-wrap { margin: 4px 0 6px; padding: 2px 2px 38px; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
+  .tl-bar { display: flex; width: 100%; min-width: max-content; align-items: flex-end; }
+  .tl-seg { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 82px; flex-shrink: 0; }
   .tl-top { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px; padding: 0 6px; white-space: nowrap; font-size: 0.7rem; font-weight: 700; }
   .tl-dur { font-size: 0.64rem; font-weight: 800; padding: 1px 6px; border-radius: 999px; }
   .tl-track { position: relative; height: 8px; width: 100%; }
@@ -159,9 +159,44 @@ export const HTML_EXPORT_CSS = `
   .toc a.aux.active .toc-dot { background: #334155; }
   .toc-tip { position: absolute; right: calc(100% + 10px); top: 50%; transform: translateY(-50%); background: #1e40af; color: #fff; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 7px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.15s; }
   .toc a.aux .toc-tip { background: #334155; }
+  .wl-card, .team-block, .ev-item, .ap-item { min-width: 0; }
   .toc a.active .toc-tip, .toc a:hover .toc-tip { opacity: 1; }
-  @media (max-width: 960px) { .opsum-body { grid-template-columns: 1fr; } .opsum-grid { grid-template-columns: repeat(2, 1fr); } .toc { display: none; } }
-  @media (max-width: 640px) { body { padding: 12px; } .opsum-grid { grid-template-columns: 1fr; } .ap-grid { grid-template-columns: 1fr; } }
+  @media (max-width: 960px) {
+    body { padding: 14px 14px 72px; overflow-x: clip; }
+    .opsum-body { grid-template-columns: 1fr; }
+    .opsum-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .sc-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .sc-table th:first-child, .sc-table td:first-child { position: sticky; left: 0; z-index: 4; background: inherit; box-shadow: 2px 0 6px rgba(15,23,42,0.06); }
+    .sc-table th:first-child { z-index: 12; background: #f8fafc; }
+    /* Barra inferior horizontal inteligente no smartphone/tablet */
+    .toc {
+      position: fixed; left: 10px; right: 10px; bottom: 10px; top: auto; transform: none;
+      flex-direction: row; align-items: center; justify-content: flex-start; gap: 5px;
+      padding: 6px 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none;
+      background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px);
+      border: 1px solid #cbd5e1; border-radius: 999px; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.16);
+    }
+    .toc::-webkit-scrollbar { display: none; }
+    .toc a { padding: 0; flex-shrink: 0; }
+    .toc-dot { display: none; }
+    .toc-tip {
+      position: static; transform: none; opacity: 1; pointer-events: auto;
+      background: #f1f5f9; color: #334155; font-size: 11px; padding: 4px 10px; border-radius: 999px;
+    }
+    .toc a.active .toc-tip { background: #1e40af; color: #ffffff; }
+    .toc a.aux.active .toc-tip { background: #334155; color: #ffffff; }
+  }
+  @media (max-width: 640px) {
+    body { padding: 10px 10px 72px; }
+    .wl-hero { padding: 14px; }
+    .wl-hero-title { font-size: 1.05rem; }
+    .wl-card { padding: 13px 12px; border-radius: 12px; }
+    .opsum-grid { grid-template-columns: 1fr; }
+    .bar-row { grid-template-columns: 16px 82px 1fr 48px; gap: 5px; font-size: 0.7rem; }
+    .ap-grid { grid-template-columns: 1fr; }
+    .btn-more { min-width: 0; width: 100%; max-width: 280px; }
+    .ev-item { padding: 7px 4px 9px 10px; }
+  }
 `;
 
 export const HTML_EXPORT_SCRIPT = `
@@ -184,6 +219,9 @@ export const HTML_EXPORT_SCRIPT = `
       let active = items[0];
       for (const it of items) { if (it.el.getBoundingClientRect().top <= y) active = it; }
       items.forEach(it => it.a.classList.toggle('active', it === active));
+      if (active && window.innerWidth <= 960) {
+        active.a.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      }
     }
     window.addEventListener('scroll', update, { passive: true });
     update();

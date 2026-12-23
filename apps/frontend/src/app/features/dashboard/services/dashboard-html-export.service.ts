@@ -77,14 +77,23 @@ export class DashboardHtmlExportService {
   private renderTimeline(ev: any, hidePartida = false, trimToACaminho = false, startAt?: 'a_caminho' | 'no_local', endAt?: 'despachada' | 'liberada'): string {
     const segs = buildTimelineSegments(ev, hidePartida, trimToACaminho, startAt, endAt);
     if (!segs.length) return '';
+    const grows = segs.map((s) => tlFlexGrow(s.durationMin));
+    const totalGrow = grows.reduce((acc, g) => acc + g, 0) || 1;
+    const spanPx = Math.max(260, segs.length * 95);
     const parts = segs.map((s, idx) => {
       const isLast = idx === segs.length - 1;
       const vis = resolveTimelineSegmentVisual(s, ev, resolveTone(s, ev));
-      const grow = tlFlexGrow(s.durationMin);
+      const grow = grows[idx];
       const dur = s.overrideDuration ?? `${s.durationMin} min`;
       const st = splitTimeDate(s.startTime);
       const et = splitTimeDate(s.endTime);
-      return `<div class="tl-seg" style="flex-grow:${grow}" title="${esc(s.label)}: ${esc(dur)} (${esc(s.startTime)} → ${esc(s.endTime)})">` +
+      const labelMinPx = Math.round(Math.max(82, (s.label.length + dur.length) * 5.8 + 26));
+      const propMinPx = Math.round(76 + (grow / totalGrow) * spanPx);
+      const segMinPx = segs.length > 1 ? Math.max(labelMinPx, propMinPx) : 0;
+      const flexStyle = segs.length > 1
+        ? `flex:${grow.toFixed(2)} 1 0%;min-width:${segMinPx}px`
+        : 'flex:1 1 100%';
+      return `<div class="tl-seg" style="${flexStyle}" title="${esc(s.label)}: ${esc(dur)} (${esc(s.startTime)} → ${esc(s.endTime)})">` +
         `<div class="tl-top" style="color:${vis.textHex}"><span>${esc(s.label)}</span>` +
         `<span class="tl-dur" style="background:${vis.pillBg};color:${vis.textHex}">${esc(dur)}</span>` +
         `${s.subtitle ? `<span style="font-size:.6rem;opacity:.85">${esc(s.subtitle)}</span>` : ''}</div>` +
