@@ -152,17 +152,17 @@ export function appendPdfDateHeaderIfChanged(teamItems: any[], ev: any, state: P
         widths: ['*'],
         body: [[{
           text: [
-            { text: curDateRef, fontSize: 8.5, bold: true, color: isClean ? '#1e3a8a' : darkColor },
-            { text: `   ·   ${cnt} ${cnt === 1 ? 'OS' : 'OSs'}`, fontSize: 7.2, bold: true, color: isClean ? '#1d4ed8' : '#475569' },
+            { text: curDateRef, fontSize: 8.5, bold: true, color: isClean ? '#1e3a8a' : '#9f1239' },
+            { text: `   ·   ${cnt} ${cnt === 1 ? 'OS' : 'OSs'}`, fontSize: 7.2, bold: true, color: isClean ? '#1d4ed8' : '#b91c1c' },
           ],
-          fillColor: isClean ? '#eff6ff' : '#f1f5f9',
+          fillColor: isClean ? '#eff6ff' : '#fff1f2',
           margin: [6, 3, 6, 3],
         }]],
       },
       layout: {
         hLineWidth: () => 0,
         vLineWidth: (i: number) => (i === 0 ? 2.5 : 0),
-        vLineColor: () => (isClean ? '#2563eb' : '#0f172a'),
+        vLineColor: () => (isClean ? '#2563eb' : '#c0122d'),
         paddingLeft: () => 0,
         paddingRight: () => 0,
         paddingTop: () => 0,

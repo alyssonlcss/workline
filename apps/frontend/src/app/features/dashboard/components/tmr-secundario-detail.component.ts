@@ -55,10 +55,10 @@ interface TmrDateGroup {
 
           <div class="tmr-sec-orders" *ngIf="a.flaggedOrders && a.flaggedOrders.length > 0">
             <ng-container *ngFor="let grp of groupOrdersByDate(a.flaggedOrders)">
-              <div class="ev-date-group-header">
+              <div class="ev-date-group-header" [class.ev-date-group-header--clean]="grp.dayTmrMin != null && grp.dayTmrMin <= a.metaTarget">
                 <span class="ev-date-left">
                   <span class="ev-date-label"><app-ui-icon name="calendar" [size]="13" /> {{ grp.dateRef }}</span>
-                  <span class="ev-date-count">{{ grp.dayOrdersCount ?? grp.items.length }} {{ (grp.dayOrdersCount ?? grp.items.length) === 1 ? 'OS' : 'OSs' }}</span>
+                  <span class="ev-date-count" [class.ev-date-count--clean]="grp.dayTmrMin != null && grp.dayTmrMin <= a.metaTarget">{{ grp.dayOrdersCount ?? grp.items.length }} {{ (grp.dayOrdersCount ?? grp.items.length) === 1 ? 'OS' : 'OSs' }}</span>
                 </span>
                 <span class="tmr-day-pill"
                       *ngIf="grp.dayTmrMin != null"
@@ -112,10 +112,10 @@ interface TmrDateGroup {
             </button>
             <div class="tmr-sec-orders" *ngIf="isMarginalExpanded(a.team)">
               <ng-container *ngFor="let grp of groupOrdersByDate(a.marginalOrders)">
-                <div class="ev-date-group-header ev-date-group-header--clean">
+                <div class="ev-date-group-header" [class.ev-date-group-header--clean]="grp.dayTmrMin == null || grp.dayTmrMin <= a.metaTarget">
                   <span class="ev-date-left">
                     <span class="ev-date-label"><app-ui-icon name="calendar" [size]="13" /> {{ grp.dateRef }}</span>
-                    <span class="ev-date-count ev-date-count--clean">{{ grp.dayOrdersCount ?? grp.items.length }} {{ (grp.dayOrdersCount ?? grp.items.length) === 1 ? 'OS' : 'OSs' }}</span>
+                    <span class="ev-date-count" [class.ev-date-count--clean]="grp.dayTmrMin == null || grp.dayTmrMin <= a.metaTarget">{{ grp.dayOrdersCount ?? grp.items.length }} {{ (grp.dayOrdersCount ?? grp.items.length) === 1 ? 'OS' : 'OSs' }}</span>
                   </span>
                   <span class="tmr-day-pill tmr-day-pill--ok" *ngIf="grp.dayTmrMin != null">
                     TMR do dia: {{ grp.dayTmrMin | number:'1.1-1' }}m
@@ -172,12 +172,12 @@ interface TmrDateGroup {
     .tmr-sec-causes-title { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 800; color: #1e293b; }
     .tmr-sec-cause-chip { font-size: 10.5px; font-weight: 600; color: #0f172a; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 999px; padding: 2px 8px; }
     .tmr-sec-orders { display: flex; flex-direction: column; gap: 6px; }
-    .ev-date-group-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 6px 10px; margin-top: 10px; margin-bottom: 2px; border-radius: 8px; background: linear-gradient(90deg, rgba(15, 23, 42, 0.075) 0%, rgba(15, 23, 42, 0.02) 70%, transparent 100%); border-left: 3.5px solid #0f172a; font-variant-numeric: tabular-nums; }
+    .ev-date-group-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 6px 10px; margin-top: 10px; margin-bottom: 2px; border-radius: 8px; background: linear-gradient(90deg, rgba(192, 18, 45, 0.095) 0%, rgba(192, 18, 45, 0.02) 70%, transparent 100%); border-left: 3.5px solid #c0122d; font-variant-numeric: tabular-nums; }
     .ev-date-group-header--clean { margin-top: 4px; background: linear-gradient(90deg, rgba(37, 99, 235, 0.1) 0%, rgba(37, 99, 235, 0.02) 70%, transparent 100%); border-left-color: #2563eb; }
     .ev-date-left { display: inline-flex; align-items: center; gap: 8px; }
-    .ev-date-label { display: inline-flex; align-items: center; gap: 5px; font-size: 0.8rem; font-weight: 800; color: #0f172a; letter-spacing: 0.02em; }
+    .ev-date-label { display: inline-flex; align-items: center; gap: 5px; font-size: 0.8rem; font-weight: 800; color: #9f1239; letter-spacing: 0.02em; }
     .ev-date-group-header--clean .ev-date-label { color: #1e3a8a; }
-    .ev-date-count { display: inline-flex; align-items: center; font-size: 0.68rem; font-weight: 800; color: #334155; background: #ffffff; border: 1px solid rgba(15, 23, 42, 0.16); border-radius: 999px; padding: 1px 8px; }
+    .ev-date-count { display: inline-flex; align-items: center; font-size: 0.68rem; font-weight: 800; color: #9f1239; background: #fff1f2; border: 1px solid rgba(192, 18, 45, 0.28); border-radius: 999px; padding: 1px 8px; }
     .ev-date-count--clean { color: #1e40af; border-color: rgba(37, 99, 235, 0.3); background: #eff6ff; }
     .tmr-day-pill { text-transform: none; letter-spacing: 0; font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; border: 1px solid transparent; }
     .tmr-day-pill--danger { background: #fee2e2; color: #991b1b; border-color: #fecaca; }

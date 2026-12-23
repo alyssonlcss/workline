@@ -111,8 +111,8 @@ import { UiIconComponent } from '../../../shared/components/ui-icon/ui-icon.comp
       margin-top: 10px;
       margin-bottom: 2px;
       border-radius: 8px;
-      background: linear-gradient(90deg, rgba(15, 23, 42, 0.075) 0%, rgba(15, 23, 42, 0.02) 70%, transparent 100%);
-      border-left: 3.5px solid #0f172a;
+      background: linear-gradient(90deg, rgba(192, 18, 45, 0.095) 0%, rgba(192, 18, 45, 0.02) 70%, transparent 100%);
+      border-left: 3.5px solid #c0122d;
       font-variant-numeric: tabular-nums;
     }
 
@@ -128,7 +128,7 @@ import { UiIconComponent } from '../../../shared/components/ui-icon/ui-icon.comp
       gap: 5px;
       font-size: 0.8rem;
       font-weight: 800;
-      color: #0f172a;
+      color: #9f1239;
       letter-spacing: 0.02em;
     }
 
@@ -141,9 +141,9 @@ import { UiIconComponent } from '../../../shared/components/ui-icon/ui-icon.comp
       align-items: center;
       font-size: 0.68rem;
       font-weight: 800;
-      color: #334155;
-      background: #ffffff;
-      border: 1px solid rgba(15, 23, 42, 0.16);
+      color: #9f1239;
+      background: #fff1f2;
+      border: 1px solid rgba(192, 18, 45, 0.28);
       border-radius: 999px;
       padding: 1px 8px;
     }

@@ -3823,40 +3823,12 @@ type SavedFilterState = {
         gap: 6px;
       }
 
-      .osdia-idle-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: 3px 9px;
-        border-radius: 20px;
-        font-size: 0.7rem;
-        font-weight: 600;
-      }
-
-      .osdia-idle-chip--hd {
-        background: rgba(37, 99, 235, 0.1);
-        color: #1e40af;
-      }
-
-      .osdia-idle-chip--prep {
-        background: rgba(234, 179, 8, 0.1);
-        color: #92400e;
-      }
-
-      .osdia-idle-chip--sem {
-        background: rgba(249, 115, 22, 0.1);
-        color: #9a3412;
-      }
-
-      .osdia-idle-chip--idle {
-        background: rgba(234, 179, 8, 0.15);
-        color: #92400e;
-      }
-
-      .osdia-idle-chip--he {
-        background: rgba(168, 85, 247, 0.12);
-        color: #6b21a8;
-      }
+      .osdia-idle-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; font-size: 0.7rem; font-weight: 600; border: 1px solid transparent; }
+      .osdia-idle-chip--hd { background: rgba(37, 99, 235, 0.1); color: #1e40af; border-color: rgba(37, 99, 235, 0.28); }
+      .osdia-idle-chip--prep { background: rgba(234, 179, 8, 0.12); color: #92400e; border-color: rgba(217, 119, 6, 0.3); }
+      .osdia-idle-chip--sem { background: rgba(249, 115, 22, 0.12); color: #9a3412; border-color: rgba(234, 88, 12, 0.3); }
+      .osdia-idle-chip--idle { background: rgba(234, 179, 8, 0.16); color: #92400e; border-color: rgba(217, 119, 6, 0.35); }
+      .osdia-idle-chip--he { background: rgba(168, 85, 247, 0.12); color: #6b21a8; border-color: rgba(147, 51, 234, 0.28); }
 
       /* ── Plano de Ação Inteligente ── */
       .rpt-action-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 14px; }
@@ -3865,20 +3837,20 @@ type SavedFilterState = {
       .rpt-action-head { display: grid; gap: 5px; padding-bottom: 8px; border-bottom: 1px solid rgba(192, 18, 45, 0.14); }
       .rpt-action-title-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
       .rpt-action-team { margin: 0; font-size: 0.94rem; font-weight: 800; color: var(--accent); }
-      .rpt-action-rank { font-size: 0.7rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: rgba(30, 26, 23, 0.07); color: var(--text); }
-      .rpt-action-score { font-size: 0.71rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: rgba(37, 99, 235, 0.1); color: #1d4ed8; }
-      .rpt-action-gain { font-size: 0.7rem; font-weight: 800; padding: 1px 8px; border-radius: 999px; background: #dbeafe; color: #1e40af; margin-left: auto; }
+      .rpt-action-rank { font-size: 0.7rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(15, 23, 42, 0.06); color: var(--text); border: 1px solid rgba(15, 23, 42, 0.16); }
+      .rpt-action-score { font-size: 0.71rem; font-weight: 700; padding: 2px 9px; border-radius: 999px; background: rgba(37, 99, 235, 0.1); color: #1d4ed8; border: 1px solid rgba(37, 99, 235, 0.28); }
+      .rpt-action-gain { font-size: 0.7rem; font-weight: 800; padding: 2px 9px; border-radius: 999px; background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; margin-left: auto; }
       .rpt-action-focus { font-size: 0.74rem; color: var(--muted-strong); }
       .rpt-action-items { display: grid; gap: 8px; }
       .rpt-action-item { padding: 8px 4px 10px 12px; border-radius: 0; background: transparent; border: none; border-bottom: 1px solid rgba(148, 163, 184, 0.22); border-left: 3px solid #d97706; display: grid; gap: 4px; }
       .rpt-action-item--crit { border-left-color: #c0122d; background: transparent; }
       .rpt-action-item-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-      .rpt-action-prio { font-size: 0.68rem; font-weight: 800; padding: 1px 6px; border-radius: 5px; background: rgba(192, 18, 45, 0.12); color: #b91c3a; }
+      .rpt-action-prio { font-size: 0.68rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgba(192, 18, 45, 0.1); color: #b91c3a; border: 1px solid rgba(192, 18, 45, 0.28); }
       .rpt-action-item-title { font-size: 0.77rem; font-weight: 800; color: var(--text); }
-      .rpt-action-owner { font-size: 0.66rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: rgba(234, 88, 12, 0.12); color: #c2410c; border: 1px solid rgba(234, 88, 12, 0.3); }
+      .rpt-action-owner { font-size: 0.66rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(234, 88, 12, 0.12); color: #c2410c; border: 1px solid rgba(234, 88, 12, 0.3); }
       .rpt-action-owner--coi { background: rgba(37, 99, 235, 0.1); color: #1d4ed8; border-color: rgba(37, 99, 235, 0.28); }
       .rpt-action-owner--eng { background: rgba(109, 40, 217, 0.1); color: #6d28d9; border-color: rgba(109, 40, 217, 0.28); }
-      .rpt-action-rec-badge { font-size: 0.65rem; font-weight: 600; color: var(--muted-strong); background: rgba(30, 26, 23, 0.06); padding: 1px 6px; border-radius: 4px; }
+      .rpt-action-rec-badge { font-size: 0.65rem; font-weight: 600; color: var(--muted-strong); background: rgba(15, 23, 42, 0.05); border: 1px solid rgba(15, 23, 42, 0.14); padding: 2px 8px; border-radius: 999px; }
       .rpt-action-pts-lost { font-size: 0.66rem; font-weight: 700; color: #b91c3a; margin-left: auto; }
       .rpt-action-diag { font-size: 0.73rem; color: var(--text); line-height: 1.42; }
       .rpt-action-step { font-size: 0.73rem; color: #1e293b; line-height: 1.42; background: rgba(241, 245, 249, 0.7); padding: 4px 7px; border-radius: 6px; }
@@ -3952,25 +3924,11 @@ type SavedFilterState = {
         color: var(--text);
       }
 
-      .rpt-badge {
-        display: inline-flex;
-        align-items: center;
-        padding: 2px 9px;
-        border-radius: 20px;
-        font-size: 0.72rem;
-        font-weight: 700;
-      }
-
-      .rpt-badge--danger {
-        background: rgba(192, 18, 45, 0.1);
-        color: #b91c3a;
-        border: 1px solid rgba(192, 18, 45, 0.25);
-      }
-
-      .rpt-badge--info { background: rgba(37, 99, 235, 0.1); color: #1d4ed8; border: 1px solid rgba(37, 99, 235, 0.3); font-size: 0.7rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
-      .rpt-badge--warn { background: rgba(234, 88, 12, 0.12); color: #c2410c; border: 1px solid rgba(234, 88, 12, 0.35); font-size: 0.7rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
-
-      .rpt-badge--good { background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; }
+      .rpt-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: 999px; font-size: 0.7rem; font-weight: 700; border: 1px solid transparent; }
+      .rpt-badge--danger { background: rgba(192, 18, 45, 0.1); color: #b91c3a; border-color: rgba(192, 18, 45, 0.28); }
+      .rpt-badge--info { background: rgba(37, 99, 235, 0.1); color: #1d4ed8; border-color: rgba(37, 99, 235, 0.3); }
+      .rpt-badge--warn { background: rgba(234, 88, 12, 0.12); color: #c2410c; border-color: rgba(234, 88, 12, 0.35); }
+      .rpt-badge--good { background: #dbeafe; color: #1e40af; border-color: #93c5fd; }
 
       .rpt-osdia-card-meta {
         display: flex;
@@ -3978,17 +3936,7 @@ type SavedFilterState = {
         gap: 6px;
       }
 
-      .rpt-osdia-chip {
-        display: inline-flex;
-        align-items: center;
-        gap: 4px;
-        padding: 2px 10px;
-        border-radius: 20px;
-        font-size: 0.72rem;
-        background: var(--bg-2);
-        border: 1px solid var(--border);
-        color: var(--muted-strong);
-      }
+      .rpt-osdia-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; border-radius: 999px; font-size: 0.72rem; background: rgba(248, 250, 252, 0.92); border: 1px solid #cbd5e1; color: var(--muted-strong); }
 
       .rpt-osdia-chip strong { color: var(--text); }
 
@@ -4243,18 +4191,19 @@ type SavedFilterState = {
       }
 
       .rpt-osdia-flag {
-        display: inline-block;
+        display: inline-flex;
+        align-items: center;
         background: rgba(192, 18, 45, 0.1);
         color: #b91c3a;
-        border: 1px solid rgba(192, 18, 45, 0.25);
-        border-radius: 4px;
-        font-size: 0.66rem;
+        border: 1px solid rgba(192, 18, 45, 0.28);
+        border-radius: 999px;
+        font-size: 0.67rem;
         font-weight: 700;
-        padding: 1px 5px;
+        padding: 2px 8px;
         margin-right: 3px;
         white-space: nowrap;
       }
-      .rpt-osdia-flag--std { background: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
+      .rpt-osdia-flag--std { background: #f5f3ff; color: #6d28d9; border-color: #c4b5fd; }
       /* ── Empty state ── */
       .rpt-empty {
         display: grid;

@@ -185,24 +185,25 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
       const isNewDate = curDateRef !== lastDateRef;
       if (isNewDate) {
         const dayCount = o.day_orders_count ?? sortedOrders.filter((x) => ((x.date_ref ?? '').trim() || 'Sem data') === curDateRef).length;
+        const hitDayMeta = o.day_tmr_min != null && o.day_tmr_min <= a.metaTarget;
         const dayBadge = o.day_tmr_min != null ? `   ·   TMR do dia: ${fmt(o.day_tmr_min, 1)}m (meta <=${a.metaTarget}m)` : '';
         cardStack.push({
           table: {
             widths: ['*'],
             body: [[{
               text: [
-                { text: curDateRef, fontSize: 8.5, bold: true, color: c.dark },
-                { text: `   ·   ${dayCount} ${dayCount === 1 ? 'OS' : 'OSs'}`, fontSize: 7.2, bold: true, color: '#475569' },
-                ...(dayBadge ? [{ text: dayBadge, fontSize: 7.2, bold: true, color: '#991b1b' }] : []),
+                { text: curDateRef, fontSize: 8.5, bold: true, color: hitDayMeta ? '#1e3a8a' : '#9f1239' },
+                { text: `   ·   ${dayCount} ${dayCount === 1 ? 'OS' : 'OSs'}`, fontSize: 7.2, bold: true, color: hitDayMeta ? '#1d4ed8' : '#b91c1c' },
+                ...(dayBadge ? [{ text: dayBadge, fontSize: 7.2, bold: true, color: hitDayMeta ? '#1e40af' : '#991b1b' }] : []),
               ],
-              fillColor: '#f1f5f9',
+              fillColor: hitDayMeta ? '#eff6ff' : '#fff1f2',
               margin: [6, 3, 6, 3],
             }]],
           },
           layout: {
             hLineWidth: () => 0,
             vLineWidth: (i: number) => (i === 0 ? 2.5 : 0),
-            vLineColor: () => '#0f172a',
+            vLineColor: () => (hitDayMeta ? '#2563eb' : '#c0122d'),
             paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0,
           },
           margin: [0, 6, 0, 3],
