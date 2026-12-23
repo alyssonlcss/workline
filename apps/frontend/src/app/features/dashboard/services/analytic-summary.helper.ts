@@ -6,6 +6,12 @@ import { getKpiVisualMeta } from '../../../shared/utils/kpi-descriptions.util';
 export type AnalyticSummaryScope = 'all' | 'propria' | 'parceira';
 export type ResolveTeamTypeFn = (team: string) => 'propria' | 'parceira' | null | undefined;
 
+export interface AnalyticKpiRankEntry {
+  name: string;
+  value: number;
+  valueLabel: string;
+}
+
 export interface AnalyticKpiSummaryItem {
   index: number;
   kpi: string;
@@ -17,6 +23,11 @@ export interface AnalyticKpiSummaryItem {
   deltaLabel: string;
   hitMeta: boolean | null;
   metaPts?: number;
+  rankKind: 'base' | 'team';
+  onMetaList: AnalyticKpiRankEntry[];
+  onMetaTotal: number;
+  offMetaList: AnalyticKpiRankEntry[];
+  offMetaTotal: number;
 }
 
 export interface AnalyticKpiSummaryData {
@@ -92,12 +103,85 @@ function resolveScopeValue(
   return null;
 }
 
+function resolveOnAndOffMeta(
+  kpi: ReportKpiInsight,
+  scope: AnalyticSummaryScope,
+  selectedBases: string[],
+  selectedTeams: string[],
+  dec: number,
+  unit: string,
+  resolveTeamType?: ResolveTeamTypeFn,
+): {
+  rankKind: 'base' | 'team';
+  onMetaList: AnalyticKpiRankEntry[];
+  onMetaTotal: number;
+  offMetaList: AnalyticKpiRankEntry[];
+  offMetaTotal: number;
+} {
+  const dirUp = kpi.direction === 'higher-is-better';
+  const isBaseFiltered = selectedBases.length > 0 && !selectedBases.includes('All');
+  const isTeamFiltered = selectedTeams.length > 0 && !selectedTeams.includes('All');
+  const isHit = (v: number) => (dirUp ? v >= kpi.metaTarget : v <= kpi.metaTarget);
+
+  const sortBestFirst = (a: { value: number }, b: { value: number }) => (dirUp ? b.value - a.value : a.value - b.value);
+  const sortWorstFirst = (a: { value: number }, b: { value: number }) => (dirUp ? a.value - b.value : b.value - a.value);
+  const toEntry = (x: { name: string; value: number }): AnalyticKpiRankEntry => ({
+    name: x.name,
+    value: x.value,
+    valueLabel: `${fmtNum(x.value, dec)}${unit}`,
+  });
+
+  // Sem filtro de base/equipe: lista TODAS as bases (Na Meta / Fora da Meta)
+  if (!isBaseFiltered && !isTeamFiltered) {
+    const baseEntries = (kpi.dailyTrendByBase ?? [])
+      .filter((e) => {
+        if (e.base === 'Média Global') return false;
+        if (scope === 'all') return e.teamType === 'All';
+        return matchesScopeType(e.teamType, scope);
+      })
+      .map((e) => ({ name: e.base, value: avgTrend(e.trend) }))
+      .filter((x): x is { name: string; value: number } => x.value !== null && Number.isFinite(x.value));
+
+    if (baseEntries.length >= 2) {
+      const onMeta = baseEntries.filter((x) => isHit(x.value)).sort(sortBestFirst).map(toEntry);
+      const offMeta = baseEntries.filter((x) => !isHit(x.value)).sort(sortWorstFirst).map(toEntry);
+      return {
+        rankKind: 'base',
+        onMetaList: onMeta,
+        onMetaTotal: onMeta.length,
+        offMetaList: offMeta,
+        offMetaTotal: offMeta.length,
+      };
+    }
+  }
+
+  // Com filtro de base ou equipe (ou base única): Top 3 equipes Na Meta e Top 3 Fora da Meta
+  const teamEntries = (kpi.scores ?? [])
+    .filter((s) => {
+      if (!Number.isFinite(s.rawValue)) return false;
+      if (scope !== 'all' && resolveTeamType && resolveTeamType(s.team) !== scope) return false;
+      return true;
+    })
+    .map((s) => ({ name: s.team, value: s.rawValue }));
+
+  const onMetaAll = teamEntries.filter((x) => isHit(x.value)).sort(sortBestFirst).map(toEntry);
+  const offMetaAll = teamEntries.filter((x) => !isHit(x.value)).sort(sortWorstFirst).map(toEntry);
+  return {
+    rankKind: 'team',
+    onMetaList: onMetaAll.slice(0, 3),
+    onMetaTotal: onMetaAll.length,
+    offMetaList: offMetaAll.slice(0, 3),
+    offMetaTotal: offMetaAll.length,
+  };
+}
+
 export function buildAnalyticKpiSummary(
   report: GeneratedReport,
   scope: AnalyticSummaryScope = 'all',
   resolveTeamType?: ResolveTeamTypeFn,
 ): AnalyticKpiSummaryData {
   const selectedBases = report.filtersApplied?.bases ?? [];
+  const selectedTeams = report.filtersApplied?.teams ?? [];
   const kpis = report.kpis ?? [];
 
   let hasPropriaData = false;
@@ -131,6 +215,16 @@ export function buildAnalyticKpiSummary(
       }
     }
 
+    const { rankKind, onMetaList, onMetaTotal, offMetaList, offMetaTotal } = resolveOnAndOffMeta(
+      kpi,
+      scope,
+      selectedBases,
+      selectedTeams,
+      dec,
+      unit,
+      resolveTeamType,
+    );
+
     return {
       index,
       kpi: kpi.kpi,
@@ -142,6 +236,11 @@ export function buildAnalyticKpiSummary(
       deltaLabel,
       hitMeta,
       metaPts: visual?.metaPts,
+      rankKind,
+      onMetaList,
+      onMetaTotal,
+      offMetaList,
+      offMetaTotal,
     };
   });
 

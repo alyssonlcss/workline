@@ -323,7 +323,7 @@ export function buildAnalyticSummaryPdfBlock(
       { text: 'Resultado', bold: true, fontSize: 7, color: '#ffffff', fillColor: '#1e293b', alignment: 'center' as const, margin: [4, 3, 4, 3] },
       { text: 'Meta', bold: true, fontSize: 7, color: '#ffffff', fillColor: '#1e293b', alignment: 'center' as const, margin: [4, 3, 4, 3] },
       { text: 'Status', bold: true, fontSize: 7, color: '#ffffff', fillColor: '#1e293b', alignment: 'center' as const, margin: [4, 3, 4, 3] },
-      { text: 'Desvio vs Meta', bold: true, fontSize: 7, color: '#ffffff', fillColor: '#1e293b', margin: [4, 3, 4, 3] },
+      { text: 'Na Meta / Fora da Meta', bold: true, fontSize: 7, color: '#ffffff', fillColor: '#1e293b', margin: [4, 3, 4, 3] },
     ],
   ];
 
@@ -334,12 +334,36 @@ export function buildAnalyticSummaryPdfBlock(
     const rowFill = isHit ? '#eff6ff' : isMiss ? '#fef2f2' : '#f8fafc';
     const statusText = isHit ? 'Na Meta' : isMiss ? 'Fora da Meta' : 'Sem dados';
 
+    const rankLines: any[] = [];
+    if (item.onMetaList.length > 0) {
+      const listTxt = item.onMetaList.map((e) => `${e.name} (${e.valueLabel})`).join(', ');
+      rankLines.push({
+        text: [
+          { text: 'Na Meta: ', bold: true, color: BLUE },
+          { text: listTxt, color: '#0f172a' },
+        ],
+        fontSize: 6.2,
+      });
+    }
+    if (item.offMetaList.length > 0) {
+      const listTxt = item.offMetaList.map((e) => `${e.name} (${e.valueLabel})`).join(', ');
+      rankLines.push({
+        text: [
+          { text: 'Fora: ', bold: true, color: RED },
+          { text: listTxt, color: '#0f172a' },
+        ],
+        fontSize: 6.2,
+      });
+    }
+
     rows.push([
       { text: item.kpi, bold: true, fontSize: 7.2, color: '#0f172a', fillColor: rowFill, margin: [4, 2.5, 4, 2.5] },
       { text: item.valueLabel, bold: true, fontSize: 7.5, color: statusColor, fillColor: rowFill, alignment: 'center' as const, margin: [4, 2.5, 4, 2.5] },
       { text: item.metaLabel, fontSize: 7, color: GRAY, fillColor: rowFill, alignment: 'center' as const, margin: [4, 2.5, 4, 2.5] },
       { text: statusText, bold: true, fontSize: 7, color: statusColor, fillColor: rowFill, alignment: 'center' as const, margin: [4, 2.5, 4, 2.5] },
-      { text: item.deltaLabel, fontSize: 6.8, color: GRAY, fillColor: rowFill, margin: [4, 2.5, 4, 2.5] },
+      rankLines.length > 0
+        ? { stack: rankLines, fillColor: rowFill, margin: [4, 2, 4, 2] }
+        : { text: item.deltaLabel, fontSize: 6.6, color: GRAY, fillColor: rowFill, margin: [4, 2.5, 4, 2.5] },
     ]);
   }
 
@@ -358,7 +382,7 @@ export function buildAnalyticSummaryPdfBlock(
     {
       table: {
         headerRows: 1,
-        widths: ['*', 62, 62, 68, 125],
+        widths: ['*', 58, 58, 60, 150],
         body: rows,
       },
       layout: 'lightHorizontalLines',

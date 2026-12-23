@@ -80,6 +80,24 @@ import {
             <span class="asum-kpi-meta">Meta {{ item.metaLabel }}</span>
           </div>
           <div class="asum-kpi-delta">{{ item.deltaLabel }}</div>
+          <div class="asum-kpi-ranks" *ngIf="item.onMetaList.length > 0 || item.offMetaList.length > 0">
+            <div class="asum-rank-line asum-rank-line--hit" *ngIf="item.onMetaList.length > 0">
+              <span class="asum-rank-label">✓ Na Meta<span class="asum-rank-more" *ngIf="item.onMetaTotal > item.onMetaList.length"> ({{ item.onMetaList.length }}/{{ item.onMetaTotal }})</span>:</span>
+              <span class="asum-rank-items">
+                <ng-container *ngFor="let entry of item.onMetaList; let last = last">
+                  <span class="asum-rank-item">{{ entry.name }} <strong>({{ entry.valueLabel }})</strong></span><ng-container *ngIf="!last">, </ng-container>
+                </ng-container>
+              </span>
+            </div>
+            <div class="asum-rank-line asum-rank-line--miss" *ngIf="item.offMetaList.length > 0">
+              <span class="asum-rank-label">✕ Fora da Meta<span class="asum-rank-more" *ngIf="item.offMetaTotal > item.offMetaList.length"> ({{ item.offMetaList.length }}/{{ item.offMetaTotal }})</span>:</span>
+              <span class="asum-rank-items">
+                <ng-container *ngFor="let entry of item.offMetaList; let last = last">
+                  <span class="asum-rank-item">{{ entry.name }} <strong>({{ entry.valueLabel }})</strong></span><ng-container *ngIf="!last">, </ng-container>
+                </ng-container>
+              </span>
+            </div>
+          </div>
         </button>
       </div>
     </section>
@@ -297,6 +315,45 @@ import {
       font-size: 0.69rem;
       color: var(--muted-strong, #64748b);
     }
+
+    .asum-kpi-ranks {
+      margin-top: 4px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(148, 163, 184, 0.25);
+      display: grid;
+      gap: 4px;
+    }
+
+    .asum-rank-line {
+      font-size: 0.68rem;
+      line-height: 1.35;
+      color: var(--text, #1e293b);
+    }
+
+    .asum-rank-label {
+      font-weight: 800;
+      margin-right: 4px;
+      white-space: nowrap;
+    }
+
+    .asum-rank-more {
+      font-weight: 600;
+      opacity: 0.8;
+    }
+
+    .asum-rank-item {
+      font-weight: 600;
+    }
+
+    .asum-rank-item strong {
+      font-weight: 800;
+    }
+
+    .asum-rank-line--hit .asum-rank-label,
+    .asum-rank-line--hit .asum-rank-item strong { color: #1d4ed8; }
+
+    .asum-rank-line--miss .asum-rank-label,
+    .asum-rank-line--miss .asum-rank-item strong { color: #b91c1c; }
   `],
 })
 export class AnalyticExecutiveSummaryComponent {
