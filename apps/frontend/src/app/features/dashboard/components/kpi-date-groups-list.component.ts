@@ -2,7 +2,7 @@
 // Software proprietário e confidencial. Uso não autorizado é proibido.
 import { CommonModule } from '@angular/common';
 import { Component, EventEmitter, Input, Output, TemplateRef } from '@angular/core';
-import { type KpiDateGroup, splitKpiDateGroups } from '../../../shared/utils/kpi-date-groups.util';
+import { type KpiDateGroup, evaluateDayMetaHit, splitKpiDateGroups } from '../../../shared/utils/kpi-date-groups.util';
 import { getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
 import { UiIconComponent } from '../../../shared/components/ui-icon/ui-icon.component';
 
@@ -13,9 +13,9 @@ import { UiIconComponent } from '../../../shared/components/ui-icon/ui-icon.comp
   template: `
     <!-- Dias com red flags / desvios sempre acima -->
     <ng-container *ngFor="let grp of flaggedGroups; trackBy: trackByDateRef">
-      <div class="ev-date-group-header">
+      <div class="ev-date-group-header" [class.ev-date-group-header--clean]="hitDayMeta(grp)">
         <span class="ev-date-label"><app-ui-icon name="calendar" [size]="13" /> {{ grp.dateRef }}</span>
-        <span class="ev-date-count">{{ totalOrders(grp) }} {{ totalOrders(grp) === 1 ? 'OS' : 'OSs' }}</span>
+        <span class="ev-date-count" [class.ev-date-count--clean]="hitDayMeta(grp)">{{ totalOrders(grp) }} {{ totalOrders(grp) === 1 ? 'OS' : 'OSs' }}</span>
       </div>
       <div class="osdia-ev-item"
            [class.osdia-ev-item--yellow]="evidenceColor(ev) === 'yellow'"
@@ -52,9 +52,9 @@ import { UiIconComponent } from '../../../shared/components/ui-icon/ui-icon.comp
       </button>
       <div class="ev-clean-days-list" *ngIf="cleanBlockExpanded">
         <div class="ev-clean-day-item" *ngFor="let grp of cleanGroups; trackBy: trackByDateRef">
-          <div class="ev-date-group-header ev-date-group-header--clean">
+          <div class="ev-date-group-header" [class.ev-date-group-header--clean]="hitDayMeta(grp)">
             <span class="ev-date-label"><app-ui-icon name="calendar" [size]="13" /> {{ grp.dateRef }}</span>
-            <span class="ev-date-count ev-date-count--clean">{{ totalOrders(grp) }} {{ totalOrders(grp) === 1 ? 'OS' : 'OSs' }}</span>
+            <span class="ev-date-count" [class.ev-date-count--clean]="hitDayMeta(grp)">{{ totalOrders(grp) }} {{ totalOrders(grp) === 1 ? 'OS' : 'OSs' }}</span>
           </div>
           <div class="osdia-ev-item"
                [class.osdia-ev-item--yellow]="evidenceColor(ev) === 'yellow'"
@@ -317,6 +317,10 @@ export class KpiDateGroupsListComponent {
 
   protected totalOrders(grp: KpiDateGroup<any>): number {
     return (grp.visibleItems?.length ?? 0) + (grp.hiddenItems?.length ?? 0);
+  }
+
+  protected hitDayMeta(grp: KpiDateGroup<any>): boolean {
+    return evaluateDayMetaHit(this.kpiKey, [...(grp.visibleItems ?? []), ...(grp.hiddenItems ?? [])]);
   }
 
   protected verMaisGradient(hiddenItems: any[]): string {

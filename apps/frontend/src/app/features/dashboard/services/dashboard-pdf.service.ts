@@ -910,7 +910,7 @@ export class DashboardPdfService {
           }
           const pdfOrders = this.limitOrdersPerDay(analysis.flaggedOrders, analysis.extraFlaggedOrders, kpi.kpi, analysis.team, expandedKeys, osMode);
           if (pdfOrders.length > 0) {
-            const pdfDateState = createPdfDateGroupState(pdfOrders);
+            const pdfDateState = createPdfDateGroupState(pdfOrders, kpi.kpi);
             pdfOrders.forEach((ev: any, evIdx: number, evArr: any[]) => {
               const curDateRef = appendPdfDateHeaderIfChanged(teamItems, ev, pdfDateState, DARK);
               const orderItems: any[] = [];
@@ -991,7 +991,7 @@ export class DashboardPdfService {
           }
           const pdfOrders = this.limitOrdersPerDay(analysis.flaggedOrders, analysis.extraFlaggedOrders, kpi.kpi, analysis.team, expandedKeys, osMode);
           if (pdfOrders.length > 0) {
-            const pdfDateState = createPdfDateGroupState(pdfOrders);
+            const pdfDateState = createPdfDateGroupState(pdfOrders, kpi.kpi);
             pdfOrders.forEach((ev: any, evIdx: number, evArr: any[]) => {
               const curDateRef = appendPdfDateHeaderIfChanged(teamItems, ev, pdfDateState, DARK);
               const orderItems: any[] = [];
@@ -1077,7 +1077,7 @@ export class DashboardPdfService {
           }
           const pdfOrders = this.limitOrdersPerDay(analysis.flaggedOrders, analysis.extraFlaggedOrders, kpi.kpi, analysis.team, expandedKeys, osMode);
           if (pdfOrders.length > 0) {
-            const pdfDateState = createPdfDateGroupState(pdfOrders);
+            const pdfDateState = createPdfDateGroupState(pdfOrders, kpi.kpi);
             pdfOrders.forEach((ev: any, evIdx: number, evArr: any[]) => {
               const curDateRef = appendPdfDateHeaderIfChanged(teamItems, ev, pdfDateState, DARK);
               const orderItems: any[] = [];
@@ -1152,7 +1152,7 @@ export class DashboardPdfService {
           const teamItems: any[] = [chipRow(chips)];
           const pdfOrders = this.limitOrdersPerDay(analysis.flaggedOrders, analysis.extraFlaggedOrders, kpi.kpi, analysis.team, expandedKeys, osMode);
           if (pdfOrders.length > 0) {
-            const pdfDateState = createPdfDateGroupState(pdfOrders);
+            const pdfDateState = createPdfDateGroupState(pdfOrders, kpi.kpi);
             pdfOrders.forEach((ev: any, evIdx: number, evArr: any[]) => {
               const curDateRef = appendPdfDateHeaderIfChanged(teamItems, ev, pdfDateState, DARK);
               const orderItems: any[] = [];

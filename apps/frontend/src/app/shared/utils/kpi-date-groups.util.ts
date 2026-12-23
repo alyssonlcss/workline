@@ -119,26 +119,91 @@ export function buildPdfCleanDaysBanner(cleanDayCount: number): any {
   };
 }
 
+/**
+ * Avalia se a equipe atingiu a meta do KPI naquele dia específico (fonte única para Web e PDF).
+ * - OS Dia: ≥ 4,4 OS no dia (≥ 5 OS)
+ * - Eficiência: (Σ Tempo Padrão / Σ TR) × 100 ≥ 100%
+ * - Utilização: (Σ (TR + TL) / HD Total) × 100 ≥ 85%
+ * - TME IMP: média diária de TME IMP ≤ 20 min
+ */
+export function evaluateDayMetaHit(kpiKey: string | undefined, dayOrders: any[]): boolean {
+  const orders = dayOrders ?? [];
+  if (orders.length === 0) return true;
+  const k = (kpiKey ?? '').toLowerCase();
+
+  if (k.includes('os dia') || k.includes('os/dia')) {
+    return orders.length >= 4.4;
+  }
+  if (k.includes('efici')) {
+    let sumTp = 0;
+    let sumTr = 0;
+    for (const o of orders) {
+      const tp = Number(o?.tempo_padrao_min);
+      const tr = Number(o?.tr_ordem_min);
+      if (Number.isFinite(tp) && tp > 0 && Number.isFinite(tr) && tr > 0) {
+        sumTp += tp;
+        sumTr += tr;
+      }
+    }
+    if (sumTr > 0) return (sumTp / sumTr) * 100 >= 100;
+  }
+  if (k.includes('utiliza')) {
+    let hd = 0;
+    let sumProd = 0;
+    for (const o of orders) {
+      const h = Number(o?.hd_total_min);
+      if (Number.isFinite(h) && h > hd) hd = h;
+      const tr = Number(o?.tr_ordem_min);
+      const tl = Number(o?.tl_ordem_min);
+      if (Number.isFinite(tr) && tr > 0) sumProd += tr;
+      if (Number.isFinite(tl) && tl > 0) sumProd += tl;
+    }
+    if (hd > 0) return (sumProd / hd) * 100 >= 85;
+  }
+  if (k.includes('tme')) {
+    let sum = 0;
+    let count = 0;
+    for (const o of orders) {
+      const v = Number(o?.tme_imp_min ?? o?.tr_ordem_min);
+      if (Number.isFinite(v) && v >= 0) {
+        sum += v;
+        count += 1;
+      }
+    }
+    if (count > 0) return (sum / count) <= 20;
+  }
+  return !orders.some((ev) => getEvidenceColor(ev) !== 'green');
+}
+
 export interface PdfDateGroupState {
   lastDateRef: string;
   cleanBannerShown: boolean;
   cleanDayCount: number;
   countsByDate: Map<string, number>;
+  hitMetaByDate: Map<string, boolean>;
 }
 
-export function createPdfDateGroupState(pdfOrders: any[]): PdfDateGroupState {
+export function createPdfDateGroupState(pdfOrders: any[], kpiKey?: string): PdfDateGroupState {
   const cleanDates = new Set<string>();
   const countsByDate = new Map<string, number>();
+  const ordersByDate = new Map<string, any[]>();
   for (const ev of pdfOrders ?? []) {
     const ref = ev?.date_ref || 'Sem data';
     countsByDate.set(ref, (countsByDate.get(ref) ?? 0) + 1);
+    const arr = ordersByDate.get(ref) ?? [];
+    arr.push(ev);
+    ordersByDate.set(ref, arr);
     if (ev?._isCleanDay) cleanDates.add(ref);
   }
-  return { lastDateRef: '', cleanBannerShown: false, cleanDayCount: cleanDates.size, countsByDate };
+  const hitMetaByDate = new Map<string, boolean>();
+  for (const [ref, arr] of ordersByDate.entries()) {
+    hitMetaByDate.set(ref, evaluateDayMetaHit(kpiKey, arr));
+  }
+  return { lastDateRef: '', cleanBannerShown: false, cleanDayCount: cleanDates.size, countsByDate, hitMetaByDate };
 }
 
 /** Insere cabeçalho de dia (e o banner de dias sem desvios quando aplicável) no array de itens do PDF. */
-export function appendPdfDateHeaderIfChanged(teamItems: any[], ev: any, state: PdfDateGroupState, darkColor: string): string {
+export function appendPdfDateHeaderIfChanged(teamItems: any[], ev: any, state: PdfDateGroupState, _darkColor: string): string {
   const curDateRef = ev?.date_ref || 'Sem data';
   if (curDateRef !== state.lastDateRef) {
     if (ev?._isCleanDay && !state.cleanBannerShown) {
@@ -146,23 +211,23 @@ export function appendPdfDateHeaderIfChanged(teamItems: any[], ev: any, state: P
       state.cleanBannerShown = true;
     }
     const cnt = state.countsByDate.get(curDateRef) ?? 1;
-    const isClean = Boolean(ev?._isCleanDay);
+    const hitDayMeta = state.hitMetaByDate.get(curDateRef) ?? Boolean(ev?._isCleanDay);
     teamItems.push({
       table: {
         widths: ['*'],
         body: [[{
           text: [
-            { text: curDateRef, fontSize: 8.5, bold: true, color: isClean ? '#1e3a8a' : '#9f1239' },
-            { text: `   ·   ${cnt} ${cnt === 1 ? 'OS' : 'OSs'}`, fontSize: 7.2, bold: true, color: isClean ? '#1d4ed8' : '#b91c1c' },
+            { text: curDateRef, fontSize: 8.5, bold: true, color: hitDayMeta ? '#1e3a8a' : '#9f1239' },
+            { text: `   ·   ${cnt} ${cnt === 1 ? 'OS' : 'OSs'}`, fontSize: 7.2, bold: true, color: hitDayMeta ? '#1d4ed8' : '#b91c1c' },
           ],
-          fillColor: isClean ? '#eff6ff' : '#fff1f2',
+          fillColor: hitDayMeta ? '#eff6ff' : '#fff1f2',
           margin: [6, 3, 6, 3],
         }]],
       },
       layout: {
         hLineWidth: () => 0,
         vLineWidth: (i: number) => (i === 0 ? 2.5 : 0),
-        vLineColor: () => (isClean ? '#2563eb' : '#c0122d'),
+        vLineColor: () => (hitDayMeta ? '#2563eb' : '#c0122d'),
         paddingLeft: () => 0,
         paddingRight: () => 0,
         paddingTop: () => 0,
