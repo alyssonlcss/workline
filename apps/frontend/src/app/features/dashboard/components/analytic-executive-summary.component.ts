@@ -363,22 +363,22 @@ import {
     }
 
     .asum-kpi-name {
-      font-size: 0.8rem;
+      font-size: 0.84rem;
       font-weight: 800;
-      color: var(--text, #0f172a);
+      color: #0f172a;
     }
 
     .asum-status {
-      font-size: 0.66rem;
-      font-weight: 700;
-      padding: 2px 7px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 2px 8px;
       border-radius: 999px;
       white-space: nowrap;
     }
 
-    .asum-status--hit { background: #dbeafe; color: #1d4ed8; }
-    .asum-status--miss { background: #fee2e2; color: #b91c1c; }
-    .asum-status--empty { background: #e2e8f0; color: #475569; }
+    .asum-status--hit { background: #dbeafe; color: #1e40af; }
+    .asum-status--miss { background: #fee2e2; color: #991b1b; }
+    .asum-status--empty { background: #e2e8f0; color: #334155; }
 
     .asum-kpi-mid {
       display: flex;
@@ -388,24 +388,25 @@ import {
     }
 
     .asum-kpi-val {
-      font-size: 1.15rem;
-      font-weight: 800;
+      font-size: 1.2rem;
+      font-weight: 900;
       line-height: 1.1;
-      color: var(--text, #0f172a);
+      color: #0f172a;
     }
 
-    .asum-kpi--hit .asum-kpi-val { color: #1d4ed8; }
-    .asum-kpi--miss .asum-kpi-val { color: #c0122d; }
+    .asum-kpi--hit .asum-kpi-val { color: #1e40af; }
+    .asum-kpi--miss .asum-kpi-val { color: #9f1239; }
 
     .asum-kpi-meta {
-      font-size: 0.7rem;
-      font-weight: 700;
-      color: var(--muted-strong, #475569);
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #1e293b;
     }
 
     .asum-kpi-delta {
-      font-size: 0.67rem;
-      color: var(--muted-strong, #64748b);
+      font-size: 0.69rem;
+      font-weight: 700;
+      color: #334155;
       margin-left: auto;
     }
 
@@ -447,16 +448,16 @@ import {
     }
 
     .asum-mini-chip {
-      font-size: 0.64rem;
-      font-weight: 700;
-      padding: 1px 6px;
+      font-size: 0.66rem;
+      font-weight: 800;
+      padding: 2px 7px;
       border-radius: 999px;
       white-space: nowrap;
     }
 
-    .asum-mini-chip--hit { background: rgba(37, 99, 235, 0.12); color: #1d4ed8; }
-    .asum-mini-chip--miss { background: rgba(192, 18, 45, 0.12); color: #b91c1c; }
-    .asum-mini-chip--neutral { background: rgba(100, 116, 139, 0.12); color: #475569; }
+    .asum-mini-chip--hit { background: rgba(37, 99, 235, 0.14); color: #1e40af; }
+    .asum-mini-chip--miss { background: rgba(192, 18, 45, 0.14); color: #9f1239; }
+    .asum-mini-chip--neutral { background: rgba(100, 116, 139, 0.16); color: #1e293b; }
 
     .asum-kpi-ranks {
       margin-top: 4px;
@@ -467,9 +468,9 @@ import {
     }
 
     .asum-rank-line {
-      font-size: 0.68rem;
-      line-height: 1.35;
-      color: var(--text, #1e293b);
+      font-size: 0.7rem;
+      line-height: 1.38;
+      color: #0f172a;
     }
 
     .asum-rank-label {
@@ -479,12 +480,13 @@ import {
     }
 
     .asum-rank-more {
-      font-weight: 600;
-      opacity: 0.8;
+      font-weight: 700;
+      opacity: 0.85;
     }
 
     .asum-rank-item {
-      font-weight: 600;
+      font-weight: 700;
+      color: #0f172a;
     }
 
     .asum-rank-item strong {
@@ -492,10 +494,10 @@ import {
     }
 
     .asum-rank-line--hit .asum-rank-label,
-    .asum-rank-line--hit .asum-rank-item strong { color: #1d4ed8; }
+    .asum-rank-line--hit .asum-rank-item strong { color: #1e40af; }
 
     .asum-rank-line--miss .asum-rank-label,
-    .asum-rank-line--miss .asum-rank-item strong { color: #b91c1c; }
+    .asum-rank-line--miss .asum-rank-item strong { color: #9f1239; }
   `],
 })
 export class AnalyticExecutiveSummaryComponent {
