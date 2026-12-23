@@ -146,10 +146,10 @@ function computeTeamTrend(team: string, kpis: KpiInsight[]): { status: 'improvin
   }
 
   if (improved.length > worsened.length && improved.length > 0) {
-    return { status: 'improving', label: `📈 Em Recuperação (melhora recente em ${improved.slice(0, 2).join(', ')})` };
+    return { status: 'improving', label: `Em Recuperação (melhora recente em ${improved.slice(0, 2).join(', ')})` };
   }
   if (worsened.length > improved.length && worsened.length > 0) {
-    return { status: 'worsening', label: `📉 Em Queda (piora na 2ª metade em ${worsened.slice(0, 2).join(', ')})` };
+    return { status: 'worsening', label: `Em Queda (piora na 2ª metade em ${worsened.slice(0, 2).join(', ')})` };
   }
   return { status: 'stable' };
 }

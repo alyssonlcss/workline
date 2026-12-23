@@ -5,7 +5,7 @@ import { buildTimelineSegments, getEvidenceColor } from '../../shared/utils/time
 import { haversineDistance } from '../../shared/utils/dashboard-presentation.utils';
 import { computeKpiBarWidthPct, computeKpiMetaLinePct, formatKpiValue, getKpiDescription, getKpiVisualMeta } from '../../shared/utils/kpi-descriptions.util';
 import { IncidencePdfFormatter } from './utils/incidence-pdf-formatter.util'; import { buildIncidenceDetailUrl } from '../../shared/utils/incidence-link.util';
-import { TimelineVisualComponent } from '../../shared/components/timeline-visual/timeline-visual.component';
+import { TimelineVisualComponent } from '../../shared/components/timeline-visual/timeline-visual.component'; import { UiIconComponent } from '../../shared/components/ui-icon/ui-icon.component';
 import { AfterViewInit, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import type { Subscription } from 'rxjs';
 import { forkJoin, firstValueFrom } from 'rxjs';
@@ -217,7 +217,7 @@ type SavedFilterState = {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, TocNavComponent, TimelineVisualComponent, DisplayOptionsDropdownComponent, OperationalDisplayOptionsDropdownComponent, TmrSecundarioDetailComponent, KpiDateGroupsListComponent, AnalyticExecutiveSummaryComponent],
+  imports: [CommonModule, TocNavComponent, TimelineVisualComponent, UiIconComponent, DisplayOptionsDropdownComponent, OperationalDisplayOptionsDropdownComponent, TmrSecundarioDetailComponent, KpiDateGroupsListComponent, AnalyticExecutiveSummaryComponent],
   template: `
     <main class="shell">
       <!-- Incidencias Loading Banner -->
@@ -509,7 +509,7 @@ type SavedFilterState = {
 
               <!-- Step 1: choose export type -->
               <ng-container *ngIf="exportModalStep() === 'mode'">
-                <p class="export-modal-desc">Escolha o tipo de exportação. <strong>⬇ Baixar</strong> salva direto na pasta Downloads. <strong>📤 Compartilhar</strong> gera o PDF e abre o painel de compartilhamento do Windows.</p>
+                <p class="export-modal-desc">Escolha o tipo de exportação. <strong><app-ui-icon name="download" [size]="13" /> Baixar</strong> salva direto na pasta Downloads. <strong><app-ui-icon name="share" [size]="13" /> Compartilhar</strong> gera o PDF e abre o painel de compartilhamento do Windows.</p>
 
                 <!-- Loading overlay durante geração via API -->
                 <div class="export-loading-row" *ngIf="exportLoading()">
@@ -534,7 +534,7 @@ type SavedFilterState = {
 
                   <div class="export-option-row">
                     <div class="export-option-info">
-                      <span class="export-option-icon">📄</span>
+                      <span class="export-option-icon"><app-ui-icon name="file-text" [size]="18" /></span>
                       <div class="export-option-body">
                         <span class="export-option-title">Relatório Atual</span>
                         <span class="export-option-sub">PDF com todos os dados do relatório atual.</span>
@@ -542,15 +542,15 @@ type SavedFilterState = {
                     </div>
                     <div class="export-option-actions">
                       <button class="export-action-btn export-action-btn--download" (click)="exportWithMode('current', false)" [disabled]="exportLoading()" title="Baixar PDF">
-                        ⬇ Baixar
+                        <app-ui-icon name="download" [size]="13" /> Baixar
                       </button>
                       <button class="export-action-btn export-action-btn--share"
                         [class.export-action-btn--share-ready]="pendingShareMode() === 'current'"
                         (click)="pendingShareMode() === 'current' ? triggerPendingShare() : shareMode('current')"
                         [disabled]="!!shareModeLoading()" title="Compartilhar via Windows">
-                        <ng-container *ngIf="shareModeLoading() === 'current'">⏳ Preparando...</ng-container>
+                        <ng-container *ngIf="shareModeLoading() === 'current'"><app-ui-icon name="hourglass" [size]="13" /> Preparando...</ng-container>
                         <ng-container *ngIf="shareModeLoading() !== 'current'">
-                          {{ pendingShareMode() === 'current' ? '✔️ Compartilhar Agora' : '📤 Compartilhar' }}
+                          <app-ui-icon [name]="pendingShareMode() === 'current' ? 'check' : 'share'" [size]="13" /> {{ pendingShareMode() === 'current' ? 'Compartilhar Agora' : 'Compartilhar' }}
                         </ng-container>
                       </button>
                     </div>
@@ -558,7 +558,7 @@ type SavedFilterState = {
 
                   <div class="export-option-row">
                     <div class="export-option-info">
-                      <span class="export-option-icon">🏢</span>
+                      <span class="export-option-icon"><app-ui-icon name="building" [size]="18" /></span>
                       <div class="export-option-body">
                         <span class="export-option-title">Relatório Próprias</span>
                         <span class="export-option-sub" *ngIf="availablePropriasBases.length > 0">{{ availablePropriasBases.length }} {{ availablePropriasBases.length === 1 ? 'PDF' : 'PDFs' }} (1 por base) — equipes próprias ({{ availablePropriasBases.join(', ') }}).</span>
@@ -567,15 +567,15 @@ type SavedFilterState = {
                     </div>
                     <div class="export-option-actions">
                       <button class="export-action-btn export-action-btn--download" (click)="exportWithMode('proprias', false)" [disabled]="exportLoading()" title="Baixar PDFs">
-                        ⬇ Baixar
+                        <app-ui-icon name="download" [size]="13" /> Baixar
                       </button>
                       <button class="export-action-btn export-action-btn--share"
                         [class.export-action-btn--share-ready]="pendingShareMode() === 'proprias'"
                         (click)="pendingShareMode() === 'proprias' ? triggerPendingShare() : shareMode('proprias')"
                         [disabled]="!!shareModeLoading()" title="Compartilhar via Windows">
-                        <ng-container *ngIf="shareModeLoading() === 'proprias'">⏳ Preparando...</ng-container>
+                        <ng-container *ngIf="shareModeLoading() === 'proprias'"><app-ui-icon name="hourglass" [size]="13" /> Preparando...</ng-container>
                         <ng-container *ngIf="shareModeLoading() !== 'proprias'">
-                          {{ pendingShareMode() === 'proprias' ? '✔️ Compartilhar Agora' : '📤 Compartilhar' }}
+                          <app-ui-icon [name]="pendingShareMode() === 'proprias' ? 'check' : 'share'" [size]="13" /> {{ pendingShareMode() === 'proprias' ? 'Compartilhar Agora' : 'Compartilhar' }}
                         </ng-container>
                       </button>
                     </div>
@@ -583,7 +583,7 @@ type SavedFilterState = {
 
                   <div class="export-option-row">
                     <div class="export-option-info">
-                      <span class="export-option-icon">🤝</span>
+                      <span class="export-option-icon"><app-ui-icon name="users" [size]="18" /></span>
                       <div class="export-option-body">
                         <span class="export-option-title">Relatório Parceiras</span>
                         <span class="export-option-sub" *ngIf="availableParceirasBases.length > 0">{{ availableParceirasBases.length }} {{ availableParceirasBases.length === 1 ? 'PDF' : 'PDFs' }} (1 por base) — equipes parceiras ({{ availableParceirasBases.join(', ') }}).</span>
@@ -592,15 +592,15 @@ type SavedFilterState = {
                     </div>
                     <div class="export-option-actions">
                       <button class="export-action-btn export-action-btn--download" (click)="exportWithMode('parceiras', false)" [disabled]="exportLoading()" title="Baixar PDFs">
-                        ⬇ Baixar
+                        <app-ui-icon name="download" [size]="13" /> Baixar
                       </button>
                       <button class="export-action-btn export-action-btn--share"
                         [class.export-action-btn--share-ready]="pendingShareMode() === 'parceiras'"
                         (click)="pendingShareMode() === 'parceiras' ? triggerPendingShare() : shareMode('parceiras')"
                         [disabled]="!!shareModeLoading()" title="Compartilhar via Windows">
-                        <ng-container *ngIf="shareModeLoading() === 'parceiras'">⏳ Preparando...</ng-container>
+                        <ng-container *ngIf="shareModeLoading() === 'parceiras'"><app-ui-icon name="hourglass" [size]="13" /> Preparando...</ng-container>
                         <ng-container *ngIf="shareModeLoading() !== 'parceiras'">
-                          {{ pendingShareMode() === 'parceiras' ? '✔️ Compartilhar Agora' : '📤 Compartilhar' }}
+                          <app-ui-icon [name]="pendingShareMode() === 'parceiras' ? 'check' : 'share'" [size]="13" /> {{ pendingShareMode() === 'parceiras' ? 'Compartilhar Agora' : 'Compartilhar' }}
                         </ng-container>
                       </button>
                     </div>
@@ -608,7 +608,7 @@ type SavedFilterState = {
 
                   <div class="export-option-row">
                     <div class="export-option-info">
-                      <span class="export-option-icon">⏱️</span>
+                      <span class="export-option-icon"><app-ui-icon name="clock" [size]="18" /></span>
                       <div class="export-option-body">
                         <span class="export-option-title">Relatório de Despacho</span>
                         <span class="export-option-sub">PDF focado nas maiores incidências e médias de tempo Sem Ordem.</span>
@@ -616,15 +616,15 @@ type SavedFilterState = {
                     </div>
                     <div class="export-option-actions">
                       <button class="export-action-btn export-action-btn--download" (click)="exportWithMode('despacho', false)" [disabled]="exportLoading()" title="Baixar PDF">
-                        ⬇ Baixar
+                        <app-ui-icon name="download" [size]="13" /> Baixar
                       </button>
                       <button class="export-action-btn export-action-btn--share"
                         [class.export-action-btn--share-ready]="pendingShareMode() === 'despacho'"
                         (click)="pendingShareMode() === 'despacho' ? triggerPendingShare() : shareMode('despacho')"
                         [disabled]="!!shareModeLoading()" title="Compartilhar via Windows">
-                        <ng-container *ngIf="shareModeLoading() === 'despacho'">⏳ Preparando...</ng-container>
+                        <ng-container *ngIf="shareModeLoading() === 'despacho'"><app-ui-icon name="hourglass" [size]="13" /> Preparando...</ng-container>
                         <ng-container *ngIf="shareModeLoading() !== 'despacho'">
-                          {{ pendingShareMode() === 'despacho' ? '✔️ Compartilhar Agora' : '📤 Compartilhar' }}
+                          <app-ui-icon [name]="pendingShareMode() === 'despacho' ? 'check' : 'share'" [size]="13" /> {{ pendingShareMode() === 'despacho' ? 'Compartilhar Agora' : 'Compartilhar' }}
                         </ng-container>
                       </button>
                     </div>
@@ -669,7 +669,7 @@ type SavedFilterState = {
                   <div class="warning-type-radio">
                     <div class="warning-type-radio-dot" *ngIf="warningTeamTypeFilter() === 'todas'"></div>
                   </div>
-                  <span class="warning-type-icon">🌐</span>
+                  <span class="warning-type-icon"><app-ui-icon name="globe" [size]="16" /></span>
                   <span class="warning-type-label">Todas</span>
                 </label>
 
@@ -680,7 +680,7 @@ type SavedFilterState = {
                   <div class="warning-type-radio">
                     <div class="warning-type-radio-dot" *ngIf="warningTeamTypeFilter() === 'propria'"></div>
                   </div>
-                  <span class="warning-type-icon">🏢</span>
+                  <span class="warning-type-icon"><app-ui-icon name="building" [size]="16" /></span>
                   <span class="warning-type-label">Próprias</span>
                 </label>
 
@@ -691,7 +691,7 @@ type SavedFilterState = {
                   <div class="warning-type-radio">
                     <div class="warning-type-radio-dot" *ngIf="warningTeamTypeFilter() === 'parceira'"></div>
                   </div>
-                  <span class="warning-type-icon">🤝</span>
+                  <span class="warning-type-icon"><app-ui-icon name="users" [size]="16" /></span>
                   <span class="warning-type-label">Parceiras</span>
                 </label>
               </div>
@@ -701,7 +701,7 @@ type SavedFilterState = {
               <div class="export-modal-options">
                 <div class="export-option-row">
                   <div class="export-option-info">
-                    <span class="export-option-icon">⚠️</span>
+                    <span class="export-option-icon"><app-ui-icon name="alert-triangle" [size]="18" /></span>
                     <div class="export-option-body">
                       <span class="export-option-title">Equipes com desvios recorrentes</span>
                       <span class="export-option-sub">Envia um alerta sobre desvios operacionais reincidentes identificados no relatório.</span>
@@ -716,7 +716,7 @@ type SavedFilterState = {
 
                 <div class="export-option-row">
                   <div class="export-option-info">
-                    <span class="export-option-icon">🛑</span>
+                    <span class="export-option-icon"><app-ui-icon name="octagon" [size]="18" /></span>
                     <div class="export-option-body">
                       <span class="export-option-title">Equipes com excesso de OS Improdutivas</span>
                       <span class="export-option-sub">Envia um alerta sobre equipes com mais de 5% de improdutivas.</span>
@@ -778,13 +778,13 @@ type SavedFilterState = {
                   <span class="exec-badges-label">ALERTAS</span>
                   <div class="exec-badges">
                     <div class="exec-badge exec-badge--yellow" *ngIf="es.idleHighlight">
-                      <span>⏳</span><span>{{ es.idleHighlight }}</span>
+                      <app-ui-icon name="hourglass" [size]="13" /><span>{{ es.idleHighlight }}</span>
                     </div>
                     <div class="exec-badge exec-badge--red" *ngIf="es.retornoBaseAlertCount > 0">
-                      <span>⚠</span><span>{{ es.retornoBaseAlertCount }} eq. Retorno Base > meta</span>
+                      <app-ui-icon name="alert-triangle" [size]="13" /><span>{{ es.retornoBaseAlertCount }} eq. Retorno Base > meta</span>
                     </div>
                     <div class="exec-badge exec-badge--red" *ngIf="es.tmeImpAlertCount > 0">
-                      <span>⚠</span><span>{{ es.tmeImpAlertCount }} eq. TME IMP > meta</span>
+                      <app-ui-icon name="alert-triangle" [size]="13" /><span>{{ es.tmeImpAlertCount }} eq. TME IMP > meta</span>
                     </div>
                   </div>
                 </div>
@@ -848,13 +848,13 @@ type SavedFilterState = {
                 </div>
                 <!-- TaskTime drill-down: composição da jornada (HD Total) -->
                 <ng-container *ngIf="kpi.kpi === 'TaskTime' && kpi.taskTimeAnalysis && kpi.taskTimeAnalysis.length > 0">
-                  <div class="kpi-osdia-drill-head">🔍 Composição da Jornada (HD Total) — Equipes Abaixo da Meta (50%)</div>
+                  <div class="kpi-osdia-drill-head"><app-ui-icon name="search" [size]="14" /> Composição da Jornada (HD Total) — Equipes Abaixo da Meta (50%)</div>
                   <div class="tt-comp-grid">
                     <div class="tt-comp-card" *ngFor="let a of kpi.taskTimeAnalysis">
                       <div class="tt-comp-head">
                         <span class="rpt-osdia-team">{{ a.team }}</span>
                         <span class="rpt-badge rpt-badge--danger">TaskTime {{ a.taskTimePct | number:'1.1-1' }}% (-{{ a.gap | number:'1.1-1' }} pp)</span>
-                        <span class="rpt-badge rpt-badge--info">📅 {{ a.workedDays }} {{ a.workedDays === 1 ? 'dia trabalhado' : 'dias trabalhados' }}</span>
+                        <span class="rpt-badge rpt-badge--info"><app-ui-icon name="calendar" [size]="12" /> {{ a.workedDays }} {{ a.workedDays === 1 ? 'dia trabalhado' : 'dias trabalhados' }}</span>
                         <span class="tt-comp-meta">HD méd: {{ a.hdAvgMin }} min/dia · OS: {{ a.prodOrders }} prod / {{ a.impOrders }} IMP</span>
                       </div>
                       <div class="tt-bar-wrap" title="Linha preta = Meta 50% de Reparo Produtivo">
@@ -871,7 +871,7 @@ type SavedFilterState = {
                         <span class="tt-leg tt-leg--idle">● Ociosidade: <b>{{ a.idleAvgMin }} min</b> ({{ a.idlePct | number:'1.1-1' }}%)</span>
                       </div>
                       <div class="tt-idle-causes" *ngIf="a.idleBreakdown && a.idleBreakdown.length > 0">
-                        <span class="tt-idle-title">⏱ Causas da Ociosidade ({{ a.idleAvgMin }} min/dia = 100%):</span>
+                        <span class="tt-idle-title"><app-ui-icon name="clock" [size]="13" /> Causas da Ociosidade ({{ a.idleAvgMin }} min/dia = 100%):</span>
                         <span class="tt-idle-chip" *ngFor="let c of a.idleBreakdown"><strong>{{ c.label }}:</strong> {{ c.pctOfIdle | number:'1.1-1' }}% ({{ c.minPerDay }} min/dia)</span>
                       </div>
                       <p class="tt-note">Faltam <strong>+{{ a.hdAvgMin * 0.5 - a.trProdAvgMin > 0 ? (a.hdAvgMin * 0.5 - a.trProdAvgMin | number:'1.0-0') : 0 }} min/dia</strong> em reparo produtivo para atingir 50%<ng-container *ngIf="a.topImpCauses.length > 0"> · Principais IMP: <span *ngFor="let c of a.topImpCauses; let last = last">{{ c.causa }} ({{ c.count }}x){{ last ? '' : ', ' }}</span></ng-container>.</p>
@@ -882,7 +882,7 @@ type SavedFilterState = {
                 <!-- OS/Dia drill-down (3 abaixo do padrão) -->
                 <ng-container *ngIf="kpi.kpi === 'OS Dia'">
                   <div class="kpi-osdia-drill-head">
-                    🔍 Análise Detalhada — Equipes Abaixo do Padrão
+                    <app-ui-icon name="search" [size]="14" /> Análise Detalhada — Equipes Abaixo do Padrão
                     <span class="rpt-osdia-src-inline">Fonte: Scanner 4.4 - CE M300</span>
                   </div>
                   <ng-container *ngIf="report.specialAnalysis.osDiaAnalysis && report.specialAnalysis.osDiaAnalysis.length > 0; else noOsDiaAnalysis">
@@ -988,12 +988,12 @@ type SavedFilterState = {
                   </div>
                   </ng-container>
                   <ng-template #noOsDiaAnalysis>
-                    <p class="kpi-meta-ok">✅ Todas as equipes atingiram a meta esperada.</p>
+                    <p class="kpi-meta-ok"><app-ui-icon name="check-circle" [size]="15" /> Todas as equipes atingiram a meta esperada.</p>
                   </ng-template>
                 </ng-container>
                 <!-- Eficiência drill-down (evidências de incidências) -->
                 <ng-container *ngIf="kpi.kpi === 'Eficiência' && kpi.evidenceAnalysis && kpi.evidenceAnalysis.length > 0">                  <div class="kpi-osdia-drill-head">
-                    🔍 Análise Detalhada — Destaques e Oportunidades
+                    <app-ui-icon name="search" [size]="14" /> Análise Detalhada — Destaques e Oportunidades
                     <span class="rpt-osdia-src-inline">Fonte: Scanner 4.4 - CE M300</span>
                   </div>
                   <div class="rpt-osdia-grid">
@@ -1112,15 +1112,15 @@ type SavedFilterState = {
                 <!-- Eficiência: all teams at meta -->
                 <ng-container *ngIf="kpi.kpi === 'Eficiência' && (!kpi.evidenceAnalysis || kpi.evidenceAnalysis.length === 0)">
                   <div class="kpi-osdia-drill-head">
-                    🔍 Análise Detalhada — Destaques e Oportunidades
+                    <app-ui-icon name="search" [size]="14" /> Análise Detalhada — Destaques e Oportunidades
                     <span class="rpt-osdia-src-inline">Fonte: Scanner 4.4 - CE M300</span>
                   </div>
-                  <p class="kpi-meta-ok">✅ Todas as equipes atingiram a meta esperada.</p>
+                  <p class="kpi-meta-ok"><app-ui-icon name="check-circle" [size]="15" /> Todas as equipes atingiram a meta esperada.</p>
                 </ng-container>
                 <!-- Utilização drill-down (3 abaixo do padrão) -->
                 <ng-container *ngIf="kpi.kpi === 'Utilização'">
                   <div class="kpi-osdia-drill-head">
-                    🔍 Análise Detalhada — Equipes Abaixo do Padrão
+                    <app-ui-icon name="search" [size]="14" /> Análise Detalhada — Equipes Abaixo do Padrão
                     <span class="rpt-osdia-src-inline">Fonte: Scanner 4.0 CE - M300</span>
                   </div>
                   <ng-container *ngIf="report.specialAnalysis.utilizacaoAnalysis && report.specialAnalysis.utilizacaoAnalysis.length > 0 && filterOsDiaEvidence(report.specialAnalysis.utilizacaoAnalysis).length > 0; else noUtilizacaoAnalysis">
@@ -1209,13 +1209,13 @@ type SavedFilterState = {
                     </div>
                   </ng-container>
                   <ng-template #noUtilizacaoAnalysis>
-                    <p class="kpi-meta-ok">✅ Todas as equipes atingiram a meta esperada.</p>
+                    <p class="kpi-meta-ok"><app-ui-icon name="check-circle" [size]="15" /> Todas as equipes atingiram a meta esperada.</p>
                   </ng-template>
                 </ng-container>
                 <!-- TME IMP drill-down -->
                 <ng-container *ngIf="kpi.kpi === 'TME IMP' && kpi.tmeImpAnalysis && kpi.tmeImpAnalysis.length > 0">
                   <div class="kpi-osdia-drill-head">
-                    🔍 Análise Detalhada — Ordens com TME IMP Elevado
+                    <app-ui-icon name="search" [size]="14" /> Análise Detalhada — Ordens com TME IMP Elevado
                     <span class="rpt-osdia-src-inline">Fonte: Scanner 4.0 CE - M300</span>
                   </div>
                   <p class="rpt-section-desc">Ordens onde o tempo improdutivo (TR Ordem Imp SS) superou 1,5× a média da equipe ou a meta de 20 min. O TME IMP mede o tempo entre a chegada ao local (No Local) e a liberação da OS, sem execução produtiva — quanto maior esse tempo, mais prejudica a pontuação da equipe.</p>
@@ -1317,15 +1317,15 @@ type SavedFilterState = {
                 <!-- TME IMP: all teams at meta -->
                 <ng-container *ngIf="kpi.kpi === 'TME IMP' && (!kpi.tmeImpAnalysis || kpi.tmeImpAnalysis.length === 0)">
                   <div class="kpi-osdia-drill-head">
-                    🔍 Análise Detalhada — Ordens com TME IMP Elevado
+                    <app-ui-icon name="search" [size]="14" /> Análise Detalhada — Ordens com TME IMP Elevado
                     <span class="rpt-osdia-src-inline">Fonte: Scanner 4.0 CE - M300</span>
                   </div>
-                  <p class="kpi-meta-ok">✅ Todas as equipes atingiram a meta esperada.</p>
+                  <p class="kpi-meta-ok"><app-ui-icon name="check-circle" [size]="15" /> Todas as equipes atingiram a meta esperada.</p>
                 </ng-container>
                 <!-- 1º Login drill-down -->
                 <ng-container *ngIf="kpi.kpi === '1º Login' && kpi.primeiroLoginAnalysis && kpi.primeiroLoginAnalysis.length > 0">
                   <div class="kpi-osdia-drill-head">
-                    🔍 Análise Detalhada — Dias com 1º Login Acima da Meta
+                    <app-ui-icon name="search" [size]="14" /> Análise Detalhada — Dias com 1º Login Acima da Meta
                     <span class="rpt-osdia-src-inline">Fonte: Scanner 4.0 CE - M300</span>
                   </div>
                   <p class="rpt-section-desc">Dias em que o primeiro login corrigido superou a meta de 8 min. Atrasos no login atrasam o primeiro despacho, comprimem a jornada e reduzem o número de OS possíveis.</p>
@@ -1407,15 +1407,15 @@ type SavedFilterState = {
                 <!-- 1º Login: all teams at meta -->
                 <ng-container *ngIf="kpi.kpi === '1º Login' && (!kpi.primeiroLoginAnalysis || kpi.primeiroLoginAnalysis.length === 0)">
                   <div class="kpi-osdia-drill-head">
-                    🔍 Análise Detalhada — Dias com 1º Login Acima da Meta
+                    <app-ui-icon name="search" [size]="14" /> Análise Detalhada — Dias com 1º Login Acima da Meta
                     <span class="rpt-osdia-src-inline">Fonte: Scanner 4.0 CE - M300</span>
                   </div>
-                  <p class="kpi-meta-ok">✅ Todas as equipes atingiram a meta esperada.</p>
+                  <p class="kpi-meta-ok"><app-ui-icon name="check-circle" [size]="15" /> Todas as equipes atingiram a meta esperada.</p>
                 </ng-container>
                 <!-- 1º Desloc. drill-down -->
                 <ng-container *ngIf="kpi.kpi === '1º Desloc.' && kpi.primeiroDeslocAnalysis && kpi.primeiroDeslocAnalysis.length > 0">
                   <div class="kpi-osdia-drill-head">
-                    🔍 Análise Detalhada — Dias com 1º Desloc. Acima da Meta
+                    <app-ui-icon name="search" [size]="14" /> Análise Detalhada — Dias com 1º Desloc. Acima da Meta
                     <span class="rpt-osdia-src-inline">Fonte: Scanner 4.0 CE - M300</span>
                   </div>
                   <p class="rpt-section-desc">Dias em que o tempo entre o primeiro despacho e o primeiro "A Caminho" superou a meta de 25 min. Um 1º Desloc. alto indica que a equipe demora a sair em campo após o primeiro despacho.</p>
@@ -1488,15 +1488,15 @@ type SavedFilterState = {
                 <!-- 1º Desloc.: all teams at meta -->
                 <ng-container *ngIf="kpi.kpi === '1º Desloc.' && (!kpi.primeiroDeslocAnalysis || kpi.primeiroDeslocAnalysis.length === 0)">
                   <div class="kpi-osdia-drill-head">
-                    🔍 Análise Detalhada — Dias com 1º Desloc. Acima da Meta
+                    <app-ui-icon name="search" [size]="14" /> Análise Detalhada — Dias com 1º Desloc. Acima da Meta
                     <span class="rpt-osdia-src-inline">Fonte: Scanner 4.0 CE - M300</span>
                   </div>
-                  <p class="kpi-meta-ok">✅ Todas as equipes atingiram a meta esperada.</p>
+                  <p class="kpi-meta-ok"><app-ui-icon name="check-circle" [size]="15" /> Todas as equipes atingiram a meta esperada.</p>
                 </ng-container>
                 <!-- Retorno Base drill-down -->
                 <ng-container *ngIf="kpi.kpi === 'Retorno Base' && kpi.retornoBaseAnalysis && kpi.retornoBaseAnalysis.length > 0">
                   <div class="kpi-osdia-drill-head">
-                    🔍 Análise Detalhada — Dias com Retorno Base Acima da Meta
+                    <app-ui-icon name="search" [size]="14" /> Análise Detalhada — Dias com Retorno Base Acima da Meta
                     <span class="rpt-osdia-src-inline">Fonte: Scanner 4.0 CE - M300</span>
                   </div>
                   <p class="rpt-section-desc">Dias em que o retorno à base superou a meta de 40 min. Este tempo é descontado no cálculo de Utilização, impactando diretamente a nota da equipe.</p>
@@ -1578,18 +1578,18 @@ type SavedFilterState = {
                 <!-- Retorno Base: all teams at meta -->
                 <ng-container *ngIf="kpi.kpi === 'Retorno Base' && (!kpi.retornoBaseAnalysis || kpi.retornoBaseAnalysis.length === 0)">
                   <div class="kpi-osdia-drill-head">
-                    🔍 Análise Detalhada — Dias com Retorno Base Acima da Meta
+                    <app-ui-icon name="search" [size]="14" /> Análise Detalhada — Dias com Retorno Base Acima da Meta
                     <span class="rpt-osdia-src-inline">Fonte: Scanner 4.0 CE - M300</span>
                   </div>
-                  <p class="kpi-meta-ok">✅ Todas as equipes atingiram a meta esperada.</p>
+                  <p class="kpi-meta-ok"><app-ui-icon name="check-circle" [size]="15" /> Todas as equipes atingiram a meta esperada.</p>
                 </ng-container>
               </section>
             </ng-container>
 
             <!-- Scorecard por Equipe -->
             <section class="rpt-section" *ngIf="operationalDisplayOptions().showScorecard && report.teamScorecard && report.teamScorecard.length > 0">
-              <h2 class="rpt-section-title">🏅 Scorecard & Ranking Ponderado por Equipe</h2>
-              <p class="rpt-section-desc">Pontuação oficial ponderada (85 pts batendo todas as metas · até 111,2 pts no teto máximo). Verde = meta atingida, vermelho = abaixo da meta.</p>
+              <h2 class="rpt-section-title"><app-ui-icon name="award" [size]="18" /> Scorecard & Ranking Ponderado por Equipe</h2>
+              <p class="rpt-section-desc">Pontuação oficial ponderada (85 pts batendo todas as metas · até 111,2 pts no teto máximo). Azul = meta atingida, vermelho = abaixo da meta.</p>
               <div class="scorecard-scroll-wrap">
                 <table class="scorecard-table">
                   <thead>
@@ -1627,14 +1627,14 @@ type SavedFilterState = {
                 </table>
               </div>
               <div class="eventual-teams-box" *ngIf="report.eventualTeams && report.eventualTeams.length > 0">
-                <div class="eventual-teams-head">ℹ️ <strong>Equipes com Atuação Eventual ({{ report.eventualTeams.length }})</strong> — fora do Ranking Oficial, Médias e Plano de Ação<span *ngIf="report.eligibilityMeta"> (mínimo {{ report.eligibilityMeta.minDaysRequired }}/{{ report.eligibilityMeta.periodDays }} dias · {{ report.eligibilityMeta.minPct }}%)</span>:</div>
+                <div class="eventual-teams-head"><app-ui-icon name="info" [size]="14" /> <strong>Equipes com Atuação Eventual ({{ report.eventualTeams.length }})</strong> — fora do Ranking Oficial, Médias e Plano de Ação<span *ngIf="report.eligibilityMeta"> (mínimo {{ report.eligibilityMeta.minDaysRequired }}/{{ report.eligibilityMeta.periodDays }} dias · {{ report.eligibilityMeta.minPct }}%)</span>:</div>
                 <div class="eventual-teams-list"><span class="eventual-team-chip" *ngFor="let et of report.eventualTeams"><b>{{ et.team }}</b> · {{ et.diasTrabalhados }}d ({{ et.totalOrders }} OS)</span></div>
               </div>
             </section>
 
             <!-- Desvios -->
             <section class="rpt-section" *ngIf="report.deviations.mostRecurring.length > 0">
-              <h2 class="rpt-section-title">⚠️ Desvios de Padrão Operacional</h2>
+              <h2 class="rpt-section-title"><app-ui-icon name="alert-triangle" [size]="18" /> Desvios de Padrão Operacional</h2>
               <div class="rpt-devs-layout">
                 <div class="rpt-glass-card">
                   <h3 class="rpt-card-sub">Mais Recorrentes na Base</h3>
@@ -1658,7 +1658,7 @@ type SavedFilterState = {
             </section>
             <!-- Plano de Ação -->
             <section class="rpt-section" *ngIf="operationalDisplayOptions().showActionPlan && report.specialAnalysis.actionPlan.length > 0">
-              <h2 class="rpt-section-title">📋 Plano de Ação Inteligente por Equipe</h2>
+              <h2 class="rpt-section-title"><app-ui-icon name="clipboard" [size]="18" /> Plano de Ação Inteligente por Equipe</h2>
               <p class="rpt-section-desc">Diagnóstico consolidado por causa raiz (sem repetição), priorizado pelos pontos recuperáveis no Ranking Oficial e endereçado ao responsável direto.</p>
               <div class="rpt-action-grid">
                 <div class="rpt-action-card" *ngFor="let plan of report.specialAnalysis.actionPlan">
@@ -1669,8 +1669,8 @@ type SavedFilterState = {
                       <span class="rpt-action-score" *ngIf="plan.currentScore != null">{{ plan.currentScore | number:'1.1-1' }} / {{ plan.targetScore ?? 100 }} pts</span>
                       <span class="rpt-action-gain" *ngIf="plan.potentialGainPts && plan.potentialGainPts > 0">+{{ plan.potentialGainPts | number:'1.1-1' }} pts recuperáveis</span>
                     </div>
-                    <div class="rpt-action-focus" *ngIf="plan.primaryBottleneck">🎯 Foco nº 1: <strong>{{ plan.primaryBottleneck }}</strong><span class="rpt-badge" *ngIf="plan.trendLabel" [class.rpt-badge--good]="plan.trendStatus === 'improving'" [class.rpt-badge--danger]="plan.trendStatus === 'worsening'" style="margin-left:6px">{{ plan.trendLabel }}</span></div>
-                    <div class="rpt-action-meta-intel" *ngIf="plan.quickWinSummary || plan.peerBenchmark || plan.weekdayPattern" style="display:flex;flex-direction:column;gap:3px;margin-top:5px;padding:6px 8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;font-size:11px;color:#334155"><div *ngIf="plan.quickWinSummary"><strong style="color:#15803d">🎯 Atalho:</strong> {{ plan.quickWinSummary }}</div><div *ngIf="plan.peerBenchmark"><strong style="color:#1d4ed8">📊 Referência:</strong> {{ plan.peerBenchmark }}</div><div *ngIf="plan.weekdayPattern"><strong style="color:#c2410c">📅 Padrão:</strong> {{ plan.weekdayPattern }}</div></div>
+                    <div class="rpt-action-focus" *ngIf="plan.primaryBottleneck"><app-ui-icon name="target" [size]="13" /> Foco nº 1: <strong>{{ plan.primaryBottleneck }}</strong><span class="rpt-badge" *ngIf="plan.trendLabel" [class.rpt-badge--good]="plan.trendStatus === 'improving'" [class.rpt-badge--danger]="plan.trendStatus === 'worsening'" style="margin-left:6px"><app-ui-icon [name]="plan.trendStatus === 'improving' ? 'trending-up' : 'trending-down'" [size]="12" /> {{ cleanTrendLabel(plan.trendLabel) }}</span></div>
+                    <div class="rpt-action-meta-intel" *ngIf="plan.quickWinSummary || plan.peerBenchmark || plan.weekdayPattern" style="display:flex;flex-direction:column;gap:3px;margin-top:5px;padding:6px 8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;font-size:11px;color:#334155"><div *ngIf="plan.quickWinSummary"><strong style="color:#1d4ed8"><app-ui-icon name="target" [size]="12" /> Atalho:</strong> {{ plan.quickWinSummary }}</div><div *ngIf="plan.peerBenchmark"><strong style="color:#1d4ed8"><app-ui-icon name="bar-chart" [size]="12" /> Referência:</strong> {{ plan.peerBenchmark }}</div><div *ngIf="plan.weekdayPattern"><strong style="color:#c2410c"><app-ui-icon name="calendar" [size]="12" /> Padrão:</strong> {{ plan.weekdayPattern }}</div></div>
                   </div>
                   <div class="rpt-action-items" *ngIf="plan.items && plan.items.length > 0; else legacyActionPlan">
                     <div class="rpt-action-item" *ngFor="let it of plan.items" [class.rpt-action-item--crit]="it.severity === 'critico'">
@@ -1686,7 +1686,7 @@ type SavedFilterState = {
                     </div>
                   </div>
                   <ng-template #legacyActionPlan>
-                    <div class="rpt-action-issues"><div class="rpt-action-issue" *ngFor="let issue of plan.issues">⚠ {{ issue }}</div></div>
+                    <div class="rpt-action-issues"><div class="rpt-action-issue" *ngFor="let issue of plan.issues"><app-ui-icon name="alert-triangle" [size]="12" /> {{ issue }}</div></div>
                     <div class="rpt-action-recs" *ngIf="plan.recommendations.length > 0"><div class="rpt-action-rec" *ngFor="let rec of plan.recommendations">→ {{ rec }}</div></div>
                   </ng-template>
                 </div>
@@ -1884,7 +1884,7 @@ type SavedFilterState = {
                   </table>
                 </div>
                 <div class="eventual-teams-box" *ngIf="report.eventualTeams && report.eventualTeams.length > 0">
-                  <div class="eventual-teams-head">ℹ️ <strong>Equipes com Atuação Eventual ({{ report.eventualTeams.length }})</strong> — fora do Ranking Oficial e Médias<span *ngIf="report.eligibilityMeta"> (mínimo {{ report.eligibilityMeta.minDaysRequired }}/{{ report.eligibilityMeta.periodDays }} dias · {{ report.eligibilityMeta.minPct }}%)</span>:</div>
+                  <div class="eventual-teams-head"><app-ui-icon name="info" [size]="14" /> <strong>Equipes com Atuação Eventual ({{ report.eventualTeams.length }})</strong> — fora do Ranking Oficial e Médias<span *ngIf="report.eligibilityMeta"> (mínimo {{ report.eligibilityMeta.minDaysRequired }}/{{ report.eligibilityMeta.periodDays }} dias · {{ report.eligibilityMeta.minPct }}%)</span>:</div>
                   <div class="eventual-teams-list"><span class="eventual-team-chip" *ngFor="let et of report.eventualTeams"><b>{{ et.team }}</b> · {{ et.diasTrabalhados }}d ({{ et.totalOrders }} OS)</span></div>
                 </div>
               </section>
@@ -3549,10 +3549,10 @@ type SavedFilterState = {
       .tt-comp-meta { font-size: 0.72rem; color: var(--muted); margin-left: auto; }
       .tt-bar-wrap { position: relative; display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: rgba(30, 26, 23, 0.08); }
       .tt-seg { height: 100%; transition: width 0.25s ease; }
-      .tt-seg--prod { background: #16a34a; } .tt-seg--tl { background: #2563eb; } .tt-seg--imp { background: #ea580c; } .tt-seg--idle { background: #dc2626; }
+      .tt-seg--prod { background: #2563eb; } .tt-seg--tl { background: #eab308; } .tt-seg--imp { background: #ea580c; } .tt-seg--idle { background: #dc2626; }
       .tt-meta-marker { position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; background: #1e1a17; pointer-events: none; }
       .tt-legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 0.71rem; }
-      .tt-leg--prod { color: #15803d; } .tt-leg--tl { color: #1d4ed8; } .tt-leg--imp { color: #c2410c; } .tt-leg--idle { color: #b91c3a; }
+      .tt-leg--prod { color: #1d4ed8; } .tt-leg--tl { color: #a16207; } .tt-leg--imp { color: #c2410c; } .tt-leg--idle { color: #b91c3a; }
       .tt-idle-causes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 9px; border-radius: 8px; background: rgba(192, 18, 45, 0.05); border: 1px dashed rgba(192, 18, 45, 0.22); font-size: 0.7rem; }
       .tt-idle-title { font-weight: 700; color: #b91c3a; }
       .tt-idle-chip { padding: 1px 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.85); border: 1px solid rgba(192, 18, 45, 0.2); color: var(--text); }
@@ -3708,6 +3708,7 @@ type SavedFilterState = {
       }
 
       .rpt-section-title {
+        display: flex; align-items: center; gap: 8px;
         margin: 0;
         font-size: 1.0rem;
         font-weight: 800;
@@ -3842,7 +3843,7 @@ type SavedFilterState = {
       .rpt-cross-val { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
 
       .rpt-no-data { margin: 0; font-size: 0.76rem; color: var(--muted); font-style: italic; }
-      .kpi-meta-ok { margin: 8px 0 0; font-size: 0.82rem; color: #1e40af; font-weight: 700; }
+      .kpi-meta-ok { display: inline-flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 0.82rem; color: #1e40af; font-weight: 700; }
 
       /* ── Idle notice (integrado direto ao card da equipe, sem quadrado dentro de quadrado) ── */
       .osdia-idle-notice { margin-top: 6px; padding: 6px 0 0; border-top: 1px dashed rgba(148, 163, 184, 0.35); background: transparent; border-left: none; border-right: none; border-bottom: none; border-radius: 0; display: grid; gap: 8px; }
@@ -4165,26 +4166,9 @@ type SavedFilterState = {
         gap: 4px;
       }
 
-      .osdia-ev-alert {
-        font-size: 0.76rem;
-        color: var(--text);
-        line-height: 1.5;
-        padding-left: 14px;
-        position: relative;
-      }
-
-      .osdia-ev-alert::before {
-        content: '⚠';
-        position: absolute;
-        left: 0;
-        color: #b91c3a;
-        font-size: 0.7rem;
-        top: 2px;
-      }
-
-      .osdia-ev-alert--warn::before {
-        color: #d97706;
-      }
+      .osdia-ev-alert { font-size: 0.76rem; color: var(--text); line-height: 1.5; padding-left: 16px; position: relative; }
+      .osdia-ev-alert::before { content: ''; width: 12px; height: 12px; position: absolute; left: 0; top: 3px; background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23b91c3a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'); background-size: contain; background-repeat: no-repeat; }
+      .osdia-ev-alert--warn::before { background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23d97706" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'); }
 
       .osdia-ev-alert--info::before {
         content: '';
@@ -5758,6 +5742,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   protected kpiDescription(kpiName: string): string { return getKpiDescription(kpiName); }
   protected kpiWeight(kpiName: string) { return getKpiVisualMeta(kpiName); }
   protected fmtKpiVal(value: number | null | undefined, kpiName: string): string { return formatKpiValue(value, kpiName); }
+  protected cleanTrendLabel(label?: string): string { return (label ?? '').replace(/^[\uD83C-\uDBFF][\uDC00-\uDFFF]\s*/, '').trim(); }
   protected kpiMetaPct(_kpiName: string, metaTarget: number, kpi?: any): number { return computeKpiMetaLinePct(metaTarget, kpi); }
 
   protected exportPdf(): void {

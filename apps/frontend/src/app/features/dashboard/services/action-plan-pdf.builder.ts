@@ -43,8 +43,8 @@ export function buildTaskTimeDrilldownPdfBlocks(
 
     const canvas: any[] = [];
     let cursor = 0;
-    if (wProd > 0.5) { canvas.push({ type: 'rect', x: cursor, y: 0, w: wProd, h: 10, color: '#16a34a' }); cursor += wProd; }
-    if (wTl > 0.5) { canvas.push({ type: 'rect', x: cursor, y: 0, w: wTl, h: 10, color: '#2563eb' }); cursor += wTl; }
+    if (wProd > 0.5) { canvas.push({ type: 'rect', x: cursor, y: 0, w: wProd, h: 10, color: '#2563eb' }); cursor += wProd; }
+    if (wTl > 0.5) { canvas.push({ type: 'rect', x: cursor, y: 0, w: wTl, h: 10, color: '#eab308' }); cursor += wTl; }
     if (wImp > 0.5) { canvas.push({ type: 'rect', x: cursor, y: 0, w: wImp, h: 10, color: '#ea580c' }); cursor += wImp; }
     if (wIdle > 0.5) { canvas.push({ type: 'rect', x: cursor, y: 0, w: wIdle, h: 10, color: '#dc2626' }); }
     // Linha vertical marcando a meta de 50%
@@ -68,9 +68,9 @@ export function buildTaskTimeDrilldownPdfBlocks(
         { canvas, margin: [0, 0, 0, 4] },
         {
           text: [
-            { text: `Reparo Prod.: ${a.trProdAvgMin} min (${fmt(a.prodPct, 1)}%)`, bold: true, color: '#15803d' },
+            { text: `Reparo Prod.: ${a.trProdAvgMin} min (${fmt(a.prodPct, 1)}%)`, bold: true, color: '#1d4ed8' },
             { text: '   |   ', color: c.muted },
-            { text: `Desloc.: ${a.tlAvgMin} min (${fmt(a.tlPct, 1)}%)`, bold: true, color: '#1d4ed8' },
+            { text: `Desloc.: ${a.tlAvgMin} min (${fmt(a.tlPct, 1)}%)`, bold: true, color: '#a16207' },
             { text: '   |   ', color: c.muted },
             { text: `IMP: ${a.trImpAvgMin} min (${fmt(a.impPct, 1)}%)`, bold: true, color: '#c2410c' },
             { text: '   |   ', color: c.muted },
@@ -321,7 +321,7 @@ function buildSingleActionPlanCard(
     columns: [
       { text: leftTitleRuns, width: '*' },
       ...(plan.potentialGainPts && plan.potentialGainPts > 0
-        ? [{ text: ` +${fmt(plan.potentialGainPts, 1)} pts `, bold: true, fontSize: 6.3, color: '#15803d', background: '#dcfce7', width: 'auto', alignment: 'right' as const }]
+        ? [{ text: ` +${fmt(plan.potentialGainPts, 1)} pts `, bold: true, fontSize: 6.3, color: '#1e40af', background: '#dbeafe', width: 'auto', alignment: 'right' as const }]
         : []),
     ],
     margin: [0, 0, 0, 3],
@@ -343,8 +343,8 @@ function buildSingleActionPlanCard(
         text: ` ${isUp ? '(+) ' : '(-) '}${cleanTrend} `,
         bold: true,
         fontSize: 6,
-        color: isUp ? '#15803d' : '#b91c1c',
-        background: isUp ? '#dcfce7' : '#fef2f2',
+        color: isUp ? '#1e40af' : '#b91c1c',
+        background: isUp ? '#dbeafe' : '#fef2f2',
       });
     }
     cardStack.push({ text: focusRuns, margin: [0, 0, 0, 4] });
@@ -352,7 +352,7 @@ function buildSingleActionPlanCard(
 
   const intelLines: any[] = [];
   if (plan.quickWinSummary) {
-    intelLines.push({ text: [{ text: 'Atalho: ', bold: true, color: '#15803d' }, { text: plan.quickWinSummary, color: '#334155' }], fontSize: 6.2, margin: [0, 0, 0, 1] });
+    intelLines.push({ text: [{ text: 'Atalho: ', bold: true, color: '#1d4ed8' }, { text: plan.quickWinSummary, color: '#334155' }], fontSize: 6.2, margin: [0, 0, 0, 1] });
   }
   if (plan.peerBenchmark) {
     intelLines.push({ text: [{ text: 'Base: ', bold: true, color: '#1d4ed8' }, { text: plan.peerBenchmark, color: '#334155' }], fontSize: 6.2, margin: [0, 0, 0, 1] });

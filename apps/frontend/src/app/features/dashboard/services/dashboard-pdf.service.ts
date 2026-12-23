@@ -1644,7 +1644,7 @@ export class DashboardPdfService {
         columns: [
             {
                 stack: [
-                    { text: '🏆 Top Melhores', fontSize: 8, bold: true, color: DARK, margin: [0, 0, 0, 4] },
+                    { text: 'Top Melhores', fontSize: 8, bold: true, color: DARK, margin: [0, 0, 0, 4] },
                     ...renderTeamList(top3, true)
                 ],
                 width: '48%',
@@ -1652,7 +1652,7 @@ export class DashboardPdfService {
             },
             {
                 stack: [
-                    { text: '⚠️ Maiores Oportunidades', fontSize: 8, bold: true, color: DARK, margin: [0, 0, 0, 4] },
+                    { text: 'Maiores Oportunidades', fontSize: 8, bold: true, color: DARK, margin: [0, 0, 0, 4] },
                     ...renderTeamList(opp3, false)
                 ],
                 width: '48%'

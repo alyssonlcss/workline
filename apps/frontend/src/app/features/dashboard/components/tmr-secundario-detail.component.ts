@@ -5,6 +5,7 @@ import { Component, Input, inject } from '@angular/core';
 import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import type { EnrichedIncidence, IncidenceTag, TmrSecundarioFlag, TmrSecundarioOrderEvidence, TmrSecundarioTeamAnalysis } from '../../../core/api/scanner-api.service';
 import { TimelineVisualComponent } from '../../../shared/components/timeline-visual/timeline-visual.component';
+import { UiIconComponent } from '../../../shared/components/ui-icon/ui-icon.component';
 import { buildIncidenceDetailUrl } from '../../../shared/utils/incidence-link.util';
 import { parseDateRefSortable } from '../../../shared/utils/kpi-date-groups.util';
 
@@ -18,10 +19,10 @@ interface TmrDateGroup {
 @Component({
   selector: 'app-tmr-secundario-detail',
   standalone: true,
-  imports: [CommonModule, TimelineVisualComponent],
+  imports: [CommonModule, TimelineVisualComponent, UiIconComponent],
   template: `
     <div class="tmr-sec-wrap" *ngIf="analyses && analyses.length > 0">
-      <div class="tmr-sec-drill-head">🔍 Análise Detalhada — Equipes Acima da Meta Diária de TMR Secundário (≤50 min/dia)</div>
+      <div class="tmr-sec-drill-head"><app-ui-icon name="search" [size]="14" /> Análise Detalhada — Equipes Acima da Meta Diária de TMR Secundário (≤50 min/dia)</div>
       <div class="tmr-sec-grid">
         <div class="tmr-sec-card" [class.tmr-sec-card--complex]="a.profile === 'complexidade'" *ngFor="let a of analyses">
           <div class="tmr-sec-head">
@@ -32,13 +33,13 @@ interface TmrDateGroup {
                   [class.tmr-badge--warn]="a.profile === 'outlier'"
                   [class.tmr-badge--danger]="a.profile === 'cronico'"
                   title="Classificação do comportamento diário de TMR Secundário considerando o Tempo Padrão das atividades">
-              <ng-container *ngIf="a.profile === 'complexidade'">🧩 Carteira Complexa (dentro do T. Padrão)</ng-container>
-              <ng-container *ngIf="a.profile === 'outlier'">⚡ Picos Isolados</ng-container>
-              <ng-container *ngIf="a.profile === 'cronico'">🔁 Execução Lenta Contínua</ng-container>
+              <ng-container *ngIf="a.profile === 'complexidade'"><app-ui-icon name="layers" [size]="12" /> Carteira Complexa (dentro do T. Padrão)</ng-container>
+              <ng-container *ngIf="a.profile === 'outlier'"><app-ui-icon name="zap" [size]="12" /> Picos Isolados</ng-container>
+              <ng-container *ngIf="a.profile === 'cronico'"><app-ui-icon name="repeat" [size]="12" /> Execução Lenta Contínua</ng-container>
               · Mediana diária {{ a.medianMin | number:'1.1-1' }}m
             </span>
             <span class="tmr-badge tmr-badge--info">
-              📅 {{ a.daysAboveMeta ?? a.workedDays }}/{{ a.workedDays }} dias &gt;{{ a.metaTarget }}m ({{ a.pctDaysAboveMeta ?? a.pctAboveMeta | number:'1.0-0' }}%)
+              <app-ui-icon name="calendar" [size]="12" /> {{ a.daysAboveMeta ?? a.workedDays }}/{{ a.workedDays }} dias &gt;{{ a.metaTarget }}m ({{ a.pctDaysAboveMeta ?? a.pctAboveMeta | number:'1.0-0' }}%)
             </span>
             <span class="tmr-badge tmr-badge--std" *ngIf="(a.ordersAboveTempoPadrao ?? 0) > 0">
               {{ a.ordersAboveTempoPadrao }} OS &gt; T. Padrão
@@ -46,7 +47,7 @@ interface TmrDateGroup {
           </div>
 
           <div class="tmr-sec-causes" *ngIf="a.topCauses && a.topCauses.length > 0">
-            <span class="tmr-sec-causes-title">📌 Principais Causas Ofensoras (BT):</span>
+            <span class="tmr-sec-causes-title"><app-ui-icon name="pin" [size]="12" /> Principais Causas Ofensoras (BT):</span>
             <span class="tmr-sec-cause-chip" *ngFor="let c of a.topCauses">
               <strong>{{ c.causa }}</strong> · {{ c.count }} OS · méd. {{ c.avgTrMin | number:'1.1-1' }}m
             </span>
@@ -70,7 +71,7 @@ interface TmrDateGroup {
                   <span class="tmr-badge tmr-badge--ok" *ngIf="o.within_tempo_padrao" title="Ordem executada dentro do Tempo Padrão da atividade">
                     ✓ Dentro do T. Padrão
                   </span>
-                  <span class="tmr-badge tmr-badge--info" *ngIf="o.no_local && o.liberada">🕒 {{ shortTime(o.no_local) }}→{{ shortTime(o.liberada) }}</span>
+                  <span class="tmr-badge tmr-badge--info" *ngIf="o.no_local && o.liberada"><app-ui-icon name="clock" [size]="11" /> {{ shortTime(o.no_local) }}→{{ shortTime(o.liberada) }}</span>
                   <ng-container *ngFor="let t of openviewTags(a.team, o)">
                     <span class="tmr-badge" [ngClass]="tagClass(t)">{{ t.label }}</span>
                   </ng-container>
@@ -118,7 +119,7 @@ interface TmrDateGroup {
                   <div class="tmr-sec-order-head">
                     <a *ngIf="osUrl(o.nr_ordem) as url; else plainMargOs" class="tmr-sec-os tmr-sec-os--link" [href]="url" target="_blank" rel="noopener noreferrer">OS {{ o.nr_ordem }}</a><ng-template #plainMargOs><span class="tmr-sec-os">OS {{ o.nr_ordem }}</span></ng-template>
                     <span class="tmr-badge tmr-badge--ok" *ngIf="o.within_tempo_padrao">✓ Dentro do T. Padrão</span>
-                    <span class="tmr-badge tmr-badge--info" *ngIf="o.no_local && o.liberada">🕒 {{ shortTime(o.no_local) }}→{{ shortTime(o.liberada) }}</span>
+                    <span class="tmr-badge tmr-badge--info" *ngIf="o.no_local && o.liberada"><app-ui-icon name="clock" [size]="11" /> {{ shortTime(o.no_local) }}→{{ shortTime(o.liberada) }}</span>
                     <ng-container *ngFor="let t of openviewTags(a.team, o)">
                       <span class="tmr-badge" [ngClass]="tagClass(t)">{{ t.label }}</span>
                     </ng-container>
@@ -148,21 +149,21 @@ interface TmrDateGroup {
   `,
   styles: [`
     .tmr-sec-wrap { margin-top: 12px; }
-    .tmr-sec-drill-head { font-size: 12px; font-weight: 700; color: #1e293b; margin-bottom: 8px; }
+    .tmr-sec-drill-head { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #1e293b; margin-bottom: 8px; }
     .tmr-sec-grid { display: flex; flex-direction: column; gap: 10px; }
     .tmr-sec-card { background: transparent; border: none; border-top: 1px solid rgba(148, 163, 184, 0.38); border-radius: 0; padding: 14px 0 4px; }
     .tmr-sec-card:first-child { border-top: none; padding-top: 4px; }
     .tmr-sec-card--complex { border-top-color: rgba(37, 99, 235, 0.35); }
     .tmr-sec-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
     .tmr-sec-team { font-size: 13px; font-weight: 800; color: #0f172a; margin-right: 2px; }
-    .tmr-badge { display: inline-flex; align-items: center; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; border: 1px solid transparent; }
+    .tmr-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; border: 1px solid transparent; }
     .tmr-badge--danger { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
     .tmr-badge--std { background: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
     .tmr-badge--warn { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
     .tmr-badge--info { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
     .tmr-badge--ok { background: #dbeafe; color: #1e40af; border-color: #bfdbfe; }
     .tmr-sec-causes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 0 8px; background: transparent; border-bottom: 1px dashed #e2e8f0; border-radius: 0; margin-bottom: 6px; }
-    .tmr-sec-causes-title { font-size: 11px; font-weight: 800; color: #1e293b; }
+    .tmr-sec-causes-title { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 800; color: #1e293b; }
     .tmr-sec-cause-chip { font-size: 10.5px; font-weight: 600; color: #0f172a; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 999px; padding: 2px 8px; }
     .tmr-sec-orders { display: flex; flex-direction: column; gap: 6px; }
     .ev-date-group-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 0.72rem; font-weight: 800; color: #334155; text-transform: uppercase; letter-spacing: 0.05em; padding: 8px 4px 2px; border-top: 1px solid rgba(148, 163, 184, 0.3); margin-top: 4px; }
@@ -181,10 +182,10 @@ interface TmrDateGroup {
     .osdia-ev-causa strong { color: var(--text, #0f172a); font-weight: 600; }
     .osdia-ev-causa-sep { opacity: 0.55; }
     .osdia-ev-alerts { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; }
-    .osdia-ev-alert { font-size: 0.76rem; color: var(--text, #1e293b); line-height: 1.5; padding-left: 14px; position: relative; }
-    .osdia-ev-alert::before { content: '⚠'; position: absolute; left: 0; color: #b91c3a; font-size: 0.7rem; top: 2px; }
+    .osdia-ev-alert { font-size: 0.76rem; color: var(--text, #1e293b); line-height: 1.5; padding-left: 16px; position: relative; }
+    .osdia-ev-alert::before { content: ''; width: 12px; height: 12px; position: absolute; left: 0; top: 3px; background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23b91c3a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'); background-size: contain; background-repeat: no-repeat; }
     .osdia-ev-alert strong { color: #b91c3a; }
-    .osdia-ev-alert--warn::before { color: #d97706; }
+    .osdia-ev-alert--warn::before { background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%23d97706" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'); }
     .osdia-ev-alert--warn strong { color: #d97706; }
     .osdia-ev-alert--info::before { content: ''; width: 12px; height: 12px; position: absolute; left: 0; top: 3px; background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="%231d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>'); background-size: contain; background-repeat: no-repeat; }
     ::ng-deep .osdia-ev-alert--info { color: inherit; }
