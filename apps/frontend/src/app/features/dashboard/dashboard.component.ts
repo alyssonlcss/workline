@@ -477,7 +477,7 @@ type SavedFilterState = {
           <ng-container *ngIf="reportData() as report">
 
             <!-- Hero header -->
-            <div class="rpt-hero anim-el">
+            <div class="rpt-hero">
               <div class="rpt-hero-left">
                 <h1 class="rpt-hero-title">WorkLine</h1>
                 <span class="rpt-hero-meta" style="font-size: 1.1em; color: var(--text-dark); font-weight: 500; margin-bottom: 4px;">Relatório {{ reportTypeLabel() }}</span>
@@ -735,7 +735,7 @@ type SavedFilterState = {
 
             <!-- TOC Scroll Spy sidebar -->
             <app-toc-nav [kpis]="visibleOperationalKpis(report.kpis)" />
-            <div class="exec-summary anim-el" *ngIf="operationalDisplayOptions().showExecutiveSummary && report.executiveSummary as es">
+            <div class="exec-summary" *ngIf="operationalDisplayOptions().showExecutiveSummary && report.executiveSummary as es">
 
               <!-- Row 1: stat counters -->
               <div class="exec-stats-row">
@@ -1587,7 +1587,7 @@ type SavedFilterState = {
             </ng-container>
 
             <!-- Scorecard por Equipe -->
-            <section class="rpt-section anim-el" *ngIf="operationalDisplayOptions().showScorecard && report.teamScorecard && report.teamScorecard.length > 0">
+            <section class="rpt-section" *ngIf="operationalDisplayOptions().showScorecard && report.teamScorecard && report.teamScorecard.length > 0">
               <h2 class="rpt-section-title">🏅 Scorecard & Ranking Ponderado por Equipe</h2>
               <p class="rpt-section-desc">Pontuação oficial ponderada (85 pts batendo todas as metas · até 111,2 pts no teto máximo). Verde = meta atingida, vermelho = abaixo da meta.</p>
               <div class="scorecard-scroll-wrap">
@@ -1633,7 +1633,7 @@ type SavedFilterState = {
             </section>
 
             <!-- Desvios -->
-            <section class="rpt-section anim-el" *ngIf="report.deviations.mostRecurring.length > 0">
+            <section class="rpt-section" *ngIf="report.deviations.mostRecurring.length > 0">
               <h2 class="rpt-section-title">⚠️ Desvios de Padrão Operacional</h2>
               <div class="rpt-devs-layout">
                 <div class="rpt-glass-card">
@@ -1657,7 +1657,7 @@ type SavedFilterState = {
               </div>
             </section>
             <!-- Plano de Ação -->
-            <section class="rpt-section anim-el" *ngIf="operationalDisplayOptions().showActionPlan && report.specialAnalysis.actionPlan.length > 0">
+            <section class="rpt-section" *ngIf="operationalDisplayOptions().showActionPlan && report.specialAnalysis.actionPlan.length > 0">
               <h2 class="rpt-section-title">📋 Plano de Ação Inteligente por Equipe</h2>
               <p class="rpt-section-desc">Diagnóstico consolidado por causa raiz (sem repetição), priorizado pelos pontos recuperáveis no Ranking Oficial e endereçado ao responsável direto.</p>
               <div class="rpt-action-grid">
@@ -1845,7 +1845,7 @@ type SavedFilterState = {
               </section>
 
               <!-- Ranking gerencial -->
-              <section class="analytic-ranking anim-el" *ngIf="report.teamScorecard && report.teamScorecard.length > 0">
+              <section class="analytic-ranking" *ngIf="report.teamScorecard && report.teamScorecard.length > 0">
                 <h2 class="analytic-section-title">Ranking Gerencial de Equipes</h2>
                 <p class="analytic-section-desc">Consolidação de todos os KPIs por equipe no período. Status derivado do número de indicadores abaixo da meta.</p>
                 <div class="analytic-table-wrap">
