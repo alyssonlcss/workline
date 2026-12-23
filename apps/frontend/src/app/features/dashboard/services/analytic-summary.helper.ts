@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 // Software proprietário e confidencial. Uso não autorizado é proibido.
 import type { GeneratedReport, ReportKpiInsight } from '../../../core/api/scanner-api.service';
-import { getKpiVisualMeta } from '../../../shared/utils/kpi-descriptions.util';
+import { computeKpiBarWidthPct, computeKpiMetaLinePct, getKpiVisualMeta } from '../../../shared/utils/kpi-descriptions.util';
 
 export type AnalyticSummaryScope = 'all' | 'propria' | 'parceira';
 export type ResolveTeamTypeFn = (team: string) => 'propria' | 'parceira' | null | undefined;
@@ -23,6 +23,13 @@ export interface AnalyticKpiSummaryItem {
   deltaLabel: string;
   hitMeta: boolean | null;
   metaPts?: number;
+  barPct: number;
+  metaLinePct: number;
+  trendDirection: 'improving' | 'worsening' | 'stable' | null;
+  trendLabel: string | null;
+  teamsHitKpiCount: number;
+  teamsTotalKpiCount: number;
+  teamsHitKpiPct: number;
   rankKind: 'base' | 'team';
   onMetaList: AnalyticKpiRankEntry[];
   onMetaTotal: number;
@@ -101,6 +108,73 @@ function resolveScopeValue(
   }
 
   return null;
+}
+
+function resolveScopedTrendSeries(
+  kpi: ReportKpiInsight,
+  scope: AnalyticSummaryScope,
+  selectedBases: string[],
+): number[] {
+  const isBaseFiltered = selectedBases.length > 0 && !selectedBases.includes('All');
+  const byBase = kpi.dailyTrendByBase ?? [];
+
+  if (scope === 'all' && !isBaseFiltered) {
+    if (kpi.dailyTrend && kpi.dailyTrend.length > 0) {
+      return kpi.dailyTrend.map((pt) => pt.avgValue).filter((v) => Number.isFinite(v) && v > 0);
+    }
+    const g = byBase.find((e) => e.base === 'Média Global' && e.teamType === 'All');
+    if (g) return g.trend.map((pt) => pt.avgValue).filter((v) => Number.isFinite(v) && v > 0);
+  }
+
+  if (scope !== 'all' && !isBaseFiltered) {
+    const g = byBase.find((e) => e.base === 'Média Global' && matchesScopeType(e.teamType, scope));
+    if (g) return g.trend.map((pt) => pt.avgValue).filter((v) => Number.isFinite(v) && v > 0);
+  }
+
+  const matching = byBase.filter((e) => {
+    if (e.base === 'Média Global') return false;
+    if (isBaseFiltered && !selectedBases.includes(e.base)) return false;
+    return scope === 'all' ? e.teamType === 'All' : matchesScopeType(e.teamType, scope);
+  });
+  if (matching.length === 0) return [];
+  const len = matching[0].trend.length;
+  const series: number[] = [];
+  for (let i = 0; i < len; i++) {
+    const vals = matching.map((m) => m.trend[i]?.avgValue).filter((v): v is number => Number.isFinite(v) && v > 0);
+    if (vals.length > 0) series.push(vals.reduce((s, v) => s + v, 0) / vals.length);
+  }
+  return series;
+}
+
+function computeKpiTrendInfo(
+  kpi: ReportKpiInsight,
+  scope: AnalyticSummaryScope,
+  selectedBases: string[],
+  dec: number,
+  unit: string,
+): { trendDirection: 'improving' | 'worsening' | 'stable' | null; trendLabel: string | null } {
+  const vals = resolveScopedTrendSeries(kpi, scope, selectedBases);
+  if (vals.length < 2) return { trendDirection: null, trendLabel: null };
+
+  const mid = Math.floor(vals.length / 2);
+  const firstHalf = vals.slice(0, mid);
+  const secondHalf = vals.slice(mid);
+  const avg1 = firstHalf.reduce((s, v) => s + v, 0) / firstHalf.length;
+  const avg2 = secondHalf.reduce((s, v) => s + v, 0) / secondHalf.length;
+  if (!Number.isFinite(avg1) || !Number.isFinite(avg2) || avg1 === 0) return { trendDirection: null, trendLabel: null };
+
+  const diff = avg2 - avg1;
+  const relPct = Math.abs(diff / avg1);
+  if (relPct < 0.03) return { trendDirection: 'stable', trendLabel: '→ Estável' };
+
+  const dirUp = kpi.direction === 'higher-is-better';
+  const improving = dirUp ? diff > 0 : diff < 0;
+  const sign = diff > 0 ? '+' : '-';
+  const deltaStr = `${sign}${fmtNum(Math.abs(diff), dec)}${unit}`;
+  return {
+    trendDirection: improving ? 'improving' : 'worsening',
+    trendLabel: improving ? `📈 Melhorando (${deltaStr})` : `📉 Piorando (${deltaStr})`,
+  };
 }
 
 function resolveOnAndOffMeta(
@@ -225,6 +299,18 @@ export function buildAnalyticKpiSummary(
       resolveTeamType,
     );
 
+    const scopedScores = (kpi.scores ?? []).filter((s) => {
+      if (!Number.isFinite(s.rawValue)) return false;
+      if (scope !== 'all' && resolveTeamType && resolveTeamType(s.team) !== scope) return false;
+      return true;
+    });
+    const teamsTotalKpiCount = scopedScores.length;
+    const teamsHitKpiCount = scopedScores.filter((s) => (dirUp ? s.rawValue >= kpi.metaTarget : s.rawValue <= kpi.metaTarget)).length;
+    const teamsHitKpiPct = teamsTotalKpiCount > 0 ? Math.round((teamsHitKpiCount / teamsTotalKpiCount) * 100) : 0;
+    const { trendDirection, trendLabel } = computeKpiTrendInfo(kpi, scope, selectedBases, dec, unit);
+    const barPct = value !== null ? computeKpiBarWidthPct(value, kpi) : 0;
+    const metaLinePct = computeKpiMetaLinePct(kpi.metaTarget, kpi);
+
     return {
       index,
       kpi: kpi.kpi,
@@ -236,6 +322,13 @@ export function buildAnalyticKpiSummary(
       deltaLabel,
       hitMeta,
       metaPts: visual?.metaPts,
+      barPct,
+      metaLinePct,
+      trendDirection,
+      trendLabel,
+      teamsHitKpiCount,
+      teamsTotalKpiCount,
+      teamsHitKpiPct,
       rankKind,
       onMetaList,
       onMetaTotal,

@@ -39,24 +39,25 @@ import {
         </div>
       </div>
 
-      <!-- Strip de totais -->
-      <div class="asum-metrics">
-        <div class="asum-metric asum-metric--hit">
-          <span class="asum-metric-val">{{ s.kpisHitCount }}/{{ s.evaluatedKpis }}</span>
-          <span class="asum-metric-lbl">KPIs na Meta</span>
+      <!-- Corpo lado a lado: totais empilhados à esquerda + grid 3x3 de KPIs à direita -->
+      <div class="asum-body">
+        <div class="asum-metrics">
+          <div class="asum-metric asum-metric--hit">
+            <span class="asum-metric-val">{{ s.kpisHitCount }}/{{ s.evaluatedKpis }}</span>
+            <span class="asum-metric-lbl">KPIs na Meta</span>
+          </div>
+          <div class="asum-metric asum-metric--miss">
+            <span class="asum-metric-val">{{ s.kpisMissCount }}/{{ s.evaluatedKpis }}</span>
+            <span class="asum-metric-lbl">KPIs Fora da Meta</span>
+          </div>
+          <div class="asum-metric" [class.asum-metric--hit]="s.teamsAllMetasPct >= 50" [class.asum-metric--miss]="s.teamsAllMetasPct < 50">
+            <span class="asum-metric-val">{{ s.teamsAllMetasPct }}%</span>
+            <span class="asum-metric-lbl">Equipes na Meta ≥85 pts ({{ s.teamsAllMetasCount }}/{{ s.scopedTeamsCount }})</span>
+          </div>
         </div>
-        <div class="asum-metric asum-metric--miss">
-          <span class="asum-metric-val">{{ s.kpisMissCount }}/{{ s.evaluatedKpis }}</span>
-          <span class="asum-metric-lbl">KPIs Fora da Meta</span>
-        </div>
-        <div class="asum-metric" [class.asum-metric--hit]="s.teamsAllMetasPct >= 50" [class.asum-metric--miss]="s.teamsAllMetasPct < 50">
-          <span class="asum-metric-val">{{ s.teamsAllMetasPct }}%</span>
-          <span class="asum-metric-lbl">Equipes na Meta ≥85 pts ({{ s.teamsAllMetasCount }}/{{ s.scopedTeamsCount }})</span>
-        </div>
-      </div>
 
-      <!-- Grid por KPI: Azul = Na Meta | Vermelho = Fora da Meta -->
-      <div class="asum-grid">
+        <!-- Grid por KPI: Azul = Na Meta | Vermelho = Fora da Meta -->
+        <div class="asum-grid">
         <button
           type="button"
           class="asum-kpi"
@@ -78,8 +79,38 @@ import {
           <div class="asum-kpi-mid">
             <span class="asum-kpi-val">{{ item.valueLabel }}</span>
             <span class="asum-kpi-meta">Meta {{ item.metaLabel }}</span>
+            <span class="asum-kpi-delta">{{ item.deltaLabel }}</span>
           </div>
-          <div class="asum-kpi-delta">{{ item.deltaLabel }}</div>
+
+          <!-- Barra de progresso visual vs Meta -->
+          <div class="asum-bar-wrap" *ngIf="item.value !== null">
+            <div class="asum-bar-track">
+              <div class="asum-bar-fill"
+                   [class.asum-bar-fill--hit]="item.hitMeta === true"
+                   [class.asum-bar-fill--miss]="item.hitMeta === false"
+                   [style.width.%]="item.barPct"></div>
+              <div class="asum-bar-meta" [style.left.%]="item.metaLinePct" [title]="'Meta ' + item.metaLabel"></div>
+            </div>
+          </div>
+
+          <!-- Tendência, Equipes na Meta e Peso -->
+          <div class="asum-kpi-chips">
+            <span class="asum-mini-chip" *ngIf="item.teamsTotalKpiCount > 0"
+                  [class.asum-mini-chip--hit]="item.teamsHitKpiPct >= 50"
+                  [class.asum-mini-chip--miss]="item.teamsHitKpiPct < 50">
+              {{ item.teamsHitKpiCount }}/{{ item.teamsTotalKpiCount }} eqp. ({{ item.teamsHitKpiPct }}%)
+            </span>
+            <span class="asum-mini-chip asum-mini-chip--neutral" *ngIf="item.metaPts">
+              Peso {{ item.metaPts }} pts
+            </span>
+            <span class="asum-mini-chip" *ngIf="item.trendLabel"
+                  [class.asum-mini-chip--hit]="item.trendDirection === 'improving'"
+                  [class.asum-mini-chip--miss]="item.trendDirection === 'worsening'"
+                  [class.asum-mini-chip--neutral]="item.trendDirection === 'stable'">
+              {{ item.trendLabel }}
+            </span>
+          </div>
+
           <div class="asum-kpi-ranks" *ngIf="item.onMetaList.length > 0 || item.offMetaList.length > 0">
             <div class="asum-rank-line asum-rank-line--hit" *ngIf="item.onMetaList.length > 0">
               <span class="asum-rank-label">✓ Na Meta<span class="asum-rank-more" *ngIf="item.onMetaTotal > item.onMetaList.length"> ({{ item.onMetaList.length }}/{{ item.onMetaTotal }})</span>:</span>
@@ -99,6 +130,7 @@ import {
             </div>
           </div>
         </button>
+        </div>
       </div>
     </section>
   `,
@@ -173,9 +205,16 @@ import {
       cursor: not-allowed;
     }
 
+    .asum-body {
+      display: grid;
+      grid-template-columns: 205px minmax(0, 1fr);
+      gap: 12px;
+      align-items: stretch;
+    }
+
     .asum-metrics {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: 1fr;
       gap: 10px;
     }
 
@@ -183,11 +222,13 @@ import {
       background: var(--bg-2, #f8fafc);
       border: 1px solid var(--border, #e2e8f0);
       border-radius: 10px;
-      padding: 10px 14px;
+      padding: 12px 14px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 2px;
+      justify-content: center;
+      text-align: center;
+      gap: 3px;
     }
 
     .asum-metric--hit {
@@ -217,7 +258,13 @@ import {
     .asum-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
+      align-items: stretch;
       gap: 10px;
+    }
+
+    @media (max-width: 1080px) {
+      .asum-body { grid-template-columns: 1fr; }
+      .asum-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     }
 
     @media (max-width: 900px) {
@@ -230,17 +277,31 @@ import {
     }
 
     .asum-kpi {
+      position: relative;
+      overflow: hidden;
       text-align: left;
       font: inherit;
       cursor: pointer;
       background: var(--bg-2, #ffffff);
       border: 1px solid var(--border, #e2e8f0);
-      border-left: 4px solid #94a3b8;
       border-radius: 10px;
-      padding: 10px 12px;
-      display: grid;
+      padding: 9px 11px 9px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      align-items: stretch;
       gap: 5px;
       transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .asum-kpi::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 4px;
+      background: linear-gradient(180deg, #94a3b8 0%, rgba(148, 163, 184, 0.22) 100%);
     }
 
     .asum-kpi:hover {
@@ -250,14 +311,20 @@ import {
 
     .asum-kpi--hit {
       border-color: #bfdbfe;
-      border-left-color: #2563eb;
-      background: linear-gradient(135deg, rgba(37, 99, 235, 0.07), rgba(255, 255, 255, 0.92));
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.08), rgba(255, 255, 255, 0.94));
+    }
+
+    .asum-kpi--hit::before {
+      background: linear-gradient(180deg, #2563eb 0%, #60a5fa 65%, rgba(37, 99, 235, 0.2) 100%);
     }
 
     .asum-kpi--miss {
       border-color: #fecdd3;
-      border-left-color: #c0122d;
-      background: linear-gradient(135deg, rgba(192, 18, 45, 0.07), rgba(255, 255, 255, 0.92));
+      background: linear-gradient(135deg, rgba(192, 18, 45, 0.08), rgba(255, 255, 255, 0.94));
+    }
+
+    .asum-kpi--miss::before {
+      background: linear-gradient(180deg, #c0122d 0%, #f43f5e 65%, rgba(192, 18, 45, 0.2) 100%);
     }
 
     .asum-kpi--empty {
@@ -292,13 +359,14 @@ import {
     .asum-kpi-mid {
       display: flex;
       align-items: baseline;
-      justify-content: space-between;
-      gap: 6px;
+      flex-wrap: wrap;
+      gap: 6px 8px;
     }
 
     .asum-kpi-val {
       font-size: 1.15rem;
       font-weight: 800;
+      line-height: 1.1;
       color: var(--text, #0f172a);
     }
 
@@ -307,14 +375,64 @@ import {
 
     .asum-kpi-meta {
       font-size: 0.7rem;
-      font-weight: 600;
-      color: var(--muted-strong, #64748b);
+      font-weight: 700;
+      color: var(--muted-strong, #475569);
     }
 
     .asum-kpi-delta {
-      font-size: 0.69rem;
+      font-size: 0.67rem;
       color: var(--muted-strong, #64748b);
+      margin-left: auto;
     }
+
+    .asum-bar-wrap {
+      padding: 2px 0;
+    }
+
+    .asum-bar-track {
+      position: relative;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.22);
+      overflow: visible;
+    }
+
+    .asum-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.25s ease;
+    }
+
+    .asum-bar-fill--hit { background: #2563eb; }
+    .asum-bar-fill--miss { background: #c0122d; }
+
+    .asum-bar-meta {
+      position: absolute;
+      top: -3px;
+      width: 2px;
+      height: 12px;
+      background: #0f172a;
+      border-radius: 2px;
+      transform: translateX(-1px);
+    }
+
+    .asum-kpi-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+
+    .asum-mini-chip {
+      font-size: 0.64rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .asum-mini-chip--hit { background: rgba(37, 99, 235, 0.12); color: #1d4ed8; }
+    .asum-mini-chip--miss { background: rgba(192, 18, 45, 0.12); color: #b91c1c; }
+    .asum-mini-chip--neutral { background: rgba(100, 116, 139, 0.12); color: #475569; }
 
     .asum-kpi-ranks {
       margin-top: 4px;

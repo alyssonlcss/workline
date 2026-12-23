@@ -356,8 +356,20 @@ export function buildAnalyticSummaryPdfBlock(
       });
     }
 
+    const kpiSubParts: string[] = [];
+    if (item.teamsTotalKpiCount > 0) kpiSubParts.push(`${item.teamsHitKpiCount}/${item.teamsTotalKpiCount} eqp. (${item.teamsHitKpiPct}%)`);
+    if (item.metaPts) kpiSubParts.push(`${item.metaPts} pts`);
+    if (item.trendLabel) kpiSubParts.push(item.trendLabel.replace(/^[📈📉→]\s*/, ''));
+
     rows.push([
-      { text: item.kpi, bold: true, fontSize: 7.2, color: '#0f172a', fillColor: rowFill, margin: [4, 2.5, 4, 2.5] },
+      {
+        stack: [
+          { text: item.kpi, bold: true, fontSize: 7.2, color: '#0f172a' },
+          ...(kpiSubParts.length > 0 ? [{ text: kpiSubParts.join(' · '), fontSize: 5.8, color: GRAY }] : []),
+        ],
+        fillColor: rowFill,
+        margin: [4, 2, 4, 2],
+      },
       { text: item.valueLabel, bold: true, fontSize: 7.5, color: statusColor, fillColor: rowFill, alignment: 'center' as const, margin: [4, 2.5, 4, 2.5] },
       { text: item.metaLabel, fontSize: 7, color: GRAY, fillColor: rowFill, alignment: 'center' as const, margin: [4, 2.5, 4, 2.5] },
       { text: statusText, bold: true, fontSize: 7, color: statusColor, fillColor: rowFill, alignment: 'center' as const, margin: [4, 2.5, 4, 2.5] },
