@@ -155,22 +155,35 @@ import { UiIconComponent } from '../../../shared/components/ui-icon/ui-icon.comp
     }
 
     .team-ver-mais {
-      display: block;
-      width: 100%;
-      border: none;
-      padding: 8px 16px;
-      border-radius: 6px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      justify-self: center;
+      gap: 6px;
+      width: auto;
+      min-width: 240px;
+      border: 1px solid rgba(15, 23, 42, 0.14);
+      padding: 6px 24px;
+      border-radius: 999px;
       cursor: pointer;
       margin-top: 6px;
-      text-align: center;
       font-size: 0.75rem;
       font-weight: 700;
       color: #0f172a;
+      box-shadow: 0 1px 4px rgba(15, 23, 42, 0.07);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+
+    .team-ver-mais:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 3px 8px rgba(15, 23, 42, 0.1);
+      filter: brightness(0.97);
     }
 
     .ev-ver-menos-btn.team-ver-mais {
-      background-color: #e2e8f0;
-      color: #1e293b;
+      background: #f1f5f9;
+      border-color: #cbd5e1;
+      color: #334155;
     }
 
     .ev-clean-days-block {

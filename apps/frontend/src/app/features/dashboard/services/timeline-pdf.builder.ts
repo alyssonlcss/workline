@@ -1,6 +1,7 @@
 // Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 // Software proprietário e confidencial. Uso não autorizado é proibido.
 import { TimelineSegment, buildTimelineSegments, tlFlexGrow } from '../../../shared/utils/timeline-segment.utils';
+import { TimelineSegmentTone, resolveTimelineSegmentVisual } from '../../../shared/utils/timeline-color.utils';
 
 const TIMELINE_IDLE_LABELS = new Set([
   'Sem OS', 'Desl. Intervalo | Sem OS', 'Partida', '1º Desloc.', 'Deslocamento p/OS', 'Retorno Vazio', 'Antes Log Off',
@@ -37,22 +38,17 @@ function resolveSegmentPalette(s: TimelineSegment, ev: any): SegmentPalette {
     s.label.startsWith('2º Desp.') ||
     !!s.isAnomaly;
 
+  let tone: TimelineSegmentTone = 'normal';
   if (s.isInterval) {
-    if (isIntervalAlarm(s, ev)) {
-      return { track: '#e11d48', hatch: '#fda4af', node: '#c0122d', text: '#9f1239', pillBg: '#ffe4e6' };
-    }
-    return { track: '#22c55e', hatch: '#86efac', node: '#16a34a', text: '#166534', pillBg: '#dcfce7' };
+    tone = isIntervalAlarm(s, ev) ? 'interval-alarm' : 'interval';
+  } else if (isRepairAlarm || isDeslocAlarm || isRetornoAlarm || (isIdleLabel && s.label !== 'Deslocamento p/OS' && (s.flags?.length ?? 0) > 0)) {
+    tone = 'alarm';
+  } else if (isIdleLabel && s.label !== 'Deslocamento p/OS') {
+    tone = 'idle';
   }
 
-  if (isRepairAlarm || isDeslocAlarm || isRetornoAlarm || (isIdleLabel && s.label !== 'Deslocamento p/OS' && (s.flags?.length ?? 0) > 0)) {
-    return { track: '#c0122d', node: '#c0122d', text: '#9f1239', pillBg: '#ffe4e6' };
-  }
-
-  if (isIdleLabel && s.label !== 'Deslocamento p/OS') {
-    return { track: '#f59e0b', node: '#d97706', text: '#92400e', pillBg: '#fef3c7' };
-  }
-
-  return { track: '#2563eb', node: '#2563eb', text: '#1e3a8a', pillBg: '#dbeafe' };
+  const vis = resolveTimelineSegmentVisual(s, ev, tone);
+  return { track: vis.trackHex, hatch: vis.hatchHex, node: vis.nodeHex, text: vis.textHex, pillBg: vis.pillBg };
 }
 
 function splitTimeDate(raw?: string): { time: string; date: string } {

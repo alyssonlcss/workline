@@ -3,6 +3,7 @@
 import { Component, Input, OnChanges, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TimelineSegment, buildTimelineSegments, tlFlexGrow } from '../../utils/timeline-segment.utils';
+import { TimelineSegmentTone, TimelineSegmentVisual, resolveTimelineSegmentVisual } from '../../utils/timeline-color.utils';
 
 @Component({
   selector: 'app-timeline-visual',
@@ -12,9 +13,12 @@ import { TimelineSegment, buildTimelineSegments, tlFlexGrow } from '../../utils/
     <div class="tl-container" *ngIf="segments.length > 0">
       <div class="tl-bar">
         <div
-          *ngFor="let seg of segments; let isFirst = first; let isLast = last"
+          *ngFor="let seg of segments; let i = index; let isFirst = first; let isLast = last"
           class="tl-seg"
-          [ngClass]="segmentToneClass(seg)"
+          [style.--tl-track]="visuals[i]?.trackCss"
+          [style.--tl-node]="visuals[i]?.nodeHex"
+          [style.--tl-text]="visuals[i]?.textHex"
+          [style.--tl-pill-bg]="visuals[i]?.pillBg"
           [style.flex-grow]="getFlexGrow(seg.durationMin)"
           [title]="seg.startTime + ' → ' + seg.endTime">
 
@@ -251,6 +255,7 @@ export class TimelineVisualComponent implements OnInit, OnChanges {
   @Input() endAt?: 'despachada' | 'liberada';
 
   segments: TimelineSegment[] = [];
+  visuals: TimelineSegmentVisual[] = [];
 
   private static readonly IDLE_LABELS = new Set([
     'Sem OS', 'Desl. Intervalo | Sem OS', 'Partida', '1º Desloc.', 'Deslocamento p/OS', 'Antes Log Off',
@@ -265,8 +270,16 @@ export class TimelineVisualComponent implements OnInit, OnChanges {
   }
 
   private rebuild(): void {
-    if (!this.ev) { this.segments = []; return; }
+    if (!this.ev) { this.segments = []; this.visuals = []; return; }
     this.segments = buildTimelineSegments(this.ev, this.hidePartida ?? false, this.trimToACaminho ?? false, this.startAt, this.endAt);
+    this.visuals = this.segments.map((seg) => resolveTimelineSegmentVisual(seg, this.ev, this.resolveTone(seg)));
+  }
+
+  private resolveTone(seg: TimelineSegment): TimelineSegmentTone {
+    if (seg.isInterval) return this.isIntervalAlarm(seg) ? 'interval-alarm' : 'interval';
+    if (this.isIdleHighSegment(seg) || this.isRepairAlarmSegment(seg) || this.isLoginAlarmSegment(seg)) return 'alarm';
+    if (this.isIdleSegment(seg)) return 'idle';
+    return 'normal';
   }
 
   getFlexGrow(durationMin: number): number {

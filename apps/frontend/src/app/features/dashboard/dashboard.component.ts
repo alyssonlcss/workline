@@ -3958,22 +3958,30 @@ type SavedFilterState = {
       }
 
       .ev-ver-mais-btn {
-        display: block;
-        width: 100%;
-        padding: 5px 12px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        justify-self: center;
+        gap: 6px;
+        width: auto;
+        min-width: 240px;
+        padding: 6px 24px;
         font-size: 0.75rem;
-        color: #3b82f6;
-        background: transparent;
-        border: 1px dashed #3b82f6;
-        border-radius: 4px;
+        font-weight: 700;
+        color: #1e40af;
+        background: #eff6ff;
+        border: 1px solid #bfdbfe;
+        border-radius: 999px;
         cursor: pointer;
-        text-align: center;
-        margin-top: 2px;
-        transition: background 0.15s;
+        margin-top: 6px;
+        box-shadow: 0 1px 4px rgba(37, 99, 235, 0.09);
+        transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
       }
 
       .ev-ver-mais-btn:hover {
-        background: rgba(59, 130, 246, 0.08);
+        background: #dbeafe;
+        transform: translateY(-1px);
+        box-shadow: 0 3px 8px rgba(37, 99, 235, 0.14);
       }
 
       .osdia-ev-header {
