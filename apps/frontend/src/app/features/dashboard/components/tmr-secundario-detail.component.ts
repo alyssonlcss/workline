@@ -183,7 +183,7 @@ interface TmrDateGroup {
     .tmr-day-pill--danger { background: #fee2e2; color: #991b1b; border-color: #fecaca; }
     .tmr-day-pill--warn { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
     .tmr-day-pill--ok { background: #dbeafe; color: #1e40af; border-color: #bfdbfe; }
-    .tmr-sec-order { background: transparent; border: none; border-bottom: 1px solid rgba(148, 163, 184, 0.22); border-left: 3px solid #c0122d; border-radius: 0; padding: 8px 4px 10px 12px; display: grid; gap: 6px; }
+    .tmr-sec-order { background: transparent; border: none; border-bottom: 1px solid rgba(148, 163, 184, 0.22); border-left: 3.5px solid #c0122d; border-radius: 8px 0 0 8px; padding: 8px 4px 10px 12px; display: grid; gap: 6px; }
     .tmr-sec-order--ok { background: transparent; border-left-color: #2563eb; }
     .tmr-sec-order--marginal { background: transparent; border-left-color: #2563eb; }
     .tmr-sec-order-head { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }

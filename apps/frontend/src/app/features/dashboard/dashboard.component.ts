@@ -3842,7 +3842,7 @@ type SavedFilterState = {
       .rpt-action-gain { font-size: 0.7rem; font-weight: 800; padding: 2px 9px; border-radius: 999px; background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; margin-left: auto; }
       .rpt-action-focus { font-size: 0.74rem; color: var(--muted-strong); }
       .rpt-action-items { display: grid; gap: 8px; }
-      .rpt-action-item { padding: 8px 4px 10px 12px; border-radius: 0; background: transparent; border: none; border-bottom: 1px solid rgba(148, 163, 184, 0.22); border-left: 3px solid #d97706; display: grid; gap: 4px; }
+      .rpt-action-item { padding: 8px 4px 10px 12px; border-radius: 8px 0 0 8px; background: transparent; border: none; border-bottom: 1px solid rgba(148, 163, 184, 0.22); border-left: 3.5px solid #d97706; display: grid; gap: 4px; }
       .rpt-action-item--crit { border-left-color: #c0122d; background: transparent; }
       .rpt-action-item-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
       .rpt-action-prio { font-size: 0.68rem; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: rgba(192, 18, 45, 0.1); color: #b91c3a; border: 1px solid rgba(192, 18, 45, 0.28); }
@@ -3942,7 +3942,7 @@ type SavedFilterState = {
 
       /* Evidence prose rows — limpo sem quadrado dentro de quadrado */
       .osdia-ev-list { display: grid; gap: 8px; margin-top: 6px; }
-      .osdia-ev-item { background: transparent; border: none; border-bottom: 1px solid rgba(148, 163, 184, 0.22); border-left: 3px solid #c0122d; border-radius: 0; padding: 8px 4px 10px 12px; display: grid; gap: 6px; }
+      .osdia-ev-item { background: transparent; border: none; border-bottom: 1px solid rgba(148, 163, 184, 0.22); border-left: 3.5px solid #c0122d; border-radius: 8px 0 0 8px; padding: 8px 4px 10px 12px; display: grid; gap: 6px; }
       .osdia-ev-item--yellow { border-left-color: #eab308; }
       .osdia-ev-item--green { border-left-color: #2563eb; }
 

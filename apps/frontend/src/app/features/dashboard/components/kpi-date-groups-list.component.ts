@@ -88,8 +88,8 @@ import { UiIconComponent } from '../../../shared/components/ui-icon/ui-icon.comp
       background: transparent;
       border: none;
       border-bottom: 1px solid rgba(148, 163, 184, 0.22);
-      border-left: 3px solid #c0122d;
-      border-radius: 0;
+      border-left: 3.5px solid #c0122d;
+      border-radius: 8px 0 0 8px;
       padding: 8px 4px 10px 12px;
       display: grid;
       gap: 6px;
