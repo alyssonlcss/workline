@@ -93,8 +93,8 @@ import { TimelineSegment, buildTimelineSegments, tlFlexGrow } from '../../utils/
       align-items: center;
       justify-content: center;
       border-right: 2px solid #fff;
-      background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%);
-      color: #14532d;
+      background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+      color: #1e3a8a;
       font-size: 0.8rem;
       font-weight: 600;
       min-width: max(85px, max-content);
@@ -115,9 +115,9 @@ import { TimelineSegment, buildTimelineSegments, tlFlexGrow } from '../../utils/
       border-bottom-right-radius: 8px;
     }
     .segment-interval {
-      background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%) !important;
-      color: #1e3a8a !important;
-      border: 2px dashed #93c5fd !important;
+      background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%) !important;
+      color: #14532d !important;
+      border: 2px dashed #86efac !important;
     }
     .segment-interval--alarm {
       background: linear-gradient(135deg, #fca5a5 0%, #f87171 100%) !important;

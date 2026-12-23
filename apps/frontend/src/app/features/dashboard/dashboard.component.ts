@@ -6656,7 +6656,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     // Cores exatas dos segmentos da timeline (tons)
     const redColor = '#f87171'; // vermelho dos segmentos
     const yellowColor = '#fde68a'; // amarelo dos segmentos ociosos
-    const greenColor = '#bbf7d0'; // verde dos segmentos normais
+    const greenColor = '#bfdbfe'; // azul dos segmentos normais (sem red flag)
 
     if (red > 0) {
       const mid = start + rp / 2;
