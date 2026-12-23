@@ -1,3 +1,5 @@
+// Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
+// Software proprietário e confidencial. Uso não autorizado é proibido.
 import { Component, Input, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TimelineSegment, buildTimelineSegments, tlFlexGrow } from '../../utils/timeline-segment.utils';
@@ -7,231 +9,300 @@ import { TimelineSegment, buildTimelineSegments, tlFlexGrow } from '../../utils/
   standalone: true,
   imports: [CommonModule],
   template: `
-    <div class="timeline-visual-container">
-      <!-- Barra principal da timeline -->
-      <div class="timeline-bar">
-        <div 
-          *ngFor="let seg of segments; let i = index; let isLast = last" 
-          class="timeline-segment" 
-          [class.segment-interval]="seg.isInterval && !isIntervalAlarm(seg)"
-          [class.segment-interval--alarm]="seg.isInterval && isIntervalAlarm(seg)"
-          [class.segment-idle]="!seg.isInterval && isIdleSegment(seg)"
-          [class.segment-idle--high]="!seg.isInterval && isIdleHighSegment(seg)"
-          [class.segment-repair-alarm]="!seg.isInterval && (isRepairAlarmSegment(seg) || isLoginAlarmSegment(seg))"
+    <div class="tl-container" *ngIf="segments.length > 0">
+      <div class="tl-bar">
+        <div
+          *ngFor="let seg of segments; let isFirst = first; let isLast = last"
+          class="tl-seg"
+          [ngClass]="segmentToneClass(seg)"
           [style.flex-grow]="getFlexGrow(seg.durationMin)"
           [title]="seg.startTime + ' → ' + seg.endTime">
-          
-          <!-- Conteúdo da barra (label - minutos) -->
-          <div class="segment-bar-content">
 
-            <span class="seg-two-line">
-              <ng-container *ngIf="seg.subtitle; else defaultSeg">
-                <span class="seg-name">{{ seg.label }} — {{ seg.overrideDuration ?? (seg.durationMin + 'min') }}</span>
-                <span class="seg-sub">{{ seg.subtitle }}</span>
-              </ng-container>
-              <ng-template #defaultSeg>
-                <span class="seg-name">{{ seg.label }}</span>
-                <span class="seg-dur">{{ seg.overrideDuration ?? (seg.durationMin + 'min') }}</span>
-              </ng-template>
+          <!-- Rótulo + duração acima da trilha -->
+          <div class="tl-top">
+            <span class="tl-name">{{ seg.label }}</span>
+            <span class="tl-dur">{{ seg.overrideDuration ?? (seg.durationMin + ' min') }}</span>
+            <span class="tl-sub" *ngIf="seg.subtitle">{{ seg.subtitle }}</span>
+          </div>
+
+          <!-- Trilha slim contínua + nós de transição -->
+          <div class="tl-track">
+            <span class="tl-node tl-node--start" [class.tl-node--first]="isFirst"></span>
+            <span *ngIf="isLast" class="tl-node tl-node--end"></span>
+          </div>
+
+          <!-- Espaçadores invisíveis para garantir largura mínima e evitar sobreposição dos marcos -->
+          <div class="tl-spacers" aria-hidden="true">
+            <div class="tl-mk-spacer">{{ seg.startLabel }}<br>{{ seg.startTime }}</div>
+            <div *ngIf="isLast" class="tl-mk-spacer tl-mk-spacer--end">{{ seg.endLabel }}<br>{{ seg.endTime }}</div>
+          </div>
+
+          <!-- Marco de início -->
+          <div class="tl-marker tl-marker--start" [class.tl-marker--first]="isFirst">
+            <span class="tl-mk-lbl">{{ seg.startLabel }}</span>
+            <span class="tl-mk-dt">
+              <span class="tl-mk-time">{{ splitTimeDate(seg.startTime).time }}</span>
+              <span class="tl-mk-date" *ngIf="splitTimeDate(seg.startTime).date">{{ splitTimeDate(seg.startTime).date }}</span>
             </span>
-
           </div>
 
-          <!-- Marcadores invisíveis para forçar a largura e evitar sobreposição dos absolutos -->
-          <div class="spacers-container" aria-hidden="true" style="display: flex; width: 100%; justify-content: space-between; height: 0; visibility: hidden; overflow: hidden;">
-            <div class="time-marker-spacer">
-              {{ seg.startLabel }}<br>{{ seg.startTime }}
-            </div>
-            <div *ngIf="isLast" class="time-marker-spacer" style="padding-left: 20px;">
-              {{ seg.endLabel }}<br>{{ seg.endTime }}
-            </div>
-          </div>
-
-          <!-- Marcador de horário de início -->
-          <div class="time-marker start-marker">
-            {{ seg.startLabel }}<br>{{ seg.startTime }}
-          </div>
-          
-          <!-- Marcador de horário de fim (apenas no último segmento) -->
-          <div *ngIf="isLast" class="time-marker end-marker">
-            {{ seg.endLabel }}<br>{{ seg.endTime }}
+          <!-- Marco de fim (apenas no último segmento) -->
+          <div *ngIf="isLast" class="tl-marker tl-marker--end">
+            <span class="tl-mk-lbl">{{ seg.endLabel }}</span>
+            <span class="tl-mk-dt">
+              <span class="tl-mk-time">{{ splitTimeDate(seg.endTime).time }}</span>
+              <span class="tl-mk-date" *ngIf="splitTimeDate(seg.endTime).date">{{ splitTimeDate(seg.endTime).date }}</span>
+            </span>
           </div>
         </div>
       </div>
     </div>
   `,
   styles: [`
-    .time-marker-spacer {
-      visibility: hidden;
-      height: 0;
-      overflow: hidden;
-      font-size: 0.62rem;
-      font-weight: 600;
-      line-height: 1.4;
-      white-space: nowrap;
-      padding-left: 3px;
-    }
-    .timeline-visual-container {
-      margin: 0.5rem 0 2.5rem 0;
-      font-family: sans-serif;
+    .tl-container {
+      margin: 0.45rem 0 2.55rem;
+      padding: 0 2px;
       position: relative;
+      font-family: inherit;
     }
-    .timeline-bar {
+    .tl-bar {
       display: flex;
       width: 100%;
-      height: 36px;
-      border-radius: 8px;
-      background: linear-gradient(to bottom, #f8f9fa, #e9ecef);
-      overflow: visible;
-      position: relative;
-      box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+      align-items: flex-end;
     }
-    .timeline-segment {
+    .tl-seg {
       position: relative;
       display: flex;
       flex-direction: column;
+      gap: 7px;
+      min-width: max(92px, max-content);
+      font-variant-numeric: tabular-nums;
+      --tl-text: #1e3a8a;
+      --tl-node: #2563eb;
+      --tl-pill-bg: rgba(37, 99, 235, 0.09);
+      --tl-track: linear-gradient(90deg, #3b82f6, #2563eb);
+    }
+    .tl-seg--interval {
+      --tl-text: #166534;
+      --tl-node: #16a34a;
+      --tl-pill-bg: rgba(22, 163, 74, 0.11);
+      --tl-track: repeating-linear-gradient(-45deg, #22c55e, #22c55e 4px, #86efac 4px, #86efac 8px);
+    }
+    .tl-seg--interval-alarm {
+      --tl-text: #9f1239;
+      --tl-node: #c0122d;
+      --tl-pill-bg: rgba(192, 18, 45, 0.1);
+      --tl-track: repeating-linear-gradient(-45deg, #e11d48, #e11d48 4px, #fda4af 4px, #fda4af 8px);
+    }
+    .tl-seg--idle {
+      --tl-text: #92400e;
+      --tl-node: #d97706;
+      --tl-pill-bg: rgba(217, 119, 6, 0.12);
+      --tl-track: linear-gradient(90deg, #f59e0b, #d97706);
+    }
+    .tl-seg--alarm {
+      --tl-text: #9f1239;
+      --tl-node: #c0122d;
+      --tl-pill-bg: rgba(192, 18, 45, 0.1);
+      --tl-track: linear-gradient(90deg, #e11d48, #c0122d);
+    }
+
+    .tl-top {
+      display: flex;
       align-items: center;
       justify-content: center;
-      border-right: 2px solid #fff;
-      background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
-      color: #1e3a8a;
-      font-size: 0.8rem;
-      font-weight: 600;
-      min-width: max(85px, max-content);
-      padding: 0 12px;
-      transition: all 0.2s ease;
-    }
-    .timeline-segment:hover {
-      filter: brightness(1.05);
-      z-index: 10;
-    }
-    .timeline-segment:first-child {
-      border-top-left-radius: 8px;
-      border-bottom-left-radius: 8px;
-    }
-    .timeline-segment:last-child {
-      border-right: none;
-      border-top-right-radius: 8px;
-      border-bottom-right-radius: 8px;
-    }
-    .segment-interval {
-      background: linear-gradient(135deg, #dcfce7 0%, #bbf7d0 100%) !important;
-      color: #14532d !important;
-      border: 2px dashed #86efac !important;
-    }
-    .segment-interval--alarm {
-      background: linear-gradient(135deg, #fca5a5 0%, #f87171 100%) !important;
-      color: #7f1d1d !important;
-      border: 2px dashed #ef4444 !important;
-    }
-    .segment-idle {
-      background: linear-gradient(135deg, #fef9c3 0%, #fde68a 100%) !important;
-      color: #78350f !important;
-      border-right-color: #fff !important;
-    }
-    .segment-idle--high {
-      background: linear-gradient(135deg, #fca5a5 0%, #f87171 100%) !important;
-      color: #7f1d1d !important;
-      border-right-color: #fff !important;
-    }
-    .segment-repair-alarm {
-      background: linear-gradient(135deg, #fca5a5 0%, #f87171 100%) !important;
-      color: #7f1d1d !important;
-      border-right-color: #fff !important;
-    }
-    .segment-bar-content {
-      position: relative;
-      z-index: 2;
-      display: flex;
-      align-items: center;
+      flex-wrap: wrap;
       gap: 4px;
-      font-size: 0.75rem;
+      padding: 0 8px;
+      color: var(--tl-text);
       white-space: nowrap;
+      line-height: 1.15;
     }
-    .seg-two-line {
+    .tl-name {
+      font-size: 0.72rem;
+      font-weight: 700;
+    }
+    .tl-dur {
+      font-size: 0.66rem;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--tl-pill-bg);
+      color: var(--tl-text);
+    }
+    .tl-sub {
+      font-size: 0.62rem;
+      font-weight: 700;
+      opacity: 0.85;
+    }
+
+    .tl-track {
+      position: relative;
+      height: 8px;
+      width: 100%;
+      background: var(--tl-track);
+      transition: filter 150ms ease, transform 150ms ease;
+    }
+    .tl-seg:first-child .tl-track {
+      border-top-left-radius: 999px;
+      border-bottom-left-radius: 999px;
+    }
+    .tl-seg:last-child .tl-track {
+      border-top-right-radius: 999px;
+      border-bottom-right-radius: 999px;
+    }
+    .tl-seg:hover .tl-track {
+      filter: brightness(1.08);
+    }
+
+    .tl-node {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      background: #ffffff;
+      border: 2.5px solid var(--tl-node);
+      box-shadow: 0 0 0 2px #ffffff;
+      z-index: 4;
+    }
+    .tl-node--start { left: -5px; }
+    .tl-node--first { left: 0; }
+    .tl-node--end { right: 0; }
+
+    .tl-spacers {
       display: flex;
-      flex-direction: column;
-      align-items: center;
-      line-height: 1.2;
+      width: 100%;
+      justify-content: space-between;
+      height: 0;
+      visibility: hidden;
+      overflow: hidden;
     }
-    .seg-name {
-      font-size: 0.75rem;
-      font-weight: 700;
-    }
-    .seg-dur {
-      font-size: 0.68rem;
-      font-weight: 700;
-    }
-    .seg-sub {
+    .tl-mk-spacer {
       font-size: 0.64rem;
       font-weight: 700;
+      line-height: 1.25;
+      white-space: nowrap;
+      padding-right: 10px;
     }
-    .interval-icon {
-      font-size: 0.8rem;
-    }
-
-    /* Indicador de flag associada */
-    .flag-indicator {
-      color: #dc2626;
-      font-size: 0.9rem;
-      animation: pulse 2s infinite;
-    }
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.5; }
+    .tl-mk-spacer--end {
+      padding-right: 0;
+      padding-left: 18px;
     }
 
-    /* Marcadores de horário */
-    .time-marker {
+    .tl-marker {
       position: absolute;
       top: 100%;
-      margin-top: 4px;
-      font-size: 0.62rem;
-      color: #4b5563;
-      font-weight: 600;
-      line-height: 1.4;
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
       white-space: nowrap;
-      border-left: 2px solid #9ca3af;
-      padding-left: 3px;
+      font-variant-numeric: tabular-nums;
     }
-    .start-marker {
-      left: 0;
+    .tl-marker::before {
+      content: '';
+      position: absolute;
+      top: -8px;
+      left: 4px;
+      width: 1px;
+      height: 6px;
+      background: #cbd5e1;
     }
-    .end-marker {
+    .tl-marker--start { left: -5px; }
+    .tl-marker--first { left: 0; }
+    .tl-marker--end {
       right: 0;
-      border-left: none;
-      border-right: 2px solid #9ca3af;
-      padding-left: 0;
-      padding-right: 3px;
+      align-items: flex-end;
       text-align: right;
     }
-  `]
+    .tl-marker--end::before {
+      left: auto;
+      right: 4px;
+    }
+    .tl-mk-lbl {
+      font-size: 0.62rem;
+      font-weight: 600;
+      color: #64748b;
+    }
+    .tl-mk-dt {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 3px;
+    }
+    .tl-mk-time {
+      font-size: 0.67rem;
+      font-weight: 800;
+      color: #0f172a;
+    }
+    .tl-mk-date {
+      font-size: 0.59rem;
+      font-weight: 500;
+      color: #94a3b8;
+    }
+  `],
 })
 export class TimelineVisualComponent implements OnInit {
   @Input() ev: any;
-  @Input() hidePartida: boolean = false;
-  @Input() trimToACaminho: boolean = false;
+  @Input() hidePartida = false;
+  @Input() trimToACaminho = false;
 
   segments: TimelineSegment[] = [];
 
-  ngOnInit() {
-    this.buildTimeline();
+  private static readonly IDLE_LABELS = new Set([
+    'Sem OS', 'Desl. Intervalo | Sem OS', 'Partida', '1º Desloc.', 'Deslocamento p/OS', 'Antes Log Off',
+  ]);
+
+  ngOnInit(): void {
+    if (!this.ev) return;
+    this.segments = buildTimelineSegments(this.ev, this.hidePartida ?? false, this.trimToACaminho ?? false);
   }
 
-  // Escala logarítmica: comprime intervalos longos e aumenta segmentos curtos
   getFlexGrow(durationMin: number): number {
     return tlFlexGrow(durationMin);
   }
 
-  private static readonly IDLE_LABELS = new Set(['Sem OS', 'Desl. Intervalo | Sem OS', 'Partida', '1º Desloc.', 'Deslocamento p/OS', 'Antes Log Off']);
+  splitTimeDate(raw?: string): { time: string; date: string } {
+    const trimmed = (raw ?? '').trim();
+    if (!trimmed) return { time: '', date: '' };
+    const idx = trimmed.indexOf(' ');
+    if (idx === -1) return { time: trimmed, date: '' };
+    return { time: trimmed.slice(0, idx), date: trimmed.slice(idx + 1).trim() };
+  }
+
+  segmentToneClass(seg: TimelineSegment): string {
+    if (seg.isInterval) {
+      return this.isIntervalAlarm(seg) ? 'tl-seg--interval-alarm' : 'tl-seg--interval';
+    }
+    if (this.isIdleHighSegment(seg) || this.isRepairAlarmSegment(seg) || this.isLoginAlarmSegment(seg)) {
+      return 'tl-seg--alarm';
+    }
+    if (this.isIdleSegment(seg)) {
+      return 'tl-seg--idle';
+    }
+    return '';
+  }
 
   isIdleSegment(seg: TimelineSegment): boolean {
-    return (TimelineVisualComponent.IDLE_LABELS.has(seg.label) || seg.label.startsWith('1º Desp.') || seg.label.startsWith('2º Desp.') || !!seg.isAnomaly) && seg.label !== 'Deslocamento p/OS';
+    return (
+      TimelineVisualComponent.IDLE_LABELS.has(seg.label) ||
+      seg.label.startsWith('1º Desp.') ||
+      seg.label.startsWith('2º Desp.') ||
+      !!seg.isAnomaly
+    ) && seg.label !== 'Deslocamento p/OS';
   }
 
   isIdleHighSegment(seg: TimelineSegment): boolean {
-    return ((TimelineVisualComponent.IDLE_LABELS.has(seg.label) || seg.label.startsWith('1º Desp.') || seg.label.startsWith('2º Desp.') || !!seg.isAnomaly) && ((seg.flags?.length ?? 0) > 0))
-      || ((seg.label === 'Retorno a base' || seg.label === 'Retorno Vazio' || seg.label === 'Log In') && (seg.flags?.length ?? 0) > 0);
+    return (
+      ((TimelineVisualComponent.IDLE_LABELS.has(seg.label) ||
+        seg.label.startsWith('1º Desp.') ||
+        seg.label.startsWith('2º Desp.') ||
+        !!seg.isAnomaly) &&
+        (seg.flags?.length ?? 0) > 0) ||
+      ((seg.label === 'Retorno a base' || seg.label === 'Retorno Vazio' || seg.label === 'Log In') &&
+        (seg.flags?.length ?? 0) > 0)
+    );
   }
 
   isRepairAlarmSegment(seg: TimelineSegment): boolean {
@@ -246,12 +317,13 @@ export class TimelineVisualComponent implements OnInit {
     if (!seg.isInterval) return false;
     if (seg.flags && seg.flags.length > 0) return true;
     if (this.ev?.flags?.includes('intervalo_por_ultimo')) return true;
-    if (this.ev?.fim_intervalo && (this.ev?.retorno_excedente_details?.from === this.ev?.fim_intervalo || this.ev?.fim_intervalo === this.ev?.liberada)) return true;
+    if (
+      this.ev?.fim_intervalo &&
+      (this.ev?.retorno_excedente_details?.from === this.ev?.fim_intervalo ||
+        this.ev?.fim_intervalo === this.ev?.liberada)
+    ) {
+      return true;
+    }
     return false;
-  }
-
-  private buildTimeline() {
-    if (!this.ev) return;
-    this.segments = buildTimelineSegments(this.ev, this.hidePartida ?? false, this.trimToACaminho ?? false);
   }
 }

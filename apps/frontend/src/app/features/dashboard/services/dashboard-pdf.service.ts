@@ -3,7 +3,8 @@ import { IncidencePdfFormatter } from '../utils/incidence-pdf-formatter.util';
 // Software proprietário e confidencial. Uso não autorizado é proibido.
 import { Injectable } from '@angular/core';
 import type { GeneratedReport, ReportKpiInsight } from '../../../core/api/scanner-api.service';
-import { TimelineSegment, buildTimelineSegments, extractTime, parseDt, tlFlexGrow, getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
+import { buildTimelineSegments, extractTime, parseDt, getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
+import { buildSlimTimelinePdfBlock } from './timeline-pdf.builder';
 import { computeKpiBarWidthPct, computeKpiMetaLinePct, getKpiDescription, getKpiVisualMeta } from '../../../shared/utils/kpi-descriptions.util'; import { getTempoPadraoExceedLabel } from '../../../shared/utils/dashboard-presentation.utils';
 import { buildAnalyticSummaryPdfBlock, buildAnalyticTrendChartPdfBlock } from './analytic-pdf-chart.builder';
 import type { AnalyticSummaryScope, ResolveTeamTypeFn } from './analytic-summary.helper';
@@ -92,10 +93,6 @@ export class DashboardPdfService {
 
 
 
-  private static readonly TIMELINE_IDLE_LABELS = new Set([
-    'Sem OS', 'Desl. Intervalo | Sem OS', 'Partida', '1º Desloc.', 'Deslocamento p/OS', 'Retorno Vazio',
-  ]);
-
   private getOciosoTotal(ev: any): number | null {
     const segs = buildTimelineSegments(ev, false);
     let total = 0;
@@ -121,117 +118,7 @@ export class DashboardPdfService {
   }
 
   private buildTimelinePdfBlock(ev: any, hidePartida = false, trimToACaminho = false): any | null {
-    const segs = buildTimelineSegments(ev, hidePartida, trimToACaminho);
-    if (!segs.length) return null;
-
-    const IDLE = DashboardPdfService.TIMELINE_IDLE_LABELS;
-    const isRepairAlarm = (s: TimelineSegment): boolean => (s.label === 'Reparo' || s.label === 'Log In') && (s.flags?.length ?? 0) > 0;
-    const isDeslocAlarm = (s: TimelineSegment): boolean => s.label === 'Deslocamento p/OS' && (s.flags?.length ?? 0) > 0;
-    const isIdleLabel = (s: TimelineSegment): boolean => IDLE.has(s.label) || s.label.startsWith('1º Desp.') || s.label.startsWith('2º Desp.') || !!s.isAnomaly;
-    const isRetornoBaseAlarm = (s: TimelineSegment): boolean => s.label === 'Retorno a base' && (s.flags?.length ?? 0) > 0;
-    const getFill = (s: TimelineSegment): string =>
-      s.isInterval ? '#dcfce7' : isRepairAlarm(s) || isDeslocAlarm(s) || isRetornoBaseAlarm(s) ? '#fca5a5' :
-      s.label === 'Deslocamento p/OS' ? '#dbeafe' :
-      isIdleLabel(s) ? ((s.flags?.length ?? 0) > 0 ? '#fca5a5' : '#fef9c3') : '#dbeafe';
-    const getTxtColor = (s: TimelineSegment): string =>
-      s.isInterval ? '#14532d' : (isRepairAlarm(s) || isDeslocAlarm(s) || isRetornoBaseAlarm(s) || (isIdleLabel(s) && s.label !== 'Deslocamento p/OS' && (s.flags?.length ?? 0) > 0)) ? '#7f1d1d' : (isIdleLabel(s) && s.label !== 'Deslocamento p/OS') ? '#78350f' : '#1e3a8a';
-
-    // 1. Larguras proporcionais puras (mesma lógica do flex-grow da web).
-    const CHAR_W = 3.8;   // pt/char estimado para Roboto bold 5.5pt (aumentado para evitar quebras)
-    const TOTAL_W = 495;  // Largura ideal da timeline dentro do card arredondado (535pt)
-    const MAX_PAGE_W = 510; // Largura máxima segura dentro do card arredondado (535pt)
-    const grows = segs.map(s => tlFlexGrow(s.durationMin));
-    const totalGrow = grows.reduce((a, b) => a + b, 0);
-    const rawWidths = grows.map(g => (g / totalGrow) * TOTAL_W);
-
-    // 2. Mínimo para caber o texto em uma linha e espaço para o marcador de tempo abaixo (aprox. 42pt).
-    const minWidths = segs.map(s => {
-      const durStr = s.overrideDuration ?? `${s.durationMin}min`;
-      const durFull = s.subtitle ? `${durStr} | ${s.subtitle}` : durStr;
-      const textWidth = Math.ceil(Math.max(s.label.length, durFull.length) * CHAR_W + 4);
-      return Math.max(42, textWidth); // 42pt guarantees space for time markers like "13:37 01/07"
-    });
-
-    // 3. Aplica mínimos (boost segmentos estreitos demais).
-    let widths = segs.map((_, i) => Math.max(minWidths[i], Math.round(rawWidths[i])));
-
-    // 4. Se os boosts causaram estouro, reduz de forma inteligente para não quebrar o texto.
-    let totalW = widths.reduce((a, b) => a + b, 0);
-    if (totalW > TOTAL_W) {
-      const excess = totalW - TOTAL_W;
-      const slack = widths.map((w, i) => Math.max(0, w - minWidths[i]));
-      const totalSlack = slack.reduce((a, b) => a + b, 0);
-      
-      if (totalSlack > 0) {
-        // Reduz usando apenas o slack disponível (nunca espreme abaixo do minWidth nesta etapa)
-        const safeReduction = Math.min(1, excess / totalSlack);
-        widths = widths.map((w, i) => Math.round(w - slack[i] * safeReduction));
-      }
-      
-      // Se mesmo consumindo todo o slack a tabela ultrapassar o limite físico da página,
-      // somos forçados a comprimir abaixo do minWidth para não cortar o PDF.
-      totalW = widths.reduce((a, b) => a + b, 0);
-      if (totalW > MAX_PAGE_W) {
-        const hardExcess = totalW - MAX_PAGE_W;
-        widths = widths.map(w => Math.max(20, Math.round(w - (w / totalW) * hardExcess)));
-      }
-    }
-
-    const barRow = segs.map((s) => {
-      const durStr = s.overrideDuration ?? `${s.durationMin}min`;
-      const stack: any[] = [];
-      const cleanLabel = this.stripEmojiForPdf(s.label);
-      if (s.subtitle) {
-        stack.push({ text: `${cleanLabel} — ${durStr}`, fontSize: 6, bold: true, color: getTxtColor(s), alignment: 'center' as const });
-        stack.push({ text: s.subtitle, fontSize: 5.1, bold: true, color: getTxtColor(s), alignment: 'center' as const });
-      } else {
-        stack.push({ text: cleanLabel, fontSize: 5.5, bold: true, color: getTxtColor(s), alignment: 'center' as const });
-        stack.push({ text: durStr, fontSize: 5, bold: true, color: getTxtColor(s), alignment: 'center' as const });
-      }
-      return { stack, fillColor: getFill(s) };
-    });
-
-    const LINE_H = 14;
-    const mkLineCol = () => ({ canvas: [{ type: 'line', x1: 1, y1: 0, x2: 1, y2: LINE_H, lineWidth: 0.8, lineColor: '#9ca3af' }], width: 2 });
-    const mkLeftMarker = (label: string, time: string) => ({
-      columns: [mkLineCol(), { text: `${label}\n${time}`, fontSize: 4.5, color: '#6b7280', lineHeight: 1.3 }],
-      columnGap: 1,
-    });
-    const mkRightMarker = (label: string, time: string) => ({
-      columns: [{ text: `${label}\n${time}`, fontSize: 4.5, color: '#6b7280', lineHeight: 1.3, alignment: 'right' as const }, mkLineCol()],
-      columnGap: 1,
-    });
-
-    const timeRow = segs.map((s, i) => {
-      const isLast = i === segs.length - 1;
-      if (isLast) {
-        return {
-          columns: [
-            { ...mkLeftMarker(s.startLabel ?? '', s.startTime ?? ''), width: 'auto' },
-            { width: '*', text: '' },
-            { ...mkRightMarker(s.endLabel ?? '', s.endTime ?? ''), width: 'auto' },
-          ],
-        };
-      }
-      return mkLeftMarker(s.startLabel ?? '', s.startTime ?? '');
-    });
-
-    return {
-      table: {
-        widths,
-        body: [barRow, timeRow],
-      },
-      layout: {
-        hLineWidth: () => 0,
-        vLineWidth: (i: number) => (i > 0 && i < segs.length ? 1 : 0),
-        vLineColor: () => '#ffffff',
-        paddingLeft: () => 0,
-        paddingRight: () => 0,
-        paddingTop: () => 2,
-        paddingBottom: () => 2,
-      },
-      margin: [0, 4, 0, 8],
-    };
+    return buildSlimTimelinePdfBlock(ev, (t) => this.stripEmojiForPdf(t), hidePartida, trimToACaminho);
   }
 
   /**
