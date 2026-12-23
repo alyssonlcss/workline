@@ -167,3 +167,24 @@ export function resolveTimelineSegmentVisual(
     intensity: t,
   };
 }
+
+/**
+ * Calcula a cor de fundo suave da linha do Ranking/Scorecard em gradiente contínuo:
+ * - Score ≥ 85 pts: gradiente Azul claro (85 pts) → Azul mais presente no topo (≥ 107 pts).
+ * - 80 ≤ Score < 85 pts: azulzinho bem claro (mais leve que os ≥ 85 pts).
+ * - Score < 80 pts: gradiente Rosado suave (79 pts) → Vermelho claro mais intenso na base (≤ 45 pts).
+ */
+export function getScorecardRowBg(score: number | null | undefined, metaScore = 85): string {
+  if (score == null || !Number.isFinite(score)) return '#ffffff';
+  if (score >= metaScore) {
+    const t = clamp01((score - metaScore) / 22);
+    return lerpHex('#e8f1ff', '#dbeafe', t);
+  }
+  const softBlueFloor = metaScore - 5; // 80 pts
+  if (score >= softBlueFloor) {
+    const t = clamp01((score - softBlueFloor) / 5);
+    return lerpHex('#f8fbff', '#f0f6ff', t);
+  }
+  const t = clamp01((softBlueFloor - score) / 35);
+  return lerpHex('#fff5f6', '#fecdd3', t);
+}

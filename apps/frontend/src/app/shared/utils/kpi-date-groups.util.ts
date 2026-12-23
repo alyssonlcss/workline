@@ -3,6 +3,7 @@
 import type { OperationalOsExpansionMode } from '../../features/dashboard/components/operational-display-options-dropdown.component';
 import { filterDayOrdersByMode } from './operational-display-filter.util';
 import { getEvidenceColor } from './timeline-segment.utils';
+import { buildPdfRoundedDateBanner } from '../../features/dashboard/services/pdf-visual.util';
 
 export interface KpiDateGroup<T extends { date_ref?: string } = any> {
   dateRef: string;
@@ -212,29 +213,7 @@ export function appendPdfDateHeaderIfChanged(teamItems: any[], ev: any, state: P
     }
     const cnt = state.countsByDate.get(curDateRef) ?? 1;
     const hitDayMeta = state.hitMetaByDate.get(curDateRef) ?? Boolean(ev?._isCleanDay);
-    teamItems.push({
-      table: {
-        widths: ['*'],
-        body: [[{
-          text: [
-            { text: curDateRef, fontSize: 8.5, bold: true, color: hitDayMeta ? '#1e3a8a' : '#9f1239' },
-            { text: `   ·   ${cnt} ${cnt === 1 ? 'OS' : 'OSs'}`, fontSize: 7.2, bold: true, color: hitDayMeta ? '#1d4ed8' : '#b91c1c' },
-          ],
-          fillColor: hitDayMeta ? '#eff6ff' : '#fff1f2',
-          margin: [6, 3, 6, 3],
-        }]],
-      },
-      layout: {
-        hLineWidth: () => 0,
-        vLineWidth: (i: number) => (i === 0 ? 2.5 : 0),
-        vLineColor: () => (hitDayMeta ? '#2563eb' : '#c0122d'),
-        paddingLeft: () => 0,
-        paddingRight: () => 0,
-        paddingTop: () => 0,
-        paddingBottom: () => 0,
-      },
-      margin: [0, 6, 0, 3],
-    });
+    teamItems.push(buildPdfRoundedDateBanner(curDateRef, `${cnt} ${cnt === 1 ? 'OS' : 'OSs'}`, hitDayMeta, undefined, 512));
     state.lastDateRef = curDateRef;
   }
   return curDateRef;

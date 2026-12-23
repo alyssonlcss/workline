@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 // Software proprietário e confidencial. Uso não autorizado é proibido.
 import { CommonModule } from '@angular/common';
-import { buildTimelineSegments, getEvidenceColor } from '../../shared/utils/timeline-segment.utils';
+import { buildTimelineSegments, getEvidenceColor } from '../../shared/utils/timeline-segment.utils'; import { getScorecardRowBg } from '../../shared/utils/timeline-color.utils';
 import { haversineDistance } from '../../shared/utils/dashboard-presentation.utils';
 import { computeKpiBarWidthPct, computeKpiMetaLinePct, formatKpiValue, getKpiDescription, getKpiVisualMeta } from '../../shared/utils/kpi-descriptions.util';
 import { IncidencePdfFormatter } from './utils/incidence-pdf-formatter.util'; import { buildIncidenceDetailUrl } from '../../shared/utils/incidence-link.util';
@@ -1557,7 +1557,7 @@ type SavedFilterState = {
                     </tr>
                   </thead>
                   <tbody>
-                    <tr class="sc-row" *ngFor="let row of report.teamScorecard" [class.sc-row--critical]="row.kpisBelowMeta >= 4" [class.sc-row--warning]="row.kpisBelowMeta === 3">
+                    <tr class="sc-row" *ngFor="let row of report.teamScorecard" [style.background-color]="scorecardRowBg(row.score)">
                       <td class="sc-td sc-td-team">{{ row.team }}</td>
                       <td class="sc-td sc-td-center"><strong>{{ row.classificacao ? row.classificacao + 'º' : '—' }}</strong></td>
                       <td class="sc-td sc-td-score" [class.sc-score--good]="row.score >= 85" [class.sc-score--mid]="row.score >= 65 && row.score < 85" [class.sc-score--bad]="row.score < 65" [title]="(row.kpisHit ?? 0) + '/' + (row.totalKpis ?? 9) + ' metas batidas'">{{ row.score | number:'1.1-1' }} pts</td>
@@ -3389,7 +3389,7 @@ type SavedFilterState = {
       }
 
       .sc-row:hover .sc-td {
-        background: #f8faff;
+        background: rgba(15, 23, 42, 0.04);
       }
 
       .sc-td-team {
@@ -5647,6 +5647,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   protected kpiDescription(kpiName: string): string { return getKpiDescription(kpiName); }
   protected kpiWeight(kpiName: string) { return getKpiVisualMeta(kpiName); }
   protected fmtKpiVal(value: number | null | undefined, kpiName: string): string { return formatKpiValue(value, kpiName); }
+  protected scorecardRowBg(score: number | null | undefined): string { return getScorecardRowBg(score); }
   protected cleanTrendLabel(label?: string): string { return (label ?? '').replace(/^[\uD83C-\uDBFF][\uDC00-\uDFFF]\s*/, '').trim(); }
   protected kpiMetaPct(_kpiName: string, metaTarget: number, kpi?: any): number { return computeKpiMetaLinePct(metaTarget, kpi); }
 

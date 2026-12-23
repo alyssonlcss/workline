@@ -2,6 +2,8 @@
 // Software proprietário e confidencial. Uso não autorizado é proibido.
 import type { EventualTeamSummary, ReportActionPlan, TaskTimeTeamAnalysis, TeamKpiScorecard } from '../../../core/api/scanner-api.service';
 import { buildRoundedBox } from './tmr-secundario-pdf.builder';
+import { buildPdfPillSvg } from './pdf-visual.util';
+import { getScorecardRowBg } from '../../../shared/utils/timeline-color.utils';
 
 export interface PdfThemeColors {
   red: string;
@@ -13,11 +15,11 @@ export interface PdfThemeColors {
   bg: string;
 }
 
-function ownerBadgeStyle(owner: string | undefined): { color: string; bg: string } {
-  if (!owner) return { color: '#c0122d', bg: '#fef2f2' };
-  if (owner.includes('Despacho')) return { color: '#1d4ed8', bg: '#eff6ff' };
-  if (owner.includes('Engenharia') || owner.includes('Backoffice')) return { color: '#6d28d9', bg: '#f5f3ff' };
-  return { color: '#c2410c', bg: '#fff7ed' };
+function ownerBadgeStyle(owner: string | undefined): { color: string; bg: string; border: string } {
+  if (!owner) return { color: '#c0122d', bg: '#fef2f2', border: '#fda4af' };
+  if (owner.includes('Despacho')) return { color: '#1d4ed8', bg: '#eff6ff', border: '#93c5fd' };
+  if (owner.includes('Engenharia') || owner.includes('Backoffice')) return { color: '#6d28d9', bg: '#f5f3ff', border: '#c4b5fd' };
+  return { color: '#c2410c', bg: '#fff7ed', border: '#fdba74' };
 }
 
 /**
@@ -157,7 +159,7 @@ export function buildOperationalScorecardPdfTable(
   });
 
   const padX = 0.8;
-  const usablePdfWidth = 535 - colTextSamples.length * (padX * 2); // A4 útil (535pt) - padding mínimo entre colunas
+  const usablePdfWidth = 521 - colTextSamples.length * (padX * 2); // Largura interna do wrapper arredondado (535pt)
   const rawSum = minWidths.reduce((s, w) => s + w, 0);
   const widths = minWidths.map((w, idx) => {
     if (rawSum <= 0) return 'auto';
@@ -171,7 +173,7 @@ export function buildOperationalScorecardPdfTable(
     return isFixedTight ? w : Math.floor((w + extra / flexCount) * 10) / 10;
   });
 
-  return {
+  const scorecardTable = {
     table: {
       headerRows: 1,
       widths,
@@ -191,38 +193,43 @@ export function buildOperationalScorecardPdfTable(
           hdr('1º Desloc.', '25m·10p'),
           hdr('Ret. Base', '40m·5p'),
         ],
-        ...scorecard.map((row) => [
-          {
-            text: row.team,
-            bold: true,
-            fontSize: 6.5,
-            color: c.dark,
-            alignment: 'left' as const,
-            noWrap: true,
-            fillColor: row.kpisBelowMeta >= 4 ? '#fff1f2' : row.kpisBelowMeta === 3 ? '#fffbeb' : null,
-            margin: [2, 3, 1, 3],
-          },
-          { text: row.classificacao ? `${row.classificacao}º` : '–', color: c.gray, bold: true, fontSize: 6.4, alignment: 'center' as const, noWrap: true, margin: [0, 3, 0, 3] },
-          {
-            text: fmt(row.score, 1),
-            bold: true,
-            fontSize: 6.8,
-            alignment: 'center' as const,
-            noWrap: true,
-            color: row.score >= 85 ? c.blue : row.score >= 65 ? '#d97706' : c.red,
-            margin: [0, 3, 0, 3],
-          },
-          { text: `${row.diasTrabalhados ?? '–'}`, color: c.gray, fontSize: 6.4, alignment: 'center' as const, noWrap: true, margin: [0, 3, 0, 3] },
-          kpiCell(fmt(row.kpis.osDia, 1), row.kpiStatus.osDia, row.kpiPoints?.osDia),
-          kpiCell(row.kpis.eficiencia != null ? `${fmt(row.kpis.eficiencia, 0)}%` : '–', row.kpiStatus.eficiencia, row.kpiPoints?.eficiencia),
-          kpiCell(row.kpis.utilizacao != null ? `${fmt(row.kpis.utilizacao, 0)}%` : '–', row.kpiStatus.utilizacao, row.kpiPoints?.utilizacao),
-          kpiCell(row.kpis.taskTime != null ? `${fmt(row.kpis.taskTime, 1)}%` : '–', row.kpiStatus.taskTime, row.kpiPoints?.taskTime),
-          kpiCell(fmt(row.kpis.tmrSecundario, 1), row.kpiStatus.tmrSecundario, row.kpiPoints?.tmrSecundario),
-          kpiCell(fmt(row.kpis.tmeImp, 0), row.kpiStatus.tmeImp, row.kpiPoints?.tmeImp),
-          kpiCell(fmt(row.kpis.primeiroLogin, 0), row.kpiStatus.primeiroLogin, row.kpiPoints?.primeiroLogin),
-          kpiCell(fmt(row.kpis.primeiroDesloc, 0), row.kpiStatus.primeiroDesloc, row.kpiPoints?.primeiroDesloc),
-          kpiCell(fmt(row.kpis.retornoBase, 0), row.kpiStatus.retornoBase, row.kpiPoints?.retornoBase),
-        ]),
+        ...scorecard.map((row) => {
+          const rowBg = getScorecardRowBg(row.score);
+          const withBg = (cell: any) => ({ ...cell, fillColor: rowBg });
+          return [
+            {
+              text: row.team,
+              bold: true,
+              fontSize: 6.5,
+              color: c.dark,
+              alignment: 'left' as const,
+              noWrap: true,
+              fillColor: rowBg,
+              margin: [2, 3, 1, 3],
+            },
+            { text: row.classificacao ? `${row.classificacao}º` : '–', color: c.gray, bold: true, fontSize: 6.4, alignment: 'center' as const, noWrap: true, fillColor: rowBg, margin: [0, 3, 0, 3] },
+            {
+              text: fmt(row.score, 1),
+              bold: true,
+              fontSize: 6.8,
+              alignment: 'center' as const,
+              noWrap: true,
+              color: row.score >= 85 ? c.blue : row.score >= 65 ? '#d97706' : c.red,
+              fillColor: rowBg,
+              margin: [0, 3, 0, 3],
+            },
+            { text: `${row.diasTrabalhados ?? '–'}`, color: c.gray, fontSize: 6.4, alignment: 'center' as const, noWrap: true, fillColor: rowBg, margin: [0, 3, 0, 3] },
+            withBg(kpiCell(fmt(row.kpis.osDia, 1), row.kpiStatus.osDia, row.kpiPoints?.osDia)),
+            withBg(kpiCell(row.kpis.eficiencia != null ? `${fmt(row.kpis.eficiencia, 0)}%` : '–', row.kpiStatus.eficiencia, row.kpiPoints?.eficiencia)),
+            withBg(kpiCell(row.kpis.utilizacao != null ? `${fmt(row.kpis.utilizacao, 0)}%` : '–', row.kpiStatus.utilizacao, row.kpiPoints?.utilizacao)),
+            withBg(kpiCell(row.kpis.taskTime != null ? `${fmt(row.kpis.taskTime, 1)}%` : '–', row.kpiStatus.taskTime, row.kpiPoints?.taskTime)),
+            withBg(kpiCell(fmt(row.kpis.tmrSecundario, 1), row.kpiStatus.tmrSecundario, row.kpiPoints?.tmrSecundario)),
+            withBg(kpiCell(fmt(row.kpis.tmeImp, 0), row.kpiStatus.tmeImp, row.kpiPoints?.tmeImp)),
+            withBg(kpiCell(fmt(row.kpis.primeiroLogin, 0), row.kpiStatus.primeiroLogin, row.kpiPoints?.primeiroLogin)),
+            withBg(kpiCell(fmt(row.kpis.primeiroDesloc, 0), row.kpiStatus.primeiroDesloc, row.kpiPoints?.primeiroDesloc)),
+            withBg(kpiCell(fmt(row.kpis.retornoBase, 0), row.kpiStatus.retornoBase, row.kpiPoints?.retornoBase)),
+          ];
+        }),
       ],
     },
     layout: {
@@ -235,6 +242,7 @@ export function buildOperationalScorecardPdfTable(
       paddingBottom: () => 1,
     },
   };
+  return buildRoundedBox([scorecardTable], 535, '#ffffff', '#cbd5e1', 8, undefined, false);
 }
 
 /**
@@ -308,22 +316,24 @@ function buildSingleActionPlanCard(
   cardWidth: number,
 ): any {
   const innerWidth = cardWidth - 16;
-  const leftTitleRuns: any[] = [{ text: plan.team, bold: true, fontSize: 8.8, color: c.red }];
+  const headerCols: any[] = [{ text: plan.team, bold: true, fontSize: 8.8, color: c.red, width: 'auto', margin: [0, 1, 2, 0] }];
   if (plan.rankPosition) {
-    leftTitleRuns.push({ text: `  #${plan.rankPosition}${plan.totalTeams ? '/' + plan.totalTeams : ''} `, bold: true, fontSize: 6.4, color: c.dark, background: '#f1f5f9' });
+    const rankPill = buildPdfPillSvg(`#${plan.rankPosition}${plan.totalTeams ? '/' + plan.totalTeams : ''}`, '#334155', '#f1f5f9', '#cbd5e1', 5.6, 4.5, 10.5);
+    headerCols.push({ svg: rankPill.svg, width: rankPill.width, height: rankPill.height });
   }
   if (plan.currentScore != null) {
-    leftTitleRuns.push({ text: ' ', fontSize: 6 });
-    leftTitleRuns.push({ text: ` ${fmt(plan.currentScore, 1)}/${fmt(plan.targetScore ?? 100, 0)} pts `, bold: true, fontSize: 6.4, color: '#1d4ed8', background: '#eff6ff' });
+    const scPill = buildPdfPillSvg(`${fmt(plan.currentScore, 1)}/${fmt(plan.targetScore ?? 100, 0)} pts`, '#1d4ed8', '#eff6ff', '#93c5fd', 5.6, 4.5, 10.5);
+    headerCols.push({ svg: scPill.svg, width: scPill.width, height: scPill.height });
+  }
+  headerCols.push({ text: '', width: '*' });
+  if (plan.potentialGainPts && plan.potentialGainPts > 0) {
+    const gainPill = buildPdfPillSvg(`+${fmt(plan.potentialGainPts, 1)} pts`, '#1e40af', '#dbeafe', '#93c5fd', 5.6, 4.5, 10.5);
+    headerCols.push({ svg: gainPill.svg, width: gainPill.width, height: gainPill.height });
   }
 
   const headerRow: any = {
-    columns: [
-      { text: leftTitleRuns, width: '*' },
-      ...(plan.potentialGainPts && plan.potentialGainPts > 0
-        ? [{ text: ` +${fmt(plan.potentialGainPts, 1)} pts `, bold: true, fontSize: 6.3, color: '#1e40af', background: '#dbeafe', width: 'auto', alignment: 'right' as const }]
-        : []),
-    ],
+    columns: headerCols,
+    columnGap: 3,
     margin: [0, 0, 0, 3],
   };
 
@@ -380,21 +390,23 @@ function buildSingleActionPlanCard(
       const itemFill = isCrit ? '#fff5f6' : '#ffffff';
       const ownerStyle = ownerBadgeStyle(item.owner);
 
-      const metaRuns: any[] = [
-        { text: ` ${item.priority}o `, bold: true, fontSize: 6.1, color: '#b91c3a', background: '#fee2e2' },
-        { text: ` ${item.title} `, bold: true, fontSize: 6.8, color: c.dark },
-        { text: ` ${item.owner} `, bold: true, fontSize: 5.9, color: ownerStyle.color, background: ownerStyle.bg },
+      const prioPill = buildPdfPillSvg(`${item.priority}º`, '#b91c3a', '#fee2e2', '#fda4af', 5.5, 4, 10);
+      const ownerPill = buildPdfPillSvg(item.owner, ownerStyle.color, ownerStyle.bg, ownerStyle.border, 5.4, 4.5, 10);
+      const topCols: any[] = [
+        { svg: prioPill.svg, width: prioPill.width, height: prioPill.height },
+        { text: item.title, bold: true, fontSize: 6.7, color: c.dark, width: '*', margin: [1, 1, 1, 0] },
       ];
-      if (item.pointsLost > 0) {
-        metaRuns.push({ text: `  -${fmt(item.pointsLost, 1)}pt`, bold: true, fontSize: 6, color: '#b91c3a' });
-      }
+      const subCols: any[] = [
+        { svg: ownerPill.svg, width: ownerPill.width, height: ownerPill.height },
+        ...(item.pointsLost > 0 ? [{ text: `-${fmt(item.pointsLost, 1)} pt`, bold: true, fontSize: 5.9, color: '#b91c3a', width: 'auto', margin: [2, 1.5, 0, 0] }] : []),
+      ];
 
       const actionBox: any = {
         table: {
           widths: ['*'],
           body: [[{
             text: [{ text: '-> Acao: ', bold: true, color: '#0f172a' }, { text: item.action, color: '#1e293b' }],
-            fontSize: 6.2,
+            fontSize: 6.1,
             fillColor: '#f1f5f9',
             margin: [4, 2.5, 4, 2.5],
           }]],
@@ -404,28 +416,16 @@ function buildSingleActionPlanCard(
       };
 
       cardStack.push({
-        table: {
-          widths: ['*'],
-          body: [[{
-            stack: [
-              { text: metaRuns, margin: [0, 0, 0, 2] },
-              {
-                text: [{ text: 'Diag.: ', bold: true, color: c.dark }, { text: item.diagnosis, color: '#334155' }],
-                fontSize: 6.2,
-                lineHeight: 1.2,
-              },
-              actionBox,
-            ],
-            fillColor: itemFill,
-            margin: [5, 3.5, 5, 3.5],
-          }]],
-        },
-        layout: {
-          hLineWidth: () => 0.4,
-          vLineWidth: (i: number) => (i === 0 ? 2.4 : 0.4),
-          hLineColor: () => '#e2d9d5',
-          vLineColor: (i: number) => (i === 0 ? leftBorderColor : '#e2d9d5'),
-        },
+        ...buildRoundedBox([
+          { columns: topCols, columnGap: 3, margin: [0, 0, 0, 2] },
+          { columns: subCols, columnGap: 3, margin: [0, 0, 0, 2] },
+          {
+            text: [{ text: 'Diag.: ', bold: true, color: c.dark }, { text: item.diagnosis, color: '#334155' }],
+            fontSize: 6.1,
+            lineHeight: 1.2,
+          },
+          actionBox,
+        ], innerWidth, itemFill, '#e2d9d5', 5, leftBorderColor, false),
         margin: [0, idx === 0 ? 0 : 4, 0, 0],
       });
     });

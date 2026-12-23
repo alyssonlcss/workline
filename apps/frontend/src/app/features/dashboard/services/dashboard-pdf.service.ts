@@ -4,7 +4,7 @@ import { IncidencePdfFormatter } from '../utils/incidence-pdf-formatter.util';
 import { Injectable } from '@angular/core';
 import type { GeneratedReport, ReportKpiInsight } from '../../../core/api/scanner-api.service';
 import { buildTimelineSegments, extractTime, parseDt, getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
-import { buildSlimTimelinePdfBlock } from './timeline-pdf.builder';
+import { buildSlimTimelinePdfBlock } from './timeline-pdf.builder'; import { buildPdfHeaderWithPills, buildPdfRoundedLeftBar, classifyPdfHeaderPills, estimatePdfTextWidth } from './pdf-visual.util';
 import { computeKpiBarWidthPct, computeKpiMetaLinePct, getKpiDescription, getKpiVisualMeta } from '../../../shared/utils/kpi-descriptions.util'; import { getTempoPadraoExceedLabel } from '../../../shared/utils/dashboard-presentation.utils';
 import { buildAnalyticSummaryPdfBlock, buildAnalyticTrendChartPdfBlock } from './analytic-pdf-chart.builder';
 import type { AnalyticSummaryScope, ResolveTeamTypeFn } from './analytic-summary.helper';
@@ -749,14 +749,13 @@ export class DashboardPdfService {
 
       const orderHead = (nr_ordem: string, flags: string[], labelFn: (f: string) => string, extra?: string, seqIndex?: number, customFlags: string[] = []): any => {
         const allFlags = [...(flags || []).map(labelFn), ...customFlags];
-        return {
-          text: [
-            buildPdfOsRun(seqIndex ? `${seqIndex}ª OS ` : 'OS ', nr_ordem, helpers.incidenceDetailUrlTemplate, { bold: true, fontSize: 7.5, color: DARK }), ...(extra ? [{ text: ` | ${extra}`, bold: true, fontSize: 7.5, color: DARK }] : []),
-            { text: '    ', fontSize: 7 },
-            ...IncidencePdfFormatter.buildHeaderBadgeRuns(allFlags, { blue: BLUE, orange: '#c2410c', red: RED, muted: MUTED }),
-          ],
-          margin: [0, 6, 0, 2],
-        };
+        const prefix = seqIndex ? `${seqIndex}ª OS ` : 'OS ';
+        const titleRuns: any[] = [
+          buildPdfOsRun(prefix, nr_ordem, helpers.incidenceDetailUrlTemplate, { bold: true, fontSize: 7.5, color: DARK }),
+          ...(extra ? [{ text: ` | ${extra}`, bold: true, fontSize: 7.5, color: DARK }] : []),
+        ];
+        const titleW = estimatePdfTextWidth(`${prefix}${nr_ordem}${extra ? ` | ${extra}` : ''}`, 7.5);
+        return { ...buildPdfHeaderWithPills(titleRuns, titleW, classifyPdfHeaderPills(allFlags), 506, 5.4), margin: [0, 5, 0, 2] };
       };
 
       const minRuns = (text: string): any[] => {
@@ -841,25 +840,8 @@ export class DashboardPdfService {
       const wrapTeamCard = (hdr: any, items: any[], barColor: string): any => ({ ...buildRoundedBox([hdr, ...items], 535, '#ffffff', barColor === BLUE ? '#bfdbfe' : '#fecdd3', 7, barColor), margin: [0, 4, 0, 6] });
       const orderDivider = (): any => ({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: 512, y2: 0, lineWidth: 0.5, lineColor: '#e2e8f0' }], margin: [0, 3, 0, 3] });
 
-      const indentBlock = (items: any[], color: string, indent = 8): any => ({
-        table: {
-          widths: [2, '*'],
-          body: items.map((item, index) => [
-            { text: '' },
-            { stack: [item], margin: [indent, index === 0 ? 2 : 0, 0, index === items.length - 1 ? 2 : 0] },
-          ]),
-        },
-        layout: {
-          hLineWidth: () => 0,
-          vLineWidth: (i: number) => (i === 1 ? 2 : 0),
-          vLineColor: () => color,
-          paddingLeft: () => 0,
-          paddingRight: () => 0,
-          paddingTop: () => 0,
-          paddingBottom: () => 0,
-        },
-        margin: [0, 2, 0, 2],
-      });
+      const evAccentColor = (ev: any): string => { const col = getEvidenceColor(ev); return col === 'green' ? BLUE : col === 'yellow' ? '#eab308' : RED; };
+      const indentBlock = (items: any[], color: string, indent = 8): any => buildPdfRoundedLeftBar(items, color, 510, indent);
 
       const drillHead = (text: string, emoji = '\uD83D\uDD0D'): any => {
         const emojiUrl = emoji ? helpers.renderEmojiDataUrl(emoji, 9) : '';
@@ -957,7 +939,7 @@ export class DashboardPdfService {
                 customFlags.push(`Ocioso: ${Math.round(ociosoTotal)} min`);
               }
               const orderBlock: any[] = [orderHead(ev.nr_ordem, ev.flags ?? [], (f) => helpers.osDiaFlagLabel(f), undefined, ev.seq_index, customFlags)];
-              if (orderItems.length > 0) orderBlock.push(indentBlock(orderItems, '#94a3b8', 6));
+              if (orderItems.length > 0) orderBlock.push(indentBlock(orderItems, evAccentColor(ev), 6));
               teamItems.push({ stack: orderBlock, unbreakable: true });
               if (evIdx < evArr.length - 1 && evArr[evIdx + 1].date_ref === curDateRef) teamItems.push(orderDivider());
             });
@@ -1031,7 +1013,7 @@ export class DashboardPdfService {
 
               const tpLbl = getTempoPadraoExceedLabel(ev.tr_ordem_min, ev.tempo_padrao_min);
               const orderBlock: any[] = [orderHead(ev.nr_ordem, ev.flags ?? [], (f) => helpers.eficienciaFlagLabel(f), undefined, ev.seq_index, tpLbl ? [tpLbl] : [])];
-              if (orderItems.length > 0) orderBlock.push(indentBlock(orderItems, '#94a3b8', 6));
+              if (orderItems.length > 0) orderBlock.push(indentBlock(orderItems, evAccentColor(ev), 6));
               teamItems.push({ stack: orderBlock, unbreakable: true });
               if (evIdx < evArr.length - 1 && evArr[evIdx + 1].date_ref === curDateRef) teamItems.push(orderDivider());
             });
@@ -1124,7 +1106,7 @@ export class DashboardPdfService {
                 customFlags.push(`Ocioso: ${Math.round(ociosoTotal)} min`);
               }
               const orderBlock: any[] = [orderHead(ev.nr_ordem, ev.flags ?? [], (f) => helpers.osDiaFlagLabel(f), undefined, ev.seq_index, customFlags)];
-              if (orderItems.length > 0) orderBlock.push(indentBlock(orderItems, '#94a3b8', 6));
+              if (orderItems.length > 0) orderBlock.push(indentBlock(orderItems, evAccentColor(ev), 6));
               teamItems.push({ stack: orderBlock, unbreakable: true });
               if (evIdx < evArr.length - 1 && evArr[evIdx + 1].date_ref === curDateRef) teamItems.push(orderDivider());
             });
@@ -1181,7 +1163,7 @@ export class DashboardPdfService {
                 }
 
               const orderBlock: any[] = [orderHead(ev.nr_ordem, ev.flags ?? [], (f) => helpers.tmeImpFlagLabel(f), undefined, ev.seq_index)];
-              if (orderItems.length > 0) orderBlock.push(indentBlock(orderItems, '#94a3b8', 6));
+              if (orderItems.length > 0) orderBlock.push(indentBlock(orderItems, evAccentColor(ev), 6));
               teamItems.push({ stack: orderBlock, unbreakable: true });
               if (evIdx < evArr.length - 1 && evArr[evIdx + 1].date_ref === curDateRef) teamItems.push(orderDivider());
             });
@@ -1229,19 +1211,11 @@ export class DashboardPdfService {
                 if (inc && inc.tags) { IncidencePdfFormatter.appendTagsToEventFlags(inc.tags, ev); }
               }
 
+            const loginTitleRuns: any[] = ev.nr_ordem ? [buildPdfOsRun('OS ', ev.nr_ordem, helpers.incidenceDetailUrlTemplate, { bold: true, fontSize: 7.5, color: DARK }), { text: ` · ${ev.date_ref || '\u2014'}`, bold: true, fontSize: 7.5, color: DARK }] : [{ text: ev.date_ref || '\u2014', bold: true, fontSize: 7.5, color: DARK }];
+            const loginTitleW = estimatePdfTextWidth(ev.nr_ordem ? `OS ${ev.nr_ordem} · ${ev.date_ref || '—'}` : (ev.date_ref || '—'), 7.5);
             teamItems.push({ stack: [
-              {
-                text: [
-                  ...(ev.nr_ordem ? [buildPdfOsRun('OS ', ev.nr_ordem, helpers.incidenceDetailUrlTemplate, { bold: true, fontSize: 7.5, color: DARK }), { text: ` · ${ev.date_ref || '\u2014'}`, bold: true, fontSize: 7.5, color: DARK }] : [{ text: ev.date_ref || '\u2014', bold: true, fontSize: 7.5, color: DARK }]),
-                  { text: '    ' },
-                  ...IncidencePdfFormatter.buildHeaderBadgeRuns(
-                    (ev.flags ?? []).map((f: string) => helpers.loginFlagLabel(f)),
-                    { blue: BLUE, orange: '#c2410c', red: RED, muted: MUTED },
-                  ),
-                ],
-                margin: [0, 6, 0, 2],
-              },
-              indentBlock(dayItems, '#94a3b8', 6),
+              { ...buildPdfHeaderWithPills(loginTitleRuns, loginTitleW, classifyPdfHeaderPills((ev.flags ?? []).map((f: string) => helpers.loginFlagLabel(f))), 506, 5.4), margin: [0, 5, 0, 2] },
+              indentBlock(dayItems, evAccentColor(ev), 6),
             ], unbreakable: true });
             if (evIdx < evArr.length - 1) teamItems.push(orderDivider());
           });
@@ -1291,19 +1265,17 @@ export class DashboardPdfService {
                 if (inc && inc.tags) { IncidencePdfFormatter.appendTagsToEventFlags(inc.tags, ev); }
               }
 
+            const deslocTitleRuns: any[] = [{ text: `${ev.date_ref || '\u2014'}${ev.nr_ordem ? '  \u00b7  ' : ''}`, bold: true, fontSize: 7.5, color: DARK }, ...(ev.nr_ordem ? [buildPdfOsRun('OS ', ev.nr_ordem, helpers.incidenceDetailUrlTemplate, { bold: true, fontSize: 7.5, color: DARK })] : [])];
+            const deslocTitleW = estimatePdfTextWidth(`${ev.date_ref || '—'}${ev.nr_ordem ? ` · OS ${ev.nr_ordem}` : ''}`, 7.5);
+            const deslocFlags = [...(ev.is_primeira_os_jornada ? ['5RO'] : []).map(() => '1ª OS'), ...(ev.flags ?? []).map((f: string) => helpers.deslocFlagLabel(f))];
+            const deslocPills = [
+              ...(ev.is_primeira_os_jornada ? [{ label: '1ª OS', color: '#1d4ed8', bg: '#eff6ff', border: '#93c5fd' }] : []),
+              ...classifyPdfHeaderPills((ev.flags ?? []).map((f: string) => helpers.deslocFlagLabel(f))),
+            ];
+            void deslocFlags;
             teamItems.push({ stack: [
-              {
-                text: [
-                  { text: `${ev.date_ref || '\u2014'}${ev.nr_ordem ? '  \u00b7  ' : ''}`, bold: true, fontSize: 7.5, color: DARK }, ...(ev.nr_ordem ? [buildPdfOsRun('OS ', ev.nr_ordem, helpers.incidenceDetailUrlTemplate, { bold: true, fontSize: 7.5, color: DARK })] : []), ...(ev.is_primeira_os_jornada ? [{ text: '  \u00b7  1\u00aa OS', bold: true, fontSize: 7.5, color: DARK }] : []),
-                  { text: '    ' },
-                  ...((ev.flags ?? []).flatMap((f: string, i: number) => [
-                    ...(i > 0 ? [{ text: '  |  ', color: MUTED, fontSize: 6.5 }] : []),
-                    { text: helpers.deslocFlagLabel(f), bold: true, color: RED, fontSize: 6.5 },
-                  ])),
-                ],
-                margin: [0, 6, 0, 2],
-              },
-              indentBlock(dayItems, '#94a3b8', 6),
+              { ...buildPdfHeaderWithPills(deslocTitleRuns, deslocTitleW, deslocPills, 506, 5.4), margin: [0, 5, 0, 2] },
+              indentBlock(dayItems, evAccentColor(ev), 6),
             ], unbreakable: true });
             if (evIdx < evArr.length - 1) teamItems.push(orderDivider());
           });
@@ -1354,16 +1326,11 @@ export class DashboardPdfService {
                 if (inc && inc.tags) { IncidencePdfFormatter.appendTagsToEventFlags(inc.tags, ev); }
               }
 
+            const retTitleRuns: any[] = ev.nr_ordem ? [buildPdfOsRun('OS ', ev.nr_ordem, helpers.incidenceDetailUrlTemplate, { bold: true, fontSize: 7.5, color: DARK }), { text: ` · ${ev.date_ref || '\u2014'}`, bold: true, fontSize: 7.5, color: DARK }] : [{ text: ev.date_ref || '\u2014', bold: true, fontSize: 7.5, color: DARK }];
+            const retTitleW = estimatePdfTextWidth(ev.nr_ordem ? `OS ${ev.nr_ordem} · ${ev.date_ref || '—'}` : (ev.date_ref || '—'), 7.5);
             teamItems.push({ stack: [
-              {
-                text: [
-                  ...(ev.nr_ordem ? [buildPdfOsRun('OS ', ev.nr_ordem, helpers.incidenceDetailUrlTemplate, { bold: true, fontSize: 7.5, color: DARK }), { text: ` · ${ev.date_ref || '\u2014'}`, bold: true, fontSize: 7.5, color: DARK }] : [{ text: ev.date_ref || '\u2014', bold: true, fontSize: 7.5, color: DARK }]),
-                  { text: '    ' },
-                  ...IncidencePdfFormatter.buildHeaderBadgeRuns((ev.flags ?? []).map((f: string) => helpers.retornoFlagLabel(f)), { blue: BLUE, orange: '#c2410c', red: RED, muted: MUTED }),
-                ],
-                margin: [0, 6, 0, 2],
-              },
-              indentBlock(dayItems, '#94a3b8', 6),
+              { ...buildPdfHeaderWithPills(retTitleRuns, retTitleW, classifyPdfHeaderPills((ev.flags ?? []).map((f: string) => helpers.retornoFlagLabel(f))), 506, 5.4), margin: [0, 5, 0, 2] },
+              indentBlock(dayItems, evAccentColor(ev), 6),
             ], unbreakable: true });
             if (evIdx < evArr.length - 1) teamItems.push(orderDivider());
           });

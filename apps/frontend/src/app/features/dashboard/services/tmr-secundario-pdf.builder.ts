@@ -5,6 +5,7 @@ import type { PdfThemeColors } from './action-plan-pdf.builder';
 import { IncidencePdfFormatter } from '../utils/incidence-pdf-formatter.util';
 import { buildPdfOsRun } from '../../../shared/utils/incidence-link.util';
 import { parseDateRefSortable } from '../../../shared/utils/kpi-date-groups.util';
+import { buildPdfHeaderWithPills, buildPdfRoundedDateBanner, estimatePdfTextWidth, type PdfPillSpec } from './pdf-visual.util';
 
 function flagBadgeStyle(flag: TmrSecundarioFlag, o: TmrSecundarioOrderEvidence, metaTarget = 50): { label: string; color: string; bg: string } {
   switch (flag) {
@@ -186,40 +187,20 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
       if (isNewDate) {
         const dayCount = o.day_orders_count ?? sortedOrders.filter((x) => ((x.date_ref ?? '').trim() || 'Sem data') === curDateRef).length;
         const hitDayMeta = o.day_tmr_min != null && o.day_tmr_min <= a.metaTarget;
-        const dayBadge = o.day_tmr_min != null ? `   ·   TMR do dia: ${fmt(o.day_tmr_min, 1)}m (meta <=${a.metaTarget}m)` : '';
-        cardStack.push({
-          table: {
-            widths: ['*'],
-            body: [[{
-              text: [
-                { text: curDateRef, fontSize: 8.5, bold: true, color: hitDayMeta ? '#1e3a8a' : '#9f1239' },
-                { text: `   ·   ${dayCount} ${dayCount === 1 ? 'OS' : 'OSs'}`, fontSize: 7.2, bold: true, color: hitDayMeta ? '#1d4ed8' : '#b91c1c' },
-                ...(dayBadge ? [{ text: dayBadge, fontSize: 7.2, bold: true, color: hitDayMeta ? '#1e40af' : '#991b1b' }] : []),
-              ],
-              fillColor: hitDayMeta ? '#eff6ff' : '#fff1f2',
-              margin: [6, 3, 6, 3],
-            }]],
-          },
-          layout: {
-            hLineWidth: () => 0,
-            vLineWidth: (i: number) => (i === 0 ? 2.5 : 0),
-            vLineColor: () => (hitDayMeta ? '#2563eb' : '#c0122d'),
-            paddingLeft: () => 0, paddingRight: () => 0, paddingTop: () => 0, paddingBottom: () => 0,
-          },
-          margin: [0, 6, 0, 3],
-        });
+        const dayBadge = o.day_tmr_min != null ? `TMR do dia: ${fmt(o.day_tmr_min, 1)}m (meta <=${a.metaTarget}m)` : undefined;
+        cardStack.push(buildPdfRoundedDateBanner(curDateRef, `${dayCount} ${dayCount === 1 ? 'OS' : 'OSs'}`, hitDayMeta, dayBadge, 514));
         lastDateRef = curDateRef;
       }
-      const headerRuns: any[] = [
+      const osLabelText = `OS ${o.nr_ordem}`;
+      const headerTitleRuns: any[] = [
         buildPdfOsRun('OS ', o.nr_ordem, incidenceUrlTemplate, { bold: true, fontSize: 7.5, color: '#0f172a' }),
       ];
+      const headerPills: PdfPillSpec[] = [];
       if (o.within_tempo_padrao) {
-        headerRuns.push({ text: '  ', fontSize: 6.5 });
-        headerRuns.push({ text: ' Dentro do T. Padrao ', bold: true, fontSize: 6.4, color: '#1d4ed8', background: '#eff6ff' });
+        headerPills.push({ label: 'Dentro do T. Padrao', color: '#1d4ed8', bg: '#eff6ff', border: '#93c5fd' });
       }
       if (o.no_local && o.liberada) {
-        headerRuns.push({ text: ' ', fontSize: 6.5 });
-        headerRuns.push({ text: ` ${shortTimePdf(o.no_local)}->${shortTimePdf(o.liberada)} `, bold: true, fontSize: 6.5, color: '#1d4ed8', background: '#eff6ff' });
+        headerPills.push({ label: `${shortTimePdf(o.no_local)}→${shortTimePdf(o.liberada)}`, color: '#1d4ed8', bg: '#eff6ff', border: '#93c5fd' });
       }
 
       const inc = getDynamicIncidenceForOrder?.('TMR Secundário', a.team, o);
@@ -228,14 +209,15 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
         if (hasImpFlag && tag.label === 'IMP') continue;
         const tColor = tag.color === 'blue' ? '#1d4ed8' : tag.color === 'orange' ? '#c2410c' : '#b91c1c';
         const tBg = tag.color === 'blue' ? '#eff6ff' : tag.color === 'orange' ? '#fff7ed' : '#fef2f2';
-        headerRuns.push({ text: ' ', fontSize: 6.5 });
-        headerRuns.push({ text: ` ${tag.label} `, bold: true, fontSize: 6.4, color: tColor, background: tBg });
+        const tBorder = tag.color === 'blue' ? '#93c5fd' : tag.color === 'orange' ? '#fdba74' : '#fda4af';
+        headerPills.push({ label: tag.label, color: tColor, bg: tBg, border: tBorder });
       }
       for (const f of o.flags) {
         const st = flagBadgeStyle(f, o, a.metaTarget);
-        headerRuns.push({ text: ' ', fontSize: 6.5 });
-        headerRuns.push({ text: ` ${st.label} `, bold: true, fontSize: 6.4, color: st.color, background: st.bg });
+        const fBorder = st.color === '#6d28d9' ? '#c4b5fd' : st.color === '#c2410c' ? '#fdba74' : st.color === '#1d4ed8' ? '#93c5fd' : '#fda4af';
+        headerPills.push({ label: st.label, color: st.color, bg: st.bg, border: fBorder });
       }
+      const headerBlock = buildPdfHeaderWithPills(headerTitleRuns, estimatePdfTextWidth(osLabelText, 7.5), headerPills, 496, 5.4);
 
       const alertStack: any[] = [];
       if (o.within_tempo_padrao && o.tr_sec_min > a.metaTarget && o.flags.length === 0) {
@@ -268,7 +250,7 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
       if (o.causa) ccParts.push(`Causa: ${o.causa}`);
 
       const tlBlock = buildTimelinePdf && (o.a_caminho || (o.no_local && o.liberada)) ? buildTimelinePdf(o) : null;
-      const orderInner: any[] = [{ text: headerRuns, margin: [0, 0, 0, ccParts.length > 0 || tlBlock || alertStack.length > 0 ? 2 : 0] }];
+      const orderInner: any[] = [{ ...headerBlock, margin: [0, 0, 0, ccParts.length > 0 || tlBlock || alertStack.length > 0 ? 2.5 : 0] }];
       if (ccParts.length > 0) orderInner.push({ text: ccParts.join(''), fontSize: 7, color: c.gray, margin: [0, 0, 0, 2] });
       if (tlBlock) orderInner.push(tlBlock);
       if (alertStack.length > 0) {
