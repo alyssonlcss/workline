@@ -31,7 +31,7 @@ import {
   ScannerJob,
   BasesConfig
 } from '../../core/api/scanner-api.service';
-import { DashboardPdfService } from './services/dashboard-pdf.service';
+import { DashboardPdfService } from './services/dashboard-pdf.service'; import { DashboardHtmlExportService } from './services/dashboard-html-export.service';
 import { OfflineGeoApiService, BatchGeocodingItem, BatchRoutePair } from '../../core/api/offline-geo-api.service';
 import { getDashboardChips, getDashboardAlerts, getTempoPadraoExceedLabel, DashboardChip, DashboardAlert } from '../../shared/utils/dashboard-presentation.utils';
 import { DashboardChartService } from './services/dashboard-chart.service';
@@ -509,7 +509,7 @@ type SavedFilterState = {
 
               <!-- Step 1: choose export type -->
               <ng-container *ngIf="exportModalStep() === 'mode'">
-                <p class="export-modal-desc">Escolha o tipo de exportação. <strong><app-ui-icon name="download" [size]="13" /> Baixar</strong> salva direto na pasta Downloads. <strong><app-ui-icon name="share" [size]="13" /> Compartilhar</strong> gera o PDF e abre o painel de compartilhamento do Windows.</p>
+                <p class="export-modal-desc">Escolha o tipo de exportação. <strong><app-ui-icon name="download" [size]="13" /> Baixar</strong> salva direto na pasta Downloads. <strong><app-ui-icon name="share" [size]="13" /> Compartilhar</strong> gera o {{ exportFormat().toUpperCase() }} e abre o painel de compartilhamento do Windows.</p>
 
                 <!-- Loading overlay durante geração via API -->
                 <div class="export-loading-row" *ngIf="exportLoading()">
@@ -518,16 +518,31 @@ type SavedFilterState = {
                 </div>
                 <div class="export-error-row" *ngIf="exportError()">{{ exportError() }}</div>
 
-                <div style="margin-top: 10px; margin-bottom: 15px; display: flex; align-items: center; gap: 8px;">
-                  <label style="position: relative; display: inline-block; width: 36px; height: 20px; margin: 0; cursor: pointer;">
-                    <input type="checkbox" style="opacity: 0; width: 0; height: 0; position: absolute;" id="attentionToggle" [checked]="includeAttentionMessage()" (change)="includeAttentionMessage.set(!includeAttentionMessage())" />
-                    <span style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; transition: .3s; border-radius: 20px;"
-                          [style.background-color]="includeAttentionMessage() ? '#007bff' : '#ccc'">
-                      <span style="position: absolute; height: 14px; width: 14px; left: 3px; bottom: 3px; background-color: white; transition: .3s; border-radius: 50%;"
-                            [style.transform]="includeAttentionMessage() ? 'translateX(16px)' : 'translateX(0)'"></span>
-                    </span>
-                  </label>
-                  <label for="attentionToggle" style="font-weight: 500; font-size: 14px; cursor: pointer; user-select: none;">enviar com mensagem de atenção</label>
+                <div style="margin-top: 10px; margin-bottom: 15px; display: flex; flex-direction: column; gap: 10px;">
+                  <div style="display: flex; align-items: center; gap: 8px;">
+                    <label style="position: relative; display: inline-block; width: 36px; height: 20px; margin: 0; cursor: pointer;">
+                      <input type="checkbox" style="opacity: 0; width: 0; height: 0; position: absolute;" id="attentionToggle" [checked]="includeAttentionMessage()" (change)="includeAttentionMessage.set(!includeAttentionMessage())" />
+                      <span style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; transition: .3s; border-radius: 20px;"
+                            [style.background-color]="includeAttentionMessage() ? '#2563eb' : '#ccc'">
+                        <span style="position: absolute; height: 14px; width: 14px; left: 3px; bottom: 3px; background-color: white; transition: .3s; border-radius: 50%;"
+                              [style.transform]="includeAttentionMessage() ? 'translateX(16px)' : 'translateX(0)'"></span>
+                      </span>
+                    </label>
+                    <label for="attentionToggle" style="font-weight: 500; font-size: 14px; cursor: pointer; user-select: none;">enviar com mensagem de atenção</label>
+                  </div>
+
+                  <div style="display: flex; align-items: center; gap: 8px;">
+                    <span style="font-size: 13px; user-select: none; cursor: pointer;" [style.font-weight]="exportFormat() === 'pdf' ? '800' : '500'" [style.color]="exportFormat() === 'pdf' ? '#1e40af' : '#64748b'" (click)="exportFormat.set('pdf'); pendingShareMode.set(null)">PDF</span>
+                    <label style="position: relative; display: inline-block; width: 36px; height: 20px; margin: 0; cursor: pointer;">
+                      <input type="checkbox" style="opacity: 0; width: 0; height: 0; position: absolute;" id="exportFormatToggle" [checked]="exportFormat() === 'html'" (change)="exportFormat.set(exportFormat() === 'html' ? 'pdf' : 'html'); pendingShareMode.set(null)" />
+                      <span style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; transition: .3s; border-radius: 20px;"
+                            [style.background-color]="exportFormat() === 'html' ? '#2563eb' : '#94a3b8'">
+                        <span style="position: absolute; height: 14px; width: 14px; left: 3px; bottom: 3px; background-color: white; transition: .3s; border-radius: 50%;"
+                              [style.transform]="exportFormat() === 'html' ? 'translateX(16px)' : 'translateX(0)'"></span>
+                      </span>
+                    </label>
+                    <label for="exportFormatToggle" style="font-size: 13px; cursor: pointer; user-select: none;" [style.font-weight]="exportFormat() === 'html' ? '800' : '500'" [style.color]="exportFormat() === 'html' ? '#1e40af' : '#64748b'">HTML Interativo</label>
+                  </div>
                 </div>
 
                 <div class="export-modal-options" [class.export-modal-options--disabled]="exportLoading()">
@@ -5138,7 +5153,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     });
   }
   private readonly zone = inject(NgZone);
-  private readonly pdfService = inject(DashboardPdfService);
+  private readonly pdfService = inject(DashboardPdfService); private readonly htmlExportService = inject(DashboardHtmlExportService);
   private readonly chartService = inject(DashboardChartService);
   private readonly sanitizer = inject(DomSanitizer);
   protected readonly allOption = ALL_OPTION;
@@ -5255,6 +5270,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   protected readonly exportLoading = signal(false);
   protected readonly exportError = signal('');
   protected readonly includeAttentionMessage = signal(true);
+  protected readonly exportFormat = signal<'pdf' | 'html'>('pdf');
   /** Arquivos prontos aguardando gesto do usuário para navigator.share. */
   protected readonly pendingShareFiles = signal<File[] | null>(null);
   protected readonly pendingShareText = signal<string | null>(null);
@@ -6017,7 +6033,11 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
           filters.teamTypes?.map(t => t === 'propria' ? 'Próprias' : 'Parceiras').join(', ') || 'Proprias e Parceiras',
         ].join(' · ');
       const section = { report: result.generatedReport, title: mode === 'despacho' ? 'Relatório de Despacho' : 'Relatório Atual', subtitle };
-      const files = [mode === 'despacho' ? await this.pdfService.generateDespachoPdfFile(section, 'relatorio-despacho') : await this.buildPdfFileForShare(section, 'atual')];
+      const files = [
+        mode === 'despacho'
+          ? (this.exportFormat() === 'html' ? this.buildHtmlFile(section, 'relatorio-despacho', true) : await this.pdfService.generateDespachoPdfFile(section, 'relatorio-despacho'))
+          : await this.buildPdfFileForShare(section, 'atual'),
+      ];
       return { files, sections: [section] };
     } else {
       const teamType: 'propria' | 'parceira' = mode === 'proprias' ? 'propria' : 'parceira';
@@ -6085,7 +6105,8 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
 
           if (!shareAfter) {
             if (mode === 'despacho') {
-              this.pdfService.downloadDespachoPdf({ ...section, dateRangeLabel }, 'relatorio-despacho');
+              if (this.exportFormat() === 'html') this.downloadFileFromMemory(this.buildHtmlFile({ ...section, dateRangeLabel }, 'relatorio-despacho', true));
+              else this.pdfService.downloadDespachoPdf({ ...section, dateRangeLabel }, 'relatorio-despacho');
             } else {
               this.downloadPdfDirect(section, 'atual');
             }
@@ -6096,7 +6117,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
           } else {
             try {
               const file = mode === 'despacho'
-                ? await this.pdfService.generateDespachoPdfFile({ ...section, dateRangeLabel }, 'relatorio-despacho')
+                ? (this.exportFormat() === 'html' ? this.buildHtmlFile({ ...section, dateRangeLabel }, 'relatorio-despacho', true) : await this.pdfService.generateDespachoPdfFile({ ...section, dateRangeLabel }, 'relatorio-despacho'))
                 : await this.buildPdfFileForShare(section, 'atual');
               this.downloadFileFromMemory(file);
               const text = this.includeAttentionMessage() ? this.buildShareText([section]) : '';
@@ -6332,26 +6353,39 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
     return { safeName, dateRangeLabel };
   }
 
-  /**
-   * Baixa o PDF direto para Downloads via pdfmake.download() — não requer gesto de usuário.
-   */
+  private buildHtmlFile(section: { report: GeneratedReport; title: string; subtitle: string; dateRangeLabel?: string }, safeName: string, isDespacho = false): File {
+    const htmlHelpers = {
+      operationalDisplayOptions: this.operationalDisplayOptions(),
+      incidenceDetailUrlTemplate: this.incidenceDetailUrlTemplate,
+      getAlerts: (kpi: string, ev: any) => this.getAlerts(kpi, ev),
+      getOciosoTotal: (ev: any) => this.getOciosoTotal(ev),
+      getDynamicIncidenceForOrder: (kpi: string, team: string, ev: any) => this.getDynamicIncidenceForOrder(kpi, team, ev),
+      flagLabel: (kpi: string, flag: string) => kpi === 'Eficiência' ? this.eficienciaFlagLabel(flag) : kpi === 'TME IMP' ? this.tmeImpFlagLabel(flag) : kpi === '1º Login' ? this.loginFlagLabel(flag) : kpi === '1º Desloc.' ? this.deslocFlagLabel(flag) : kpi === 'Retorno Base' ? this.retornoFlagLabel(flag) : this.osDiaFlagLabel(flag),
+    };
+    return isDespacho ? this.htmlExportService.generateDespachoHtmlFile(section, safeName, htmlHelpers) : this.htmlExportService.generateOperationalHtmlFile(section, safeName, htmlHelpers);
+  }
+
   private downloadPdfDirect(
     section: { report: GeneratedReport; title: string; subtitle: string },
     exportType: 'atual' | 'proprias' | 'parceiras',
   ): void {
     const { safeName, dateRangeLabel } = this.buildPdfFileName(section, exportType);
+    if (this.exportFormat() === 'html') {
+      this.downloadFileFromMemory(this.buildHtmlFile({ ...section, dateRangeLabel }, safeName, false));
+      return;
+    }
     const expandedKeys = exportType === 'atual' ? this.getExpandedEvidenceKeysSet() : undefined;
     this.pdfService.downloadPdf({ ...section, dateRangeLabel }, safeName, this.buildPdfHelpers(), expandedKeys, this.reportType());
   }
 
-  /**
-   * Gera o PDF como File em memória (para navigator.share). Não baixa automaticamente.
-   */
   private buildPdfFileForShare(
     section: { report: GeneratedReport; title: string; subtitle: string },
     exportType: 'atual' | 'proprias' | 'parceiras',
   ): Promise<File> {
     const { safeName, dateRangeLabel } = this.buildPdfFileName(section, exportType);
+    if (this.exportFormat() === 'html') {
+      return Promise.resolve(this.buildHtmlFile({ ...section, dateRangeLabel }, safeName, false));
+    }
     const expandedKeys = exportType === 'atual' ? this.getExpandedEvidenceKeysSet() : undefined;
     return this.pdfService.generatePdfFile({ ...section, dateRangeLabel }, safeName, this.buildPdfHelpers(), expandedKeys, this.reportType());
   }
