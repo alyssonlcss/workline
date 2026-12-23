@@ -111,7 +111,7 @@ export const HTML_EXPORT_CSS = `
   .hl-min { font-weight: 800; color: #b91c3a; }
 
   /* Slim Connected Timeline */
-  .tl-wrap { margin: 6px 0 34px; overflow-x: auto; padding-bottom: 4px; }
+  .tl-wrap { margin: 4px 0 6px; padding: 2px 2px 38px; overflow-x: auto; overflow-y: hidden; }
   .tl-bar { display: flex; width: 100%; align-items: flex-end; }
   .tl-seg { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 82px; }
   .tl-top { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px; padding: 0 6px; white-space: nowrap; font-size: 0.7rem; font-weight: 700; }
