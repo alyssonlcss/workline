@@ -798,7 +798,7 @@ type SavedFilterState = {
 
             <!-- KPI sections with bar charts -->
             <ng-container *ngIf="report.kpis.length > 0">
-              <section class="kpi-section" [id]="'kpi-' + i" *ngFor="let kpi of visibleOperationalKpis(report.kpis); let i = index">
+              <section class="kpi-section" [id]="'kpi-' + i" *ngFor="let kpi of visibleOperationalKpis(report.kpis); let i = index" [class.kpi-section--hit]="kpi.direction === 'higher-is-better' ? kpi.average >= kpi.metaTarget : kpi.average <= kpi.metaTarget" [class.kpi-section--miss]="kpi.direction === 'higher-is-better' ? kpi.average < kpi.metaTarget : kpi.average > kpi.metaTarget">
                 <div class="kpi-section-header">
                   <div class="kpi-title-col">
                     <div class="kpi-title-row">
@@ -811,11 +811,12 @@ type SavedFilterState = {
                     <span class="kpi-chip kpi-chip--weight" *ngIf="kpiWeight(kpi.kpi) as w">Peso <strong>{{ w.metaPts }} pts</strong> <small>(máx {{ w.maxPts | number:'1.0-2' }})</small></span>
                     <span class="kpi-chip">Meta <strong>{{ fmtKpiVal(kpi.metaTarget, kpi.kpi) }}</strong></span>
                     <span class="kpi-chip">Média <strong>{{ fmtKpiVal(kpi.average, kpi.kpi) }}</strong></span>
+                    <span class="analytic-kpi-status" [class.analytic-kpi-status--hit]="kpi.direction === 'higher-is-better' ? kpi.average >= kpi.metaTarget : kpi.average <= kpi.metaTarget" [class.analytic-kpi-status--miss]="kpi.direction === 'higher-is-better' ? kpi.average < kpi.metaTarget : kpi.average > kpi.metaTarget">{{ (kpi.direction === 'higher-is-better' ? kpi.average >= kpi.metaTarget : kpi.average <= kpi.metaTarget) ? '✓ Na Meta' : '✕ Fora da Meta' }}</span>
                   </div>
                 </div>
                 <div class="kpi-chart-block">
-                  <div class="kpi-scale-hint" *ngIf="kpi.direction !== 'higher-is-better'" style="font-size:10.5px;color:#64748b;margin-bottom:6px;display:flex;justify-content:space-between"><span>✓ Barra curta (à esquerda da linha) = dentro da meta (≤ {{ fmtKpiVal(kpi.metaTarget, kpi.kpi) }})</span><span>⚠ Barra longa (ultrapassa a linha) = acima da meta →</span></div>
-                  <div class="kpi-chart-group-label kpi-group-good" *ngIf="kpi.topTeams.length > 0">🏆 Top Performers</div>
+                  <div class="kpi-scale-hint" *ngIf="kpi.direction !== 'higher-is-better'" style="font-size:10.5px;color:#475569;font-weight:600;margin-bottom:6px;display:flex;justify-content:space-between"><span>✓ Barra curta (à esquerda da linha) = dentro da meta (≤ {{ fmtKpiVal(kpi.metaTarget, kpi.kpi) }})</span><span>Barra longa (ultrapassa a linha) = acima da meta →</span></div>
+                  <div class="kpi-chart-group-label kpi-group-good" *ngIf="kpi.topTeams.length > 0"><svg class="ac-head-ico ac-head-ico--hit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"></circle><path d="M15.477 12.89L17 22l-5-3-5 3 1.523-9.11"></path></svg> Top Performers</div>
                   <div class="kpi-cr kpi-cr--good" *ngFor="let t of kpi.topTeams; let i = index">
                     <span class="kpi-cr-pos">{{ i + 1 }}</span>
                     <span class="kpi-cr-team">{{ t.team }}</span>
@@ -834,7 +835,7 @@ type SavedFilterState = {
                     </div>
                     <span class="kpi-cr-val kpi-cr-val--avg">{{ fmtKpiVal(kpi.average, kpi.kpi) }}</span>
                   </div>
-                  <div class="kpi-chart-group-label kpi-group-opp" *ngIf="kpi.opportunityTeams.length > 0">⚠ Oportunidade</div>
+                  <div class="kpi-chart-group-label kpi-group-opp" *ngIf="kpi.opportunityTeams.length > 0"><svg class="ac-head-ico ac-head-ico--miss" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg> Oportunidade</div>
                   <div class="kpi-cr kpi-cr--opp" *ngFor="let t of kpi.opportunityTeams; let i = index">
                     <span class="kpi-cr-pos">{{ i + 1 }}</span>
                     <span class="kpi-cr-team">{{ t.team }}</span>
@@ -1707,10 +1708,10 @@ type SavedFilterState = {
                   <div class="analytic-kpi-header">
                     <div class="analytic-kpi-title-row">
                       <h2 class="analytic-kpi-title">{{ kpi.kpi }}</h2>
-                      <span class="analytic-kpi-status" [class.analytic-kpi-status--hit]="kpi.direction === 'higher-is-better' ? kpi.average >= kpi.metaTarget : kpi.average <= kpi.metaTarget" [class.analytic-kpi-status--miss]="kpi.direction === 'higher-is-better' ? kpi.average < kpi.metaTarget : kpi.average > kpi.metaTarget">{{ (kpi.direction === 'higher-is-better' ? kpi.average >= kpi.metaTarget : kpi.average <= kpi.metaTarget) ? '✓ Na Meta' : '✕ Fora da Meta' }}</span>
                       <span class="analytic-kpi-stat-pill">Média <strong>{{ fmtKpiVal(kpi.average, kpi.kpi) }}</strong> · Meta <strong>{{ kpi.direction === 'higher-is-better' ? '≥' : '≤' }} {{ fmtKpiVal(kpi.metaTarget, kpi.kpi) }}</strong></span>
                       <span class="analytic-kpi-dir-badge" [class.analytic-kpi-dir-badge--up]="kpi.direction === 'higher-is-better'" [class.analytic-kpi-dir-badge--down]="kpi.direction !== 'higher-is-better'">{{ kpi.direction === 'higher-is-better' ? '↑ Maior é melhor' : '↓ Menor é melhor' }}</span>
                       <span class="kpi-chip kpi-chip--weight" *ngIf="kpiWeight(kpi.kpi) as w">Peso <strong>{{ w.metaPts }} pts</strong> <small>(máx {{ w.maxPts | number:'1.0-2' }})</small></span>
+                      <span class="analytic-kpi-status analytic-kpi-status--right" [class.analytic-kpi-status--hit]="kpi.direction === 'higher-is-better' ? kpi.average >= kpi.metaTarget : kpi.average <= kpi.metaTarget" [class.analytic-kpi-status--miss]="kpi.direction === 'higher-is-better' ? kpi.average < kpi.metaTarget : kpi.average > kpi.metaTarget">{{ (kpi.direction === 'higher-is-better' ? kpi.average >= kpi.metaTarget : kpi.average <= kpi.metaTarget) ? '✓ Na Meta' : '✕ Fora da Meta' }}</span>
                     </div>
                     <p class="kpi-definition" *ngIf="kpiDescription(kpi.kpi) as desc">{{ desc }}</p>
                   </div>
@@ -3099,17 +3100,8 @@ type SavedFilterState = {
       }
 
       /* ── Executive Summary ── */
-      .exec-summary {
-        display: grid;
-        gap: 0;
-        border-radius: 18px;
-        background: rgba(255, 255, 255, 0.88);
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
-        border: 1px solid var(--border);
-        box-shadow: 0 2px 12px rgba(60, 40, 30, 0.07);
-        overflow: hidden;
-      }
+      .exec-summary { position: relative; overflow: hidden; display: grid; gap: 0; border-radius: 14px; background: radial-gradient(ellipse 42% 65% at 100% 0%, rgba(37, 99, 235, 0.12) 0%, rgba(37, 99, 235, 0.04) 38%, rgba(255, 255, 255, 0) 78%), rgba(255, 255, 255, 0.95); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid #bfdbfe; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); }
+      .exec-summary::before { content: ''; position: absolute; inset: -1px; border-top: 3.5px solid #2563eb; border-right: 3.5px solid #2563eb; border-left: 0 solid transparent; border-bottom: 0 solid transparent; border-top-right-radius: 14px; clip-path: polygon(100% 0, 50% 0, 92% 3.5px, calc(100% - 3.5px) 8%, 100% 50%); -webkit-mask-image: radial-gradient(ellipse 60% 60% at 100% 0%, #000 0%, rgba(0, 0, 0, 0.6) 45%, transparent 100%); mask-image: radial-gradient(ellipse 60% 60% at 100% 0%, #000 0%, rgba(0, 0, 0, 0.6) 45%, transparent 100%); pointer-events: none; }
 
       /* stat counters */
       .exec-stats-row {
@@ -3534,17 +3526,12 @@ type SavedFilterState = {
       }
 
       /* ── KPI sections ── */
-      .kpi-section {
-        padding: 20px 24px;
-        border-radius: 20px;
-        background: rgba(255, 255, 255, 0.82);
-        backdrop-filter: blur(18px);
-        -webkit-backdrop-filter: blur(18px);
-        border: 1px solid var(--border);
-        box-shadow: 0 2px 12px rgba(60, 40, 30, 0.07);
-        display: grid;
-        gap: 14px;
-      }
+      .kpi-section { position: relative; overflow: hidden; padding: 18px 22px; border-radius: 14px; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid var(--border, #e2e8f0); box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); display: grid; gap: 14px; }
+      .kpi-section::before { content: ''; position: absolute; inset: -1px; border-top: 3.5px solid #94a3b8; border-right: 3.5px solid #94a3b8; border-left: 0 solid transparent; border-bottom: 0 solid transparent; border-top-right-radius: 14px; clip-path: polygon(100% 0, 45% 0, 92% 3.5px, calc(100% - 3.5px) 8%, 100% 55%); -webkit-mask-image: radial-gradient(ellipse 65% 65% at 100% 0%, #000 0%, rgba(0, 0, 0, 0.65) 45%, transparent 100%); mask-image: radial-gradient(ellipse 65% 65% at 100% 0%, #000 0%, rgba(0, 0, 0, 0.65) 45%, transparent 100%); pointer-events: none; }
+      .kpi-section--hit { border-color: #bfdbfe; background: radial-gradient(ellipse 46% 52% at 100% 0%, rgba(37, 99, 235, 0.13) 0%, rgba(37, 99, 235, 0.04) 36%, rgba(255, 255, 255, 0) 76%), rgba(255, 255, 255, 0.96); }
+      .kpi-section--hit::before { border-top-color: #2563eb; border-right-color: #2563eb; }
+      .kpi-section--miss { border-color: #fecdd3; background: radial-gradient(ellipse 46% 52% at 100% 0%, rgba(192, 18, 45, 0.13) 0%, rgba(192, 18, 45, 0.04) 36%, rgba(255, 255, 255, 0) 76%), rgba(255, 255, 255, 0.96); }
+      .kpi-section--miss::before { border-top-color: #c0122d; border-right-color: #c0122d; }
 
       .kpi-section-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
       .kpi-title-col { display: grid; gap: 3px; }
@@ -3556,7 +3543,8 @@ type SavedFilterState = {
       .eventual-teams-list { display: flex; flex-wrap: wrap; gap: 6px; }
       .eventual-team-chip { font-size: 0.69rem; padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.85); border: 1px solid rgba(100, 116, 139, 0.25); color: var(--text); }
       .tt-comp-grid { display: grid; gap: 10px; margin-top: 6px; }
-      .tt-comp-card { padding: 12px 14px; border-radius: 12px; background: var(--glass); border: 1px solid var(--border); display: grid; gap: 7px; }
+      .tt-comp-card { padding: 12px 0 4px; border-radius: 0; background: transparent; border: none; border-top: 1px solid rgba(148, 163, 184, 0.35); display: grid; gap: 7px; }
+      .tt-comp-card:first-child { border-top: none; padding-top: 4px; }
       .tt-comp-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
       .tt-comp-meta { font-size: 0.72rem; color: var(--muted); margin-left: auto; }
       .tt-bar-wrap { position: relative; display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: rgba(30, 26, 23, 0.08); }
@@ -3595,11 +3583,7 @@ type SavedFilterState = {
         letter-spacing: 0.04em;
       }
 
-      .kpi-dir-badge--up {
-        background: rgba(22, 163, 74, 0.1);
-        color: #16a34a;
-        border: 1px solid rgba(22, 163, 74, 0.22);
-      }
+      .kpi-dir-badge--up { background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; }
 
       .kpi-dir-badge--down {
         background: var(--red-bg);
@@ -3633,15 +3617,9 @@ type SavedFilterState = {
         gap: 6px;
       }
 
-      .kpi-chart-group-label {
-        font-size: 0.62rem;
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 0.14em;
-        margin-top: 6px;
-      }
+      .kpi-chart-group-label { display: inline-flex; align-items: center; gap: 5px; font-size: 0.66rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; margin-top: 6px; }
 
-      .kpi-group-good { color: #4ade80; }
+      .kpi-group-good { color: #1e40af; }
       .kpi-group-opp  { color: var(--accent); }
 
       .kpi-cr {
@@ -3698,7 +3676,7 @@ type SavedFilterState = {
         transition: width 0.85s cubic-bezier(0.34, 1.56, 0.64, 1);
       }
 
-      .kpi-cr-fill--good { background: linear-gradient(90deg, #16a34a, #22c55e); }
+      .kpi-cr-fill--good { background: linear-gradient(90deg, #1d4ed8, #3b82f6); }
       .kpi-cr-fill--bad  { background: linear-gradient(90deg, #c0122d, #e63950); }
       .kpi-cr-fill--avg  { background: var(--accent-2); opacity: 0.55; }
 
@@ -3864,18 +3842,10 @@ type SavedFilterState = {
       .rpt-cross-val { font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); }
 
       .rpt-no-data { margin: 0; font-size: 0.76rem; color: var(--muted); font-style: italic; }
-      .kpi-meta-ok { margin: 8px 0 0; font-size: 0.82rem; color: #16a34a; font-weight: 600; }
+      .kpi-meta-ok { margin: 8px 0 0; font-size: 0.82rem; color: #1e40af; font-weight: 700; }
 
-      /* ── Idle notice (equipe com poucas ordens sem alertas) ── */
-      .osdia-idle-notice {
-        margin-top: 10px;
-        padding: 14px 16px;
-        border-radius: 12px;
-        background: rgba(220, 38, 38, 0.07);
-        border: 1px solid rgba(220, 38, 38, 0.28);
-        display: grid;
-        gap: 8px;
-      }
+      /* ── Idle notice (integrado direto ao card da equipe, sem quadrado dentro de quadrado) ── */
+      .osdia-idle-notice { margin-top: 6px; padding: 6px 0 0; border-top: 1px dashed rgba(148, 163, 184, 0.35); background: transparent; border-left: none; border-right: none; border-bottom: none; border-radius: 0; display: grid; gap: 8px; }
 
       .osdia-idle-header {
         display: flex;
@@ -3938,17 +3908,18 @@ type SavedFilterState = {
 
       /* ── Plano de Ação Inteligente ── */
       .rpt-action-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 14px; }
-      .rpt-action-card { padding: 16px 18px; border-radius: 16px; border: 1px solid rgba(192, 18, 45, 0.18); background: rgba(255, 252, 252, 0.94); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); display: grid; gap: 10px; align-content: start; box-shadow: 0 4px 16px rgba(30, 26, 23, 0.04); }
+      .rpt-action-card { position: relative; overflow: hidden; padding: 16px 18px; border-radius: 12px; border: 1px solid #fecdd3; background: radial-gradient(ellipse 65% 75% at 100% 0%, rgba(192, 18, 45, 0.12) 0%, rgba(192, 18, 45, 0.04) 38%, rgba(255, 255, 255, 0) 80%), rgba(255, 255, 255, 0.96); display: grid; gap: 10px; align-content: start; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); }
+      .rpt-action-card::before { content: ''; position: absolute; inset: -1px; border-top: 3px solid #c0122d; border-right: 3px solid #c0122d; border-left: 0 solid transparent; border-bottom: 0 solid transparent; border-top-right-radius: 12px; clip-path: polygon(100% 0, 20% 0, 88% 3px, calc(100% - 3px) 12%, 100% 80%); -webkit-mask-image: radial-gradient(ellipse 90% 90% at 100% 0%, #000 0%, rgba(0, 0, 0, 0.6) 45%, transparent 95%); mask-image: radial-gradient(ellipse 90% 90% at 100% 0%, #000 0%, rgba(0, 0, 0, 0.6) 45%, transparent 95%); pointer-events: none; }
       .rpt-action-head { display: grid; gap: 5px; padding-bottom: 8px; border-bottom: 1px solid rgba(192, 18, 45, 0.14); }
       .rpt-action-title-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
       .rpt-action-team { margin: 0; font-size: 0.94rem; font-weight: 800; color: var(--accent); }
       .rpt-action-rank { font-size: 0.7rem; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: rgba(30, 26, 23, 0.07); color: var(--text); }
       .rpt-action-score { font-size: 0.71rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: rgba(37, 99, 235, 0.1); color: #1d4ed8; }
-      .rpt-action-gain { font-size: 0.7rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: rgba(22, 163, 74, 0.12); color: #15803d; margin-left: auto; }
+      .rpt-action-gain { font-size: 0.7rem; font-weight: 800; padding: 1px 8px; border-radius: 999px; background: #dbeafe; color: #1e40af; margin-left: auto; }
       .rpt-action-focus { font-size: 0.74rem; color: var(--muted-strong); }
       .rpt-action-items { display: grid; gap: 8px; }
-      .rpt-action-item { padding: 9px 11px; border-radius: 10px; background: rgba(255, 255, 255, 0.85); border: 1px solid rgba(60, 40, 30, 0.1); border-left: 3px solid #d97706; display: grid; gap: 4px; }
-      .rpt-action-item--crit { border-left-color: #c0122d; background: rgba(255, 245, 246, 0.75); }
+      .rpt-action-item { padding: 8px 4px 10px 12px; border-radius: 0; background: transparent; border: none; border-bottom: 1px solid rgba(148, 163, 184, 0.22); border-left: 3px solid #d97706; display: grid; gap: 4px; }
+      .rpt-action-item--crit { border-left-color: #c0122d; background: transparent; }
       .rpt-action-item-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
       .rpt-action-prio { font-size: 0.68rem; font-weight: 800; padding: 1px 6px; border-radius: 5px; background: rgba(192, 18, 45, 0.12); color: #b91c3a; }
       .rpt-action-item-title { font-size: 0.77rem; font-weight: 800; color: var(--text); }
@@ -3995,14 +3966,8 @@ type SavedFilterState = {
         gap: 18px;
       }
 
-      .rpt-osdia-card {
-        background: var(--glass);
-        border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 16px 18px;
-        display: grid;
-        gap: 10px;
-      }
+      .rpt-osdia-card { position: relative; background: transparent; border: none; border-top: 1px solid rgba(148, 163, 184, 0.38); border-radius: 0; padding: 14px 0 4px; display: grid; gap: 10px; box-shadow: none; }
+      .rpt-osdia-card:first-child { border-top: none; padding-top: 4px; }
 
       .rpt-osdia-card-head {
         display: flex;
@@ -4053,11 +4018,7 @@ type SavedFilterState = {
       .rpt-badge--info { background: rgba(37, 99, 235, 0.1); color: #1d4ed8; border: 1px solid rgba(37, 99, 235, 0.3); font-size: 0.7rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
       .rpt-badge--warn { background: rgba(234, 88, 12, 0.12); color: #c2410c; border: 1px solid rgba(234, 88, 12, 0.35); font-size: 0.7rem; font-weight: 700; padding: 1px 6px; border-radius: 4px; }
 
-      .rpt-badge--good {
-        background: rgba(22, 163, 74, 0.1);
-        color: #16a34a;
-        border: 1px solid rgba(22, 163, 74, 0.25);
-      }
+      .rpt-badge--good { background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; }
 
       .rpt-osdia-card-meta {
         display: flex;
@@ -4079,30 +4040,11 @@ type SavedFilterState = {
 
       .rpt-osdia-chip strong { color: var(--text); }
 
-      /* Evidence prose cards */
-      .osdia-ev-list {
-        display: grid;
-        gap: 10px;
-        margin-top: 8px;
-      }
-
-      .osdia-ev-item {
-        background: var(--bg-2);
-        border: 1px solid var(--border);
-        border-left: 3px solid #b91c3a;
-        border-radius: 8px;
-        padding: 10px 14px;
-        display: grid;
-        gap: 6px;
-      }
-
-      .osdia-ev-item--yellow {
-        border-left-color: #eab308;
-      }
-
-      .osdia-ev-item--green {
-        border-left-color: #22c55e;
-      }
+      /* Evidence prose rows — limpo sem quadrado dentro de quadrado */
+      .osdia-ev-list { display: grid; gap: 8px; margin-top: 6px; }
+      .osdia-ev-item { background: transparent; border: none; border-bottom: 1px solid rgba(148, 163, 184, 0.22); border-left: 3px solid #c0122d; border-radius: 0; padding: 8px 4px 10px 12px; display: grid; gap: 6px; }
+      .osdia-ev-item--yellow { border-left-color: #eab308; }
+      .osdia-ev-item--green { border-left-color: #2563eb; }
 
       .ev-date-group-header {
         font-size: 0.72rem;
@@ -4402,15 +4344,16 @@ type SavedFilterState = {
          ====================================== */
 
       .analytic-kpi-section { position: relative; overflow: hidden; background: rgba(255, 255, 255, 0.94); border: 1px solid var(--border, #e2e8f0); border-radius: 14px; padding: 18px 20px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); backdrop-filter: blur(8px); }
-      .analytic-kpi-section::before { content: ''; position: absolute; inset: -1px; border-top: 3.5px solid #94a3b8; border-left: 3.5px solid #94a3b8; border-right: 0 solid transparent; border-bottom: 0 solid transparent; border-top-left-radius: 14px; clip-path: polygon(0 0, 55% 0, 8% 3.5px, 3.5px 8%, 0 55%); -webkit-mask-image: radial-gradient(ellipse 65% 65% at 0% 0%, #000 0%, rgba(0, 0, 0, 0.65) 45%, transparent 100%); mask-image: radial-gradient(ellipse 65% 65% at 0% 0%, #000 0%, rgba(0, 0, 0, 0.65) 45%, transparent 100%); pointer-events: none; }
-      .analytic-kpi-section--hit { border-color: #bfdbfe; background: radial-gradient(ellipse 48% 58% at 0% 0%, rgba(37, 99, 235, 0.14) 0%, rgba(37, 99, 235, 0.05) 35%, rgba(255, 255, 255, 0) 78%), rgba(255, 255, 255, 0.96); }
-      .analytic-kpi-section--hit::before { border-top-color: #2563eb; border-left-color: #2563eb; }
-      .analytic-kpi-section--miss { border-color: #fecdd3; background: radial-gradient(ellipse 48% 58% at 0% 0%, rgba(192, 18, 45, 0.14) 0%, rgba(192, 18, 45, 0.05) 35%, rgba(255, 255, 255, 0) 78%), rgba(255, 255, 255, 0.96); }
-      .analytic-kpi-section--miss::before { border-top-color: #c0122d; border-left-color: #c0122d; }
+      .analytic-kpi-section::before { content: ''; position: absolute; inset: -1px; border-top: 3.5px solid #94a3b8; border-right: 3.5px solid #94a3b8; border-left: 0 solid transparent; border-bottom: 0 solid transparent; border-top-right-radius: 14px; clip-path: polygon(100% 0, 45% 0, 92% 3.5px, calc(100% - 3.5px) 8%, 100% 55%); -webkit-mask-image: radial-gradient(ellipse 65% 65% at 100% 0%, #000 0%, rgba(0, 0, 0, 0.65) 45%, transparent 100%); mask-image: radial-gradient(ellipse 65% 65% at 100% 0%, #000 0%, rgba(0, 0, 0, 0.65) 45%, transparent 100%); pointer-events: none; }
+      .analytic-kpi-section--hit { border-color: #bfdbfe; background: radial-gradient(ellipse 48% 58% at 100% 0%, rgba(37, 99, 235, 0.14) 0%, rgba(37, 99, 235, 0.05) 35%, rgba(255, 255, 255, 0) 78%), rgba(255, 255, 255, 0.96); }
+      .analytic-kpi-section--hit::before { border-top-color: #2563eb; border-right-color: #2563eb; }
+      .analytic-kpi-section--miss { border-color: #fecdd3; background: radial-gradient(ellipse 48% 58% at 100% 0%, rgba(192, 18, 45, 0.14) 0%, rgba(192, 18, 45, 0.05) 35%, rgba(255, 255, 255, 0) 78%), rgba(255, 255, 255, 0.96); }
+      .analytic-kpi-section--miss::before { border-top-color: #c0122d; border-right-color: #c0122d; }
       .analytic-kpi-header { display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px; }
       .analytic-kpi-title-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
       .analytic-kpi-title { font-size: 1.05rem; font-weight: 800; color: #0f172a; margin: 0; }
       .analytic-kpi-status { font-size: 0.7rem; font-weight: 800; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+      .analytic-kpi-status--right { margin-left: auto; }
       .analytic-kpi-status--hit { background: #dbeafe; color: #1e40af; }
       .analytic-kpi-status--miss { background: #fee2e2; color: #991b1b; }
       .analytic-kpi-stat-pill { font-size: 0.74rem; font-weight: 700; color: #1e293b; background: rgba(15, 23, 42, 0.05); border: 1px solid rgba(148, 163, 184, 0.3); padding: 2px 10px; border-radius: 999px; }
@@ -4652,11 +4595,11 @@ type SavedFilterState = {
       .ac-macro-subtitle { font-size: 11px; font-weight: 800; text-transform: uppercase; color: #334155; margin-bottom: 8px; letter-spacing: 0.05em; }
       .ac-macro-highlights { flex: 0 0 auto; width: fit-content; min-width: 215px; max-width: 265px; display: flex; flex-direction: column; gap: 12px; }
       .ac-macro-card { position: relative; overflow: hidden; flex: 1; background: rgba(255, 255, 255, 0.96); border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 13px; display: flex; flex-direction: column; }
-      .ac-macro-card::before { content: ''; position: absolute; inset: -1px; border-top: 3px solid #94a3b8; border-left: 3px solid #94a3b8; border-right: 0 solid transparent; border-bottom: 0 solid transparent; border-top-left-radius: 12px; clip-path: polygon(0 0, 100% 0, 14% 3px, 3px 14%, 0 100%); -webkit-mask-image: radial-gradient(ellipse 110% 110% at 0% 0%, #000 0%, rgba(0, 0, 0, 0.65) 50%, transparent 98%); mask-image: radial-gradient(ellipse 110% 110% at 0% 0%, #000 0%, rgba(0, 0, 0, 0.65) 50%, transparent 98%); pointer-events: none; }
-      .ac-macro-card--hit { border-color: #bfdbfe; background: radial-gradient(ellipse 95% 115% at 0% 0%, rgba(37, 99, 235, 0.2) 0%, rgba(37, 99, 235, 0.08) 32%, rgba(255, 255, 255, 0) 80%), rgba(255, 255, 255, 0.96); }
-      .ac-macro-card--hit::before { border-top-color: #2563eb; border-left-color: #2563eb; }
-      .ac-macro-card--miss { border-color: #fecdd3; background: radial-gradient(ellipse 95% 115% at 0% 0%, rgba(192, 18, 45, 0.2) 0%, rgba(192, 18, 45, 0.08) 32%, rgba(255, 255, 255, 0) 80%), rgba(255, 255, 255, 0.96); }
-      .ac-macro-card--miss::before { border-top-color: #c0122d; border-left-color: #c0122d; }
+      .ac-macro-card::before { content: ''; position: absolute; inset: -1px; border-top: 3px solid #94a3b8; border-right: 3px solid #94a3b8; border-left: 0 solid transparent; border-bottom: 0 solid transparent; border-top-right-radius: 12px; clip-path: polygon(100% 0, 0 0, 86% 3px, calc(100% - 3px) 14%, 100% 100%); -webkit-mask-image: radial-gradient(ellipse 110% 110% at 100% 0%, #000 0%, rgba(0, 0, 0, 0.65) 50%, transparent 98%); mask-image: radial-gradient(ellipse 110% 110% at 100% 0%, #000 0%, rgba(0, 0, 0, 0.65) 50%, transparent 98%); pointer-events: none; }
+      .ac-macro-card--hit { border-color: #bfdbfe; background: radial-gradient(ellipse 95% 115% at 100% 0%, rgba(37, 99, 235, 0.2) 0%, rgba(37, 99, 235, 0.08) 32%, rgba(255, 255, 255, 0) 80%), rgba(255, 255, 255, 0.96); }
+      .ac-macro-card--hit::before { border-top-color: #2563eb; border-right-color: #2563eb; }
+      .ac-macro-card--miss { border-color: #fecdd3; background: radial-gradient(ellipse 95% 115% at 100% 0%, rgba(192, 18, 45, 0.2) 0%, rgba(192, 18, 45, 0.08) 32%, rgba(255, 255, 255, 0) 80%), rgba(255, 255, 255, 0.96); }
+      .ac-macro-card--miss::before { border-top-color: #c0122d; border-right-color: #c0122d; }
       .ac-macro-card-head { margin-bottom: 9px; }
       .ac-macro-card-title { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; text-transform: uppercase; color: #0f172a; letter-spacing: 0.04em; }
       .ac-head-ico { width: 13px; height: 13px; flex-shrink: 0; } .ac-head-ico--hit { color: #1e40af; } .ac-head-ico--miss { color: #9f1239; }

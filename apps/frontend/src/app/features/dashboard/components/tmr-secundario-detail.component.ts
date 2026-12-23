@@ -150,8 +150,9 @@ interface TmrDateGroup {
     .tmr-sec-wrap { margin-top: 12px; }
     .tmr-sec-drill-head { font-size: 12px; font-weight: 700; color: #1e293b; margin-bottom: 8px; }
     .tmr-sec-grid { display: flex; flex-direction: column; gap: 10px; }
-    .tmr-sec-card { background: #fff; border: 1px solid #fecdd3; border-left: 3px solid #dc2626; border-radius: 8px; padding: 10px 12px; }
-    .tmr-sec-card--complex { border-color: #bfdbfe; border-left-color: #2563eb; }
+    .tmr-sec-card { background: transparent; border: none; border-top: 1px solid rgba(148, 163, 184, 0.38); border-radius: 0; padding: 14px 0 4px; }
+    .tmr-sec-card:first-child { border-top: none; padding-top: 4px; }
+    .tmr-sec-card--complex { border-top-color: rgba(37, 99, 235, 0.35); }
     .tmr-sec-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 8px; }
     .tmr-sec-team { font-size: 13px; font-weight: 800; color: #0f172a; margin-right: 2px; }
     .tmr-badge { display: inline-flex; align-items: center; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; border: 1px solid transparent; }
@@ -159,19 +160,19 @@ interface TmrDateGroup {
     .tmr-badge--std { background: #f5f3ff; color: #6d28d9; border-color: #ddd6fe; }
     .tmr-badge--warn { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
     .tmr-badge--info { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
-    .tmr-badge--ok { background: #f0fdf4; color: #166534; border-color: #bbf7d0; }
-    .tmr-sec-causes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; background: #f8fafc; border-radius: 6px; margin-bottom: 8px; }
-    .tmr-sec-causes-title { font-size: 11px; font-weight: 700; color: #334155; }
-    .tmr-sec-cause-chip { font-size: 10.5px; color: #1e293b; background: #fff; border: 1px solid #e2e8f0; border-radius: 5px; padding: 2px 6px; }
+    .tmr-badge--ok { background: #dbeafe; color: #1e40af; border-color: #bfdbfe; }
+    .tmr-sec-causes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 0 8px; background: transparent; border-bottom: 1px dashed #e2e8f0; border-radius: 0; margin-bottom: 6px; }
+    .tmr-sec-causes-title { font-size: 11px; font-weight: 800; color: #1e293b; }
+    .tmr-sec-cause-chip { font-size: 10.5px; font-weight: 600; color: #0f172a; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 999px; padding: 2px 8px; }
     .tmr-sec-orders { display: flex; flex-direction: column; gap: 6px; }
-    .ev-date-group-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 0.72rem; font-weight: 700; color: var(--muted-strong, #6b7280); text-transform: uppercase; letter-spacing: 0.05em; padding: 6px 8px 2px; border-top: 1px solid var(--border, #e5e7eb); margin-top: 4px; }
-    .tmr-day-pill { text-transform: none; letter-spacing: 0; font-size: 10.5px; font-weight: 700; padding: 1px 8px; border-radius: 999px; border: 1px solid transparent; }
-    .tmr-day-pill--danger { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+    .ev-date-group-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 0.72rem; font-weight: 800; color: #334155; text-transform: uppercase; letter-spacing: 0.05em; padding: 8px 4px 2px; border-top: 1px solid rgba(148, 163, 184, 0.3); margin-top: 4px; }
+    .tmr-day-pill { text-transform: none; letter-spacing: 0; font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; border: 1px solid transparent; }
+    .tmr-day-pill--danger { background: #fee2e2; color: #991b1b; border-color: #fecaca; }
     .tmr-day-pill--warn { background: #fff7ed; color: #c2410c; border-color: #fed7aa; }
-    .tmr-day-pill--ok { background: #f0fdf4; color: #166534; border-color: #bbf7d0; }
-    .tmr-sec-order { background: #fffafa; border: 1px solid #fee2e2; border-radius: 6px; padding: 8px 10px; display: grid; gap: 6px; }
-    .tmr-sec-order--ok { background: #f8fafc; border-color: #e2e8f0; }
-    .tmr-sec-order--marginal { background: #ffffff; border-color: rgba(34, 197, 94, 0.35); }
+    .tmr-day-pill--ok { background: #dbeafe; color: #1e40af; border-color: #bfdbfe; }
+    .tmr-sec-order { background: transparent; border: none; border-bottom: 1px solid rgba(148, 163, 184, 0.22); border-left: 3px solid #c0122d; border-radius: 0; padding: 8px 4px 10px 12px; display: grid; gap: 6px; }
+    .tmr-sec-order--ok { background: transparent; border-left-color: #2563eb; }
+    .tmr-sec-order--marginal { background: transparent; border-left-color: #2563eb; }
     .tmr-sec-order-head { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
     .tmr-sec-os { font-size: 0.85rem; font-weight: 700; color: var(--text, #0f172a); }
     .tmr-sec-os--link { color: #1d4ed8; text-decoration: underline; text-underline-offset: 2px; }
@@ -189,11 +190,11 @@ interface TmrDateGroup {
     ::ng-deep .osdia-ev-alert--info { color: inherit; }
     ::ng-deep .osdia-ev-alert--info b, ::ng-deep .osdia-ev-alert--info strong { color: #1d4ed8 !important; }
     ::ng-deep .hl-min { font-weight: 700; color: #b91c3a; }
-    .tmr-marginal-block { background: linear-gradient(135deg, rgba(34, 197, 94, 0.14), rgba(16, 185, 129, 0.08)); border: 1px solid rgba(34, 197, 94, 0.45); border-left: 4px solid #16a34a; border-radius: 8px; padding: 8px 12px; margin-top: 8px; display: grid; gap: 8px; }
+    .tmr-marginal-block { background: radial-gradient(ellipse 95% 115% at 0% 0%, rgba(37, 99, 235, 0.14) 0%, rgba(37, 99, 235, 0.04) 45%, rgba(255, 255, 255, 0) 90%), rgba(248, 250, 252, 0.9); border: 1px solid #bfdbfe; border-left: 3.5px solid #2563eb; border-radius: 10px; padding: 8px 12px; margin-top: 8px; display: grid; gap: 8px; }
     .tmr-marginal-header { width: 100%; background: transparent; border: none; padding: 2px 0; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; }
-    .tmr-marginal-block--expanded .tmr-marginal-header { padding-bottom: 6px; border-bottom: 1px solid rgba(34, 197, 94, 0.35); }
-    .tmr-marginal-title { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 700; color: #16a34a; }
-    .tmr-marginal-count { font-size: 0.7rem; font-weight: 700; color: #fff; background: #16a34a; border-radius: 999px; padding: 2px 8px; }
+    .tmr-marginal-block--expanded .tmr-marginal-header { padding-bottom: 6px; border-bottom: 1px solid rgba(37, 99, 235, 0.25); }
+    .tmr-marginal-title { display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 800; color: #1e40af; }
+    .tmr-marginal-count { font-size: 0.7rem; font-weight: 800; color: #fff; background: #2563eb; border-radius: 999px; padding: 2px 8px; }
   `],
 })
 export class TmrSecundarioDetailComponent {

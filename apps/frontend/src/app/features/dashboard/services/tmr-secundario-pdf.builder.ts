@@ -195,7 +195,7 @@ export function buildTmrSecundarioDrilldownPdfBlocks(
       ];
       if (o.within_tempo_padrao) {
         headerRuns.push({ text: '  ', fontSize: 6.5 });
-        headerRuns.push({ text: ' Dentro do T. Padrao ', bold: true, fontSize: 6.4, color: '#166534', background: '#f0fdf4' });
+        headerRuns.push({ text: ' Dentro do T. Padrao ', bold: true, fontSize: 6.4, color: '#1d4ed8', background: '#eff6ff' });
       }
       if (o.no_local && o.liberada) {
         headerRuns.push({ text: ' ', fontSize: 6.5 });

@@ -310,19 +310,19 @@ import {
       transition: transform 0.12s ease, box-shadow 0.12s ease;
     }
 
-    /* Borda curva nas duas arestas (topo + esquerda) sobrepondo a borda do card e afinando até 0px */
+    /* Borda curva nas duas arestas (topo + direita) sobrepondo a borda do card e afinando até 0px */
     .asum-kpi::before {
       content: '';
       position: absolute;
       inset: -1px;
       border-top: 3.5px solid #94a3b8;
-      border-left: 3.5px solid #94a3b8;
-      border-right: 0 solid transparent;
+      border-right: 3.5px solid #94a3b8;
+      border-left: 0 solid transparent;
       border-bottom: 0 solid transparent;
-      border-top-left-radius: 10px;
-      clip-path: polygon(0 0, 100% 0, 14% 3.5px, 3.5px 14%, 0 100%);
-      -webkit-mask-image: radial-gradient(ellipse 115% 115% at 0% 0%, #000 0%, rgba(0, 0, 0, 0.72) 52%, rgba(0, 0, 0, 0.22) 82%, transparent 100%);
-      mask-image: radial-gradient(ellipse 115% 115% at 0% 0%, #000 0%, rgba(0, 0, 0, 0.72) 52%, rgba(0, 0, 0, 0.22) 82%, transparent 100%);
+      border-top-right-radius: 10px;
+      clip-path: polygon(100% 0, 0 0, 86% 3.5px, calc(100% - 3.5px) 14%, 100% 100%);
+      -webkit-mask-image: radial-gradient(ellipse 115% 115% at 100% 0%, #000 0%, rgba(0, 0, 0, 0.72) 52%, rgba(0, 0, 0, 0.22) 82%, transparent 100%);
+      mask-image: radial-gradient(ellipse 115% 115% at 100% 0%, #000 0%, rgba(0, 0, 0, 0.72) 52%, rgba(0, 0, 0, 0.22) 82%, transparent 100%);
       pointer-events: none;
     }
 
@@ -335,7 +335,7 @@ import {
       border-color: #bfdbfe;
       background:
         radial-gradient(
-          ellipse 95% 115% at 0% 0%,
+          ellipse 95% 115% at 100% 0%,
           rgba(37, 99, 235, 0.24) 0%,
           rgba(37, 99, 235, 0.11) 28%,
           rgba(37, 99, 235, 0.03) 62%,
@@ -346,14 +346,14 @@ import {
 
     .asum-kpi--hit::before {
       border-top-color: #2563eb;
-      border-left-color: #2563eb;
+      border-right-color: #2563eb;
     }
 
     .asum-kpi--miss {
       border-color: #fecdd3;
       background:
         radial-gradient(
-          ellipse 95% 115% at 0% 0%,
+          ellipse 95% 115% at 100% 0%,
           rgba(192, 18, 45, 0.24) 0%,
           rgba(192, 18, 45, 0.11) 28%,
           rgba(192, 18, 45, 0.03) 62%,
@@ -364,7 +364,7 @@ import {
 
     .asum-kpi--miss::before {
       border-top-color: #c0122d;
-      border-left-color: #c0122d;
+      border-right-color: #c0122d;
     }
 
     .asum-kpi--empty {

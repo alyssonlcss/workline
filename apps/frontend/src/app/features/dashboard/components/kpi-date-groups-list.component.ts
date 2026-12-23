@@ -78,11 +78,12 @@ import { getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
     }
 
     .osdia-ev-item {
-      background: var(--bg-2);
-      border: 1px solid var(--border);
-      border-left: 3px solid #b91c3a;
-      border-radius: 8px;
-      padding: 10px 14px;
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+      border-left: 3px solid #c0122d;
+      border-radius: 0;
+      padding: 8px 4px 10px 12px;
       display: grid;
       gap: 6px;
     }
@@ -92,17 +93,17 @@ import { getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
     }
 
     .osdia-ev-item--green {
-      border-left-color: #22c55e;
+      border-left-color: #2563eb;
     }
 
     .ev-date-group-header {
       font-size: 0.72rem;
-      font-weight: 700;
-      color: var(--muted-strong, #6b7280);
+      font-weight: 800;
+      color: #334155;
       text-transform: uppercase;
       letter-spacing: 0.05em;
-      padding: 6px 8px 2px;
-      border-top: 1px solid var(--border, #e5e7eb);
+      padding: 8px 4px 2px;
+      border-top: 1px solid rgba(148, 163, 184, 0.3);
       margin-top: 4px;
     }
 
@@ -117,37 +118,34 @@ import { getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
       width: 100%;
       border: none;
       padding: 8px 16px;
-      border-radius: 4px;
+      border-radius: 6px;
       cursor: pointer;
-      margin-top: 10px;
+      margin-top: 6px;
       text-align: center;
       font-size: 0.75rem;
       font-weight: 700;
-      color: #1f2937;
+      color: #0f172a;
     }
 
     .ev-ver-menos-btn.team-ver-mais {
-      background-color: #e5e7eb;
-      color: #374151;
+      background-color: #e2e8f0;
+      color: #1e293b;
     }
 
     .ev-clean-days-block {
-      background: linear-gradient(135deg, rgba(34, 197, 94, 0.15), rgba(16, 185, 129, 0.08));
-      border: 1px solid rgba(34, 197, 94, 0.45);
-      border-left: 4px solid #16a34a;
-      border-radius: 8px;
+      background: radial-gradient(ellipse 95% 115% at 0% 0%, rgba(37, 99, 235, 0.14) 0%, rgba(37, 99, 235, 0.04) 45%, rgba(255, 255, 255, 0) 90%), rgba(248, 250, 252, 0.9);
+      border: 1px solid #bfdbfe;
+      border-left: 3.5px solid #2563eb;
+      border-radius: 10px;
       padding: 10px 14px;
       margin-top: 8px;
       display: grid;
       gap: 10px;
-      box-shadow: 0 1px 4px rgba(22, 163, 74, 0.12);
-      transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      transition: background 0.15s ease, border-color 0.15s ease;
     }
 
     .ev-clean-days-block:not(.ev-clean-days-block--expanded):hover {
-      background: linear-gradient(135deg, rgba(34, 197, 94, 0.22), rgba(16, 185, 129, 0.13));
-      border-color: rgba(22, 163, 74, 0.7);
-      box-shadow: 0 2px 8px rgba(22, 163, 74, 0.18);
+      border-color: #93c5fd;
     }
 
     .ev-clean-days-header {
@@ -164,12 +162,12 @@ import { getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
     }
 
     .ev-clean-days-header:hover .ev-clean-days-title {
-      opacity: 0.9;
+      opacity: 0.88;
     }
 
     .ev-clean-days-block--expanded .ev-clean-days-header {
       padding-bottom: 8px;
-      border-bottom: 1px solid rgba(34, 197, 94, 0.35);
+      border-bottom: 1px solid rgba(37, 99, 235, 0.25);
     }
 
     .ev-clean-days-title {
@@ -177,8 +175,8 @@ import { getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
       align-items: center;
       gap: 6px;
       font-size: 0.8rem;
-      font-weight: 700;
-      color: #16a34a;
+      font-weight: 800;
+      color: #1e40af;
       letter-spacing: 0.02em;
     }
 
@@ -189,9 +187,9 @@ import { getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
 
     .ev-clean-days-count {
       font-size: 0.72rem;
-      font-weight: 700;
+      font-weight: 800;
       color: #ffffff;
-      background: #16a34a;
+      background: #2563eb;
       border-radius: 999px;
       padding: 2px 9px;
     }
@@ -202,12 +200,18 @@ import { getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
     }
 
     .ev-clean-day-item {
-      background: var(--bg-2, #ffffff);
-      border: 1px solid rgba(34, 197, 94, 0.3);
-      border-radius: 6px;
-      padding: 8px 10px;
+      background: transparent;
+      border: none;
+      border-top: 1px solid rgba(37, 99, 235, 0.18);
+      border-radius: 0;
+      padding: 8px 2px 2px;
       display: grid;
-      gap: 8px;
+      gap: 6px;
+    }
+
+    .ev-clean-day-item:first-child {
+      border-top: none;
+      padding-top: 2px;
     }
 
     .ev-clean-day-item .team-ver-mais {

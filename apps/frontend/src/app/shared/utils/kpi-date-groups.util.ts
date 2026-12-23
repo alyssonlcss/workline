@@ -112,8 +112,8 @@ export function buildPdfCleanDaysBanner(cleanDayCount: number): any {
     text: `Dias sem red flags / sem desvios (${cleanDayCount})`,
     fontSize: 7.5,
     bold: true,
-    color: '#166534',
-    fillColor: '#f0fdf4',
+    color: '#1e40af',
+    fillColor: '#eff6ff',
     margin: [0, 6, 0, 2],
     padding: [4, 2, 4, 2],
   };
@@ -145,8 +145,8 @@ export function appendPdfDateHeaderIfChanged(teamItems: any[], ev: any, state: P
       text: curDateRef,
       fontSize: 8,
       bold: true,
-      color: ev?._isCleanDay ? '#166534' : darkColor,
-      fillColor: ev?._isCleanDay ? '#dcfce7' : '#e2e8f0',
+      color: ev?._isCleanDay ? '#1e40af' : darkColor,
+      fillColor: ev?._isCleanDay ? '#dbeafe' : '#e2e8f0',
       margin: [0, 4, 0, 2],
       padding: [4, 2, 4, 2],
     });

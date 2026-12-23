@@ -693,7 +693,7 @@ export class DashboardPdfService {
       });
 
       if (kpi.opportunityTeams.length === 0) {
-        kpiChartItems.push({ text: 'Todas as equipes atingiram a meta esperada.', fontSize: 8, color: '#15803d', italics: true, margin: [0, 6, 0, 0] });
+        kpiChartItems.push({ text: 'Todas as equipes atingiram a meta esperada.', fontSize: 8, color: BLUE, italics: true, margin: [0, 6, 0, 0] });
       }
 
       // Analysis table per KPI
