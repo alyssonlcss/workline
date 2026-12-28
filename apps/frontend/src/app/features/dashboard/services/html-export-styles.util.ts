@@ -45,6 +45,7 @@ export const HTML_EXPORT_CSS = `
   .wl-sh-tm { background: #eef2ff; color: #3730a3; border-color: #c7d2fe; }
   .wl-sh-em { background: #eff6ff; color: #1e40af; border-color: #bfdbfe; }
   .wl-sh-cp { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }
+  .wl-sh-tip { font-size: 0.69rem; color: #64748b; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 7px 10px; line-height: 1.38; }
 
   /* Card com degradê + borda afunilada no canto superior direito */
   .wl-card {
@@ -404,8 +405,10 @@ export const HTML_EXPORT_SCRIPT = `
       const fileName = 'Relatorio_' + safeTeam + '.html';
       const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
       const file = typeof File === 'function' ? new File([blob], fileName, { type: 'text/html;charset=utf-8' }) : null;
+      const offKpis = teamSum && teamSum.kpis ? teamSum.kpis.filter(k => !k.hit).map(k => k.kpi + ' ' + k.valueText) : [];
+      const offStr = offKpis.length ? '\\nKPIs fora da meta: ' + offKpis.join(' · ') : '\\nTodos os KPIs na meta!';
       const summaryText = teamSum
-        ? 'Relatório Individual — ' + team + ' | Score: ' + teamSum.score.toFixed(1).replace('.', ',') + ' / 85 pts (' + teamSum.kpisHit + '/' + teamSum.totalKpis + ' KPIs na meta). Abra o arquivo ' + fileName + ' em anexo.'
+        ? 'Relatório Individual — ' + team + '\\nScore: ' + teamSum.score.toFixed(1).replace('.', ',') + ' / 85 pts (' + teamSum.kpisHit + '/' + teamSum.totalKpis + ' KPIs na meta)' + offStr + '\\nArquivo: ' + fileName
         : 'Segue o relatório individual da equipe ' + team + ' (' + fileName + ').';
       return { blob, file, fileName, summaryText };
     }
@@ -478,6 +481,7 @@ export const HTML_EXPORT_SCRIPT = `
             '<a class="wl-sh-act wl-sh-em" href="' + emUrl + '"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>E-mail</a>' +
             '<button type="button" class="wl-sh-act wl-sh-cp" id="wlShCopyBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copiar Resumo</span></button>' +
           '</div>' +
+          '<div class="wl-sh-tip"><strong>No celular (WhatsApp):</strong> o visualizador interno bloqueia links e downloads. Para exportar o HTML individual no celular, abra o arquivo pelo app <strong>Meus Arquivos / Files</strong> usando o <strong>Chrome</strong> (ou use no computador). Aqui dentro, <strong>Copiar Resumo</strong> funciona normalmente.</div>' +
         '</div>';
       const close = () => bg.remove();
       bg.addEventListener('click', (e) => { if (e.target === bg) close(); });

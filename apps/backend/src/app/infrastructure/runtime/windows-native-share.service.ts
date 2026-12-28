@@ -122,13 +122,21 @@ internal static class Program {
                 var deferral = e.Request.GetDeferral();
                 try {
                     var pkg = e.Request.Data;
+                    pkg.RequestedOperation = DataPackageOperation.Copy;
                     pkg.Properties.Title = shareTitle;
                     pkg.Properties.Description = "Relatórios exportados pelo WorkLine";
+                    if (storageItems.Count > 0) {
+                        var addedTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var item in storageItems) {
+                            var sf = item as StorageFile;
+                            if (sf != null && !string.IsNullOrEmpty(sf.FileType) && addedTypes.Add(sf.FileType)) {
+                                pkg.Properties.FileTypes.Add(sf.FileType);
+                            }
+                        }
+                        pkg.SetStorageItems(storageItems, true);
+                    }
                     if (!string.IsNullOrEmpty(shareText)) {
                         pkg.SetText(shareText);
-                    }
-                    if (storageItems.Count > 0) {
-                        pkg.SetStorageItems(storageItems);
                     }
                 } finally {
                     deferral.Complete();
