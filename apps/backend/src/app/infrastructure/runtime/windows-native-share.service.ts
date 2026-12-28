@@ -57,6 +57,38 @@ internal static class Program {
         [In] ref Guid iid,
         [Out, MarshalAs(UnmanagedType.IUnknown)] out object factory);
 
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")]
+    private static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+    [DllImport("user32.dll")]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
+    [DllImport("user32.dll")]
+    private static extern bool BringWindowToTop(IntPtr hWnd);
+
+    private static void ForceForeground(IntPtr targetHwnd) {
+        IntPtr fg = GetForegroundWindow();
+        if (fg == IntPtr.Zero || fg == targetHwnd) {
+            SetForegroundWindow(targetHwnd);
+            return;
+        }
+        uint dummy;
+        uint fgThread = GetWindowThreadProcessId(fg, out dummy);
+        uint curThread = GetCurrentThreadId();
+        bool attached = false;
+        try {
+            if (fgThread != curThread) attached = AttachThreadInput(curThread, fgThread, true);
+            BringWindowToTop(targetHwnd);
+            SetForegroundWindow(targetHwnd);
+        } finally {
+            if (attached) AttachThreadInput(curThread, fgThread, false);
+        }
+    }
+
     private static IDataTransferManagerInterop GetInterop() {
         Guid iid = new Guid("3A3DCD6C-3EAB-43DC-BCDE-45671CE800C8");
         object factory;
@@ -102,9 +134,9 @@ internal static class Program {
                 FormBorderStyle = FormBorderStyle.None,
                 ShowInTaskbar = false,
                 TopMost = true,
-                Opacity = 0.0,
+                Opacity = 0.01,
                 StartPosition = FormStartPosition.CenterScreen,
-                Size = new Size(2, 2),
+                Size = new Size(4, 4),
             };
             IntPtr hwnd = form.Handle;
 
@@ -155,6 +187,7 @@ internal static class Program {
             };
 
             form.Shown += (s, ev) => {
+                ForceForeground(hwnd);
                 form.Activate();
                 interop.ShowShareUIForWindow(hwnd);
                 Console.WriteLine("SHARE_UI_OPENED");

@@ -5999,10 +5999,9 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
       console.log(`[Share Flow] Buscando dados e gerando PDFs no backend...`);
       const { files, sections } = await this.fetchAndBuildFiles(mode);
       const text = this.includeAttentionMessage() ? this.buildShareText(sections) : '';
-      console.log(`[Share Flow] PDFs gerados: ${files.length} arquivo(s). Iniciando download em memória...`);
-      files.forEach(f => this.downloadFileFromMemory(f));
-
+      console.log(`[Share Flow] Arquivos gerados: ${files.length} arquivo(s). Acionando compartilhamento...`);
       const shared = await this.tryShare(files, text);
+      files.forEach(f => this.downloadFileFromMemory(f));
       if (shared) {
         console.log(`[Share Flow] Compartilhamento automático via Windows Share foi concluído com sucesso.`);
         this.exportModalOpen.set(false);
