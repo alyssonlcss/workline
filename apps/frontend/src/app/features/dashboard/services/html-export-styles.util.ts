@@ -48,6 +48,10 @@ export const HTML_EXPORT_CSS = `
   .wl-sh-em { background: #eff6ff; color: #1e40af; border-color: #bfdbfe; }
   .wl-sh-cp { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }
   .wl-sh-tip { font-size: 0.69rem; color: #64748b; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 7px 10px; line-height: 1.38; }
+  .wl-sh-alert { background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%); border: 1px solid #f59e0b; border-left: 4px solid #d97706; border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; color: #78350f; font-size: 0.74rem; line-height: 1.42; }
+  .wl-sh-alert-hd { display: flex; align-items: center; gap: 6px; font-size: 0.79rem; font-weight: 800; color: #92400e; }
+  .wl-sh-steps { margin: 0; padding-left: 16px; display: grid; gap: 3px; font-size: 0.72rem; }
+  .wl-sh-steps b { color: #78350f; }
 
   /* Card com degradê + borda afunilada no canto superior direito */
   .wl-card {

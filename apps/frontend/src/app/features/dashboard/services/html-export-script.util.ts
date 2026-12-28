@@ -317,12 +317,28 @@ export const HTML_EXPORT_SCRIPT = `
       bg.id = 'wl-share-modal';
       bg.className = 'wl-sh-bg';
       bg.setAttribute('data-supervisor-only', 'true');
+      const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '') || window.innerWidth <= 960;
+      const alertSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#d97706" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
+      const tipHtml = isMobile
+        ? '<div class="wl-sh-alert">' +
+            '<div class="wl-sh-alert-hd">' + alertSvg + '<span>Abriu pelo WhatsApp? (Botões bloqueados)</span></div>' +
+            '<div>O visualizador interno do WhatsApp bloqueia downloads e links desta tela. Para enviar o arquivo <b>' + escH(pkg.fileName) + '</b> para a equipe:</div>' +
+            '<ol class="wl-sh-steps">' +
+              '<li>Abra o app <b>Meus Arquivos / Files</b> do celular e localize este relatório;</li>' +
+              '<li>Abra o arquivo escolhendo o <b>Google Chrome</b>;</li>' +
+              '<li>Selecione a equipe e toque em <b>Compartilhar</b> (ou toque em <b>Abrir</b> no aviso de download → <b>⋮ → Compartilhar → WhatsApp</b>).</li>' +
+            '</ol>' +
+            '<div style="font-size:.7rem;border-top:1px dashed rgba(217,119,6,0.35);padding-top:5px"><b>Sem sair desta tela:</b> toque em <b>Copiar Resumo</b> acima e cole direto na conversa da equipe.</div>' +
+          '</div>'
+        : '<div class="wl-sh-tip"><strong>Dica no computador:</strong> <b>E-mail + Anexo</b> já abre o Outlook/Mail com o HTML anexado; para WhatsApp ou Teams, basta <b>arrastar o cartão azul</b> acima direto para a conversa.</div>';
       bg.innerHTML =
         '<div class="wl-sh-box" role="dialog" aria-modal="true">' +
           '<div class="wl-sh-hd"><strong>Compartilhar com ' + escH(team) + '</strong><button type="button" class="wl-sh-x" aria-label="Fechar">×</button></div>' +
           '<div class="wl-sh-file" id="wlDragFileCard" draggable="true" title="Arraste este cartão direto para o WhatsApp ou Teams">' +
             '<strong>' + escH(pkg.fileName) + ' (Salvo em Downloads)</strong>' +
-            'No PC, você pode <b>arrastar este cartão azul</b> direto para a conversa do WhatsApp/Teams para anexar o arquivo na hora.' +
+            (isMobile
+              ? 'Resumo já copiado! Se o download foi concluído, anexe este arquivo na conversa.'
+              : 'No PC, você pode <b>arrastar este cartão azul</b> direto para a conversa do WhatsApp/Teams para anexar o arquivo na hora.') +
           '</div>' +
           '<div class="wl-sh-grid">' +
             '<a class="wl-sh-act wl-sh-wa" id="wlShWaBtn" href="' + waUrl + '"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>WhatsApp</a>' +
@@ -330,11 +346,7 @@ export const HTML_EXPORT_SCRIPT = `
             '<button type="button" class="wl-sh-act wl-sh-em" id="wlShEmlBtn" title="Abre rascunho de e-mail já com o HTML anexado"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg><span>E-mail + Anexo</span></button>' +
             '<button type="button" class="wl-sh-act wl-sh-cp" id="wlShCopyBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copiar Resumo</span></button>' +
           '</div>' +
-          '<div class="wl-sh-tip">' +
-            (window.location.protocol === 'content:'
-              ? '<strong>Como anexar em 2 toques no Android:</strong> o resumo já foi copiado! Toque em <b>Abrir</b> no aviso de download do Chrome e depois em <b>⋮ → Compartilhar... → WhatsApp</b> (ou anexe <b>' + escH(pkg.fileName) + '</b> pelo clipe do WhatsApp).'
-              : '<strong>E-mail + Anexo</strong> abre o Outlook/Mail já com o HTML anexado. No celular, anexe <strong>' + escH(pkg.fileName) + '</strong> (1º item em Recentes no clipe do WhatsApp).') +
-          '</div>' +
+          tipHtml +
         '</div>';
       const close = () => {
         setTimeout(() => URL.revokeObjectURL(dragUrl), 2000);
