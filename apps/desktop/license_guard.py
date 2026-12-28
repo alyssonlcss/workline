@@ -10,6 +10,9 @@ import base64
 import datetime
 import hashlib
 import hmac
+import re
+import subprocess
+import uuid
 from pathlib import Path
 
 # Preenchidos automaticamente pelo build-portable-zip.ps1 (somente chave PÚBLICA)
@@ -18,6 +21,56 @@ RSA_EXPONENT_B64 = "__WORKLINE_RSA_EXPONENT_B64__"
 EXPECTED_VERSION_TAG = "__WORKLINE_VERSION_TAG__"
 
 SHA256_ASN1_PREFIX = bytes.fromhex("3031300d060960864801650304020105000420")
+_MAC_HEX_RE = re.compile(r"^[0-9A-F]{12}$")
+
+
+def normalize_mac(raw: str) -> str:
+    cleaned = re.sub(r"[^0-9A-Fa-f]", "", raw or "").upper()
+    if not _MAC_HEX_RE.match(cleaned) or cleaned == "000000000000":
+        return ""
+    return ":".join(cleaned[i : i + 2] for i in range(0, 12, 2))
+
+
+def get_machine_macs() -> list[str]:
+    macs: list[str] = []
+    seen: set[str] = set()
+
+    def _add(candidate: str) -> None:
+        norm = normalize_mac(candidate)
+        if norm and norm not in seen:
+            seen.add(norm)
+            macs.append(norm)
+
+    try:
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        res = subprocess.run(
+            ["getmac", "/fo", "csv", "/nh"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            creationflags=creationflags,
+        )
+        if res.returncode == 0 and res.stdout:
+            for line in res.stdout.splitlines():
+                parts = [p.strip().strip('"') for p in line.split(",")]
+                if parts:
+                    _add(parts[0])
+    except Exception:
+        pass
+
+    try:
+        node = uuid.getnode()
+        if (node >> 40) & 1 == 0 or not macs:
+            _add(f"{node:012X}")
+    except Exception:
+        pass
+
+    return macs
+
+
+def get_primary_machine_mac() -> str:
+    macs = get_machine_macs()
+    return macs[0] if macs else "INDISPONIVEL"
 
 
 def is_license_enforced() -> bool:
@@ -88,6 +141,13 @@ def verify_license_key(license_key: str) -> tuple[bool, str]:
             today_utc = datetime.datetime.now(datetime.timezone.utc).date()
             if today_utc > exp:
                 return False, f"Licença expirada em {exp_date}. Solicite uma nova chave."
+
+        if len(fields) >= 5:
+            bound_raw = fields[4].strip().upper()
+            if bound_raw and bound_raw != "ANY":
+                bound_mac = normalize_mac(bound_raw)
+                if not bound_mac or bound_mac not in get_machine_macs():
+                    return False, "Esta licença está vinculada a outro computador (MAC não corresponde)."
 
         return True, f"Licença válida para {user_name}"
     except Exception:

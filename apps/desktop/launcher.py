@@ -121,8 +121,9 @@ def build_splash_html(logo_uri: str = "") -> str:
 </html>"""
 
 
-def build_activation_html(initial_error: str = "", logo_uri: str = "") -> str:
+def build_activation_html(initial_error: str = "", logo_uri: str = "", machine_mac: str = "") -> str:
     safe_err = initial_error.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    safe_mac = (machine_mac or license_guard.get_primary_machine_mac()).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     logo_tag = f'<img src="{logo_uri}" alt="WorkLine" class="logo" />' if logo_uri else ""
     return f"""<!doctype html>
 <html lang="pt-BR">
@@ -150,6 +151,19 @@ def build_activation_html(initial_error: str = "", logo_uri: str = "") -> str:
     font-family: Consolas, monospace; font-size: 12px; outline: none;
   }}
   textarea:focus {{ border-color: #38bdf8; }}
+  .mac-box {{
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 12px; border-radius: 8px; margin-bottom: 14px;
+    background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(56, 189, 248, 0.35);
+  }}
+  .mac-meta {{ display: flex; flex-direction: column; gap: 2px; }}
+  .mac-lbl {{ font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #94a3b8; font-weight: 600; }}
+  .mac-val {{ font-family: Consolas, monospace; font-size: 14px; font-weight: 700; color: #38bdf8; letter-spacing: 0.04em; }}
+  .mac-copy {{
+    width: auto; padding: 7px 12px; font-size: 12px; border-radius: 6px;
+    background: rgba(56, 189, 248, 0.16); color: #e0f2fe; border: 1px solid rgba(56, 189, 248, 0.4);
+  }}
+  .mac-copy:hover {{ background: rgba(56, 189, 248, 0.28); }}
   .err {{ color: #f87171; font-size: 13px; min-height: 20px; margin: 10px 0 14px; }}
   button {{
     width: 100%; padding: 12px; border: 0; border-radius: 8px; cursor: pointer;
@@ -162,12 +176,36 @@ def build_activation_html(initial_error: str = "", logo_uri: str = "") -> str:
 <body>
   <div class="card">
     <div class="header">{logo_tag}<h1>Ativação — WorkLine</h1></div>
-    <p>Cole abaixo a chave de licença fornecida pelo administrador para liberar o aplicativo:</p>
+    <p>Envie o código desta máquina ao administrador para receber sua chave de licença e cole-a abaixo:</p>
+    <div class="mac-box">
+      <div class="mac-meta">
+        <span class="mac-lbl">Código desta máquina (MAC)</span>
+        <span class="mac-val" id="macVal">{safe_mac}</span>
+      </div>
+      <button type="button" class="mac-copy" id="copyMacBtn" onclick="copyMac()">Copiar</button>
+    </div>
     <textarea id="key" placeholder="WKLN1...."></textarea>
     <div id="err" class="err">{safe_err}</div>
     <button id="btn" onclick="activate()">Desbloquear WorkLine</button>
   </div>
   <script>
+    function copyMac() {{
+      const val = document.getElementById('macVal').textContent.trim();
+      const b = document.getElementById('copyMacBtn');
+      const done = () => {{ b.textContent = 'Copiado!'; setTimeout(() => {{ b.textContent = 'Copiar'; }}, 2000); }};
+      if (navigator.clipboard && navigator.clipboard.writeText) {{
+        navigator.clipboard.writeText(val).then(done).catch(() => fallbackCopy(val, done));
+      }} else {{
+        fallbackCopy(val, done);
+      }}
+    }}
+    function fallbackCopy(val, cb) {{
+      const ta = document.createElement('textarea');
+      ta.value = val; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try {{ document.execCommand('copy'); }} catch (e) {{}}
+      document.body.removeChild(ta); cb();
+    }}
     async function activate() {{
       const btn = document.getElementById('btn');
       const err = document.getElementById('err');
@@ -318,7 +356,8 @@ def main() -> None:
     atexit.register(runtime.stop)
 
     licensed, lic_msg = license_guard.load_saved_license(data_dir)
-    initial_html = splash_html if licensed else build_activation_html(lic_msg, logo_uri)
+    machine_mac = "" if licensed else license_guard.get_primary_machine_mac()
+    initial_html = splash_html if licensed else build_activation_html(lic_msg, logo_uri, machine_mac)
 
     window_holder = {"window": None}
 

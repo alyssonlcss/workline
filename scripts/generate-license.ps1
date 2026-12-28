@@ -5,12 +5,13 @@
 # Somente quem possui .portable-cache\release-secret.json (sua máquina) consegue gerar chaves válidas.
 #
 # Exemplos:
-#   powershell -ExecutionPolicy Bypass -File .\scripts\generate-license.ps1 -User "Joao" -Days 30
+#   powershell -ExecutionPolicy Bypass -File .\scripts\generate-license.ps1 -User "Joao" -Days 30 -Mac "AA:BB:CC:DD:EE:FF"
 #   powershell -ExecutionPolicy Bypass -File .\scripts\generate-license.ps1 -User "Maria" -Days 0
 
 param(
     [string]$User = 'Usuario',
-    [int]$Days = 0
+    [int]$Days = 0,
+    [string]$Mac = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -25,9 +26,19 @@ if (-not (Test-Path $secretFile)) {
 $secret = Get-Content -Path $secretFile -Raw -Encoding UTF8 | ConvertFrom-Json
 $expStr = if ($Days -gt 0) { (Get-Date).ToUniversalTime().AddDays($Days).ToString('yyyy-MM-dd') } else { 'NEVER' }
 
-# Payload compacto: versionTag|expDate|user|packageKeyBase64
+# Normalização opcional do endereço MAC
+$normalizedMac = 'ANY'
+if (-not [string]::IsNullOrWhiteSpace($Mac)) {
+    $hex = ($Mac -replace '[^0-9A-Fa-f]', '').ToUpperInvariant()
+    if ($hex -notmatch '^[0-9A-F]{12}$' -or $hex -eq '000000000000') {
+        throw "Endereço MAC inválido: '$Mac'. Informe 12 dígitos hexadecimais (ex.: AA:BB:CC:DD:EE:FF)."
+    }
+    $normalizedMac = ($hex -replace '(.{2})(?=.)', '$1:')
+}
+
+# Payload compacto: versionTag|expDate|user|packageKeyBase64|mac
 $safeUser = ($User -replace '\|', '_').Trim()
-$payloadText = "$($secret.versionTag)|$expStr|$safeUser|$($secret.packageKeyB64)"
+$payloadText = "$($secret.versionTag)|$expStr|$safeUser|$($secret.packageKeyB64)|$normalizedMac"
 $payloadBytes = [System.Text.Encoding]::UTF8.GetBytes($payloadText)
 
 $rsa = New-Object System.Security.Cryptography.RSACryptoServiceProvider(2048)
@@ -46,6 +57,7 @@ Write-Host "`n================================================================" 
 Write-Host "  CHAVE DE LICENÇA WORKLINE GERADA" -ForegroundColor Green
 Write-Host "================================================================" -ForegroundColor Cyan
 Write-Host "  Usuário:  $safeUser"
+Write-Host "  Máquina:  $(if ($normalizedMac -ne 'ANY') { $normalizedMac } else { 'Qualquer máquina (sem trava MAC)' })"
 Write-Host "  Validade: $(if ($Days -gt 0) { "$expStr ($Days dias)" } else { 'Sem expiração' })"
 Write-Host "  Versão:   $($secret.versionTag)"
 Write-Host "----------------------------------------------------------------" -ForegroundColor DarkGray
