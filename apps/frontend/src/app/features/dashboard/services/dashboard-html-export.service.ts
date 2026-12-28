@@ -65,13 +65,13 @@ export class DashboardHtmlExportService {
   generateOperationalHtmlFile(section: HtmlExportSection, fileName: string, helpers: HtmlExportHelpers): File {
     const html = this.buildOperationalHtml(section, helpers);
     const safeName = fileName.endsWith('.html') ? fileName : `${fileName}.html`;
-    return new File([html], safeName, { type: 'text/html;charset=utf-8' });
+    return new File([html], safeName, { type: 'text/html' });
   }
 
   generateDespachoHtmlFile(section: HtmlExportSection, fileName: string, helpers: HtmlExportHelpers): File {
     const html = this.buildDespachoHtml(section, helpers);
     const safeName = fileName.endsWith('.html') ? fileName : `${fileName}.html`;
-    return new File([html], safeName, { type: 'text/html;charset=utf-8' });
+    return new File([html], safeName, { type: 'text/html' });
   }
 
   private renderTimeline(ev: any, hidePartida = false, trimToACaminho = false, startAt?: 'a_caminho' | 'no_local', endAt?: 'despachada' | 'liberada'): string {

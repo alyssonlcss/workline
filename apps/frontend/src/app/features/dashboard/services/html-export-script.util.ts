@@ -225,15 +225,19 @@ export const HTML_EXPORT_SCRIPT = `
       const html = '<!DOCTYPE html>\\n' + clone.outerHTML;
       const safeTeam = team.replace(/[^A-Za-z0-9_-]+/g, '_');
       const fileName = 'Relatorio_' + safeTeam + '.html';
-      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-      const file = typeof File === 'function' ? new File([blob], fileName, { type: 'text/html;charset=utf-8' }) : null;
-      const htmlB64 = utf8ToBase64(html);
+      const blob = new Blob([html], { type: 'text/html' });
+      const file = typeof File === 'function' ? new File([blob], fileName, { type: 'text/html' }) : null;
+      let cachedB64 = null;
+      const getHtmlB64 = () => {
+        if (!cachedB64) cachedB64 = utf8ToBase64(html);
+        return cachedB64;
+      };
       const offKpis = teamSum && teamSum.kpis ? teamSum.kpis.filter(k => !k.hit).map(k => k.kpi + ' ' + k.valueText) : [];
       const offStr = offKpis.length ? '\\nKPIs fora da meta: ' + offKpis.join(' · ') : '\\nTodos os KPIs na meta!';
       const summaryText = teamSum
         ? 'Relatório Individual — ' + team + '\\nScore: ' + teamSum.score.toFixed(1).replace('.', ',') + ' / 85 pts (' + teamSum.kpisHit + '/' + teamSum.totalKpis + ' KPIs na meta)' + offStr + '\\nArquivo: ' + fileName
         : 'Segue o relatório individual da equipe ' + team + ' (' + fileName + ').';
-      return { html, htmlB64, blob, file, fileName, safeTeam, summaryText };
+      return { html, getHtmlB64, blob, file, fileName, safeTeam, summaryText };
     }
 
     function triggerDownload(blob, fileName) {
@@ -278,7 +282,7 @@ export const HTML_EXPORT_SCRIPT = `
       const payload = JSON.stringify({
         title,
         text: pkg.summaryText,
-        files: [{ name: pkg.fileName, contentBase64: pkg.htmlB64 }],
+        files: [{ name: pkg.fileName, contentBase64: pkg.getHtmlB64() }],
       });
       for (const p of ports) {
         const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
@@ -326,7 +330,11 @@ export const HTML_EXPORT_SCRIPT = `
             '<button type="button" class="wl-sh-act wl-sh-em" id="wlShEmlBtn" title="Abre rascunho de e-mail já com o HTML anexado"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg><span>E-mail + Anexo</span></button>' +
             '<button type="button" class="wl-sh-act wl-sh-cp" id="wlShCopyBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copiar Resumo</span></button>' +
           '</div>' +
-          '<div class="wl-sh-tip"><strong>E-mail + Anexo</strong> abre o Outlook/Mail já com o HTML anexado. No celular (WhatsApp), abra o HTML pelo <strong>Chrome</strong> (via Meus Arquivos) para baixar o arquivo e anexar pelo clipe da conversa.</div>' +
+          '<div class="wl-sh-tip">' +
+            (window.location.protocol === 'content:'
+              ? '<strong>Como anexar em 2 toques no Android:</strong> o resumo já foi copiado! Toque em <b>Abrir</b> no aviso de download do Chrome e depois em <b>⋮ → Compartilhar... → WhatsApp</b> (ou anexe <b>' + escH(pkg.fileName) + '</b> pelo clipe do WhatsApp).'
+              : '<strong>E-mail + Anexo</strong> abre o Outlook/Mail já com o HTML anexado. No celular, anexe <strong>' + escH(pkg.fileName) + '</strong> (1º item em Recentes no clipe do WhatsApp).') +
+          '</div>' +
         '</div>';
       const close = () => {
         setTimeout(() => URL.revokeObjectURL(dragUrl), 2000);
@@ -348,7 +356,7 @@ export const HTML_EXPORT_SCRIPT = `
 
       const emlBtn = bg.querySelector('#wlShEmlBtn');
       emlBtn.addEventListener('click', () => {
-        const emlBlob = buildEmlBlob(title, pkg.summaryText, pkg.fileName, pkg.htmlB64);
+        const emlBlob = buildEmlBlob(title, pkg.summaryText, pkg.fileName, pkg.getHtmlB64());
         triggerDownload(emlBlob, 'Enviar_Relatorio_' + pkg.safeTeam + '.eml');
         flashLabel(emlBtn, 'E-mail pronto!');
       });
@@ -378,10 +386,11 @@ export const HTML_EXPORT_SCRIPT = `
         const pkg = buildIndividualPackage(team);
         const title = 'Relatório Individual — ' + team;
 
-        // 1. Browsers que suportam Web Share com arquivo HTML nativamente (ex.: Safari iOS/macOS)
+        // 1. Web Share API nativa com MIME exato 'text/html' (permitido na safelist do Chromium em contextos seguros)
         if (navigator.share && pkg.file) {
           try {
-            if (typeof navigator.canShare === 'function' && navigator.canShare({ files: [pkg.file] })) {
+            const can = typeof navigator.canShare !== 'function' || navigator.canShare({ files: [pkg.file] });
+            if (can) {
               await navigator.share({ title, text: pkg.summaryText, files: [pkg.file] });
               triggerDownload(pkg.blob, pkg.fileName);
               flashLabel(shareBtn, 'Compartilhado!');
@@ -392,7 +401,8 @@ export const HTML_EXPORT_SCRIPT = `
           }
         }
 
-        // 2. Baixa o HTML individual em Downloads sempre
+        // 2. Copia o resumo já na hora e baixa o HTML individual em Downloads
+        copyTextFallback(pkg.summaryText);
         triggerDownload(pkg.blob, pkg.fileName);
 
         // 3. Ponte automática com o WorkLine Native Share (Windows WinRT) se estiver ativo na máquina local
