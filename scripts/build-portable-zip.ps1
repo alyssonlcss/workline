@@ -1,4 +1,4 @@
-﻿# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
+# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 # Software proprietário e confidencial. Uso não autorizado é proibido.
 #
 # Gera 1 ÚNICO ARQUIVO ZIP portável, protegido e amigável a EDR corporativo:
@@ -68,13 +68,14 @@ $minimalPkg = @{
         puppeteer = '^24.7.1'
     }
 } | ConvertTo-Json -Depth 3
-Set-Content -Path (Join-Path $stageBackend 'package.json') -Value $minimalPkg -Encoding UTF8
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+[System.IO.File]::WriteAllText((Join-Path $stageBackend 'package.json'), $minimalPkg, $utf8NoBom)
 Remove-Item -Force (Join-Path $stageBackend 'package-lock.json') -ErrorAction SilentlyContinue
 
 Push-Location $stageBackend
 try {
     $env:PUPPETEER_SKIP_DOWNLOAD = 'true'
-    & npm install --omit=dev --no-audit --no-fund --silent
+    & npm install --omit=dev --no-audit --no-fund --loglevel=error
     if ($LASTEXITCODE -ne 0) { throw 'Falha ao instalar dependências mínimas (bytenode/puppeteer)' }
 } finally {
     Pop-Location
@@ -144,7 +145,7 @@ $releaseSecret = @{
     privateKeyXml = $privateKeyXml
     createdAt     = (Get-Date).ToUniversalTime().ToString('o')
 } | ConvertTo-Json -Depth 4
-Set-Content -Path (Join-Path $cacheDir 'release-secret.json') -Value $releaseSecret -Encoding UTF8
+[System.IO.File]::WriteAllText((Join-Path $cacheDir 'release-secret.json'), $releaseSecret, $utf8NoBom)
 
 # Preparar license_guard.py com chave pública e versão, compilar todos os .py -> .pyc e remover .py
 $portablePy = Join-Path $stageDir 'runtime\python\python.exe'
@@ -154,7 +155,7 @@ $guardSrc = $guardSrc.Replace('__WORKLINE_RSA_EXPONENT_B64__', $exponentB64)
 $guardSrc = $guardSrc.Replace('__WORKLINE_VERSION_TAG__', $versionTag)
 
 $stageGuardPy = Join-Path $stageDir 'app\license_guard.py'
-Set-Content -Path $stageGuardPy -Value $guardSrc -Encoding UTF8
+[System.IO.File]::WriteAllText($stageGuardPy, $guardSrc, $utf8NoBom)
 Copy-Item -Path (Join-Path $rootDir 'apps\desktop\embedded_routing.py') -Destination (Join-Path $stageDir 'app\embedded_routing.py') -Force
 Copy-Item -Path (Join-Path $rootDir 'apps\desktop\windows_shortcut.py') -Destination (Join-Path $stageDir 'app\windows_shortcut.py') -Force
 Copy-Item -Path (Join-Path $rootDir 'apps\desktop\launcher.py') -Destination (Join-Path $stageDir 'app\launcher.py') -Force
