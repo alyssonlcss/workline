@@ -461,8 +461,8 @@ export const HTML_EXPORT_SCRIPT = `
       const prev = document.getElementById('wl-share-modal');
       if (prev) prev.remove();
       const title = 'Relatório Individual — ' + team;
-      const waUrl = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(pkg.summaryText);
-      const tmUrl = 'https://teams.microsoft.com/l/chat/0/0?message=' + encodeURIComponent(pkg.summaryText);
+      const waUrl = 'whatsapp://send?text=' + encodeURIComponent(pkg.summaryText);
+      const tmUrl = 'msteams://teams.microsoft.com/l/chat/0/0?message=' + encodeURIComponent(pkg.summaryText);
       const emUrl = 'mailto:?subject=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(pkg.summaryText);
       const bg = document.createElement('div');
       bg.id = 'wl-share-modal';
@@ -473,8 +473,8 @@ export const HTML_EXPORT_SCRIPT = `
           '<div class="wl-sh-hd"><strong>Compartilhar com ' + escH(team) + '</strong><button type="button" class="wl-sh-x" aria-label="Fechar">×</button></div>' +
           '<div class="wl-sh-file"><strong>' + escH(pkg.fileName) + '</strong>Arquivo salvo em Downloads. Escolha o aplicativo abaixo e anexe o HTML baixado na conversa.</div>' +
           '<div class="wl-sh-grid">' +
-            '<a class="wl-sh-act wl-sh-wa" href="' + waUrl + '" target="_blank" rel="noopener"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>WhatsApp</a>' +
-            '<a class="wl-sh-act wl-sh-tm" href="' + tmUrl + '" target="_blank" rel="noopener"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Teams</a>' +
+            '<a class="wl-sh-act wl-sh-wa" href="' + waUrl + '"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>WhatsApp</a>' +
+            '<a class="wl-sh-act wl-sh-tm" href="' + tmUrl + '"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Teams</a>' +
             '<a class="wl-sh-act wl-sh-em" href="' + emUrl + '"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>E-mail</a>' +
             '<button type="button" class="wl-sh-act wl-sh-cp" id="wlShCopyBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copiar Resumo</span></button>' +
           '</div>' +
