@@ -21,7 +21,8 @@
 param(
     [switch]$Compile,
     [switch]$RebuildBase,
-    [switch]$IncludeEnv
+    [switch]$IncludeEnv,
+    [switch]$Slim
 )
 
 $ErrorActionPreference = 'Stop'
@@ -182,26 +183,35 @@ if (Test-Path $assetsSrc) {
     Copy-Item -Path $assetsSrc -Destination (Join-Path $stageDir 'app\assets') -Recurse -Force
 }
 
-# Criar Iniciar-WorkLine.bat (3 linhas limpas, zero .exe customizado!)
+# Criar Iniciar-WorkLine.bat (3 linhas limpas no modo completo, ou com bootstrap automático no modo -Slim)
 # O atalho na Área de Trabalho e Menu Iniciar é criado automaticamente na 1ª execução pelo launcher.
-$batContent = "@echo off`r`ncd /d `"%~dp0`"`r`nstart `"`" `"runtime\python\pythonw.exe`" `"app\launcher.pyc`"`r`n"
-Set-Content -Path (Join-Path $stageDir 'Iniciar-WorkLine.bat') -Value $batContent -Encoding ASCII
+if ($Slim) {
+    Write-Host '      Modo -Slim ativo: removendo runtimes (Node/Python) e node_modules (baixados na 1ª execução)...' -ForegroundColor Cyan
+    Copy-Item -Path (Join-Path $rootDir 'scripts\portable-setup-runtime.ps1') -Destination (Join-Path $stageDir 'app\setup-runtime.ps1') -Force
+    Remove-Item -Recurse -Force (Join-Path $stageDir 'runtime') -ErrorAction SilentlyContinue
+    Remove-Item -Recurse -Force (Join-Path $stageBackend 'node_modules') -ErrorAction SilentlyContinue
+    $batContent = "@echo off`r`ncd /d `"%~dp0`"`r`nif not exist `"runtime\node\node.exe`" goto setup`r`nif not exist `"runtime\python\pythonw.exe`" goto setup`r`nif not exist `"app\backend\node_modules\bytenode`" goto setup`r`ngoto launch`r`n:setup`r`npowershell -NoProfile -ExecutionPolicy Bypass -File `"app\setup-runtime.ps1`"`r`nif errorlevel 1 (`r`n  echo.`r`n  echo Falha ao preparar o ambiente. Verifique a conexao com a internet e tente novamente.`r`n  pause`r`n  exit /b 1`r`n)`r`n:launch`r`nstart `"`" `"runtime\python\pythonw.exe`" `"app\launcher.pyc`"`r`n"
+    Set-Content -Path (Join-Path $stageDir 'Iniciar-WorkLine.bat') -Value $batContent -Encoding ASCII
+} else {
+    $batContent = "@echo off`r`ncd /d `"%~dp0`"`r`nstart `"`" `"runtime\python\pythonw.exe`" `"app\launcher.pyc`"`r`n"
+    Set-Content -Path (Join-Path $stageDir 'Iniciar-WorkLine.bat') -Value $batContent -Encoding ASCII
 
-# Remover ferramentas de dev/compilação do Python portável que não são usadas em runtime (~65 MB economizados)
-Write-Host '      Limpando arquivos de dev do runtime Python (pip, setuptools, wheel, binários de build)...' -ForegroundColor DarkGray
-$sitePackages = Join-Path $stageDir 'runtime\python\Lib\site-packages'
-foreach ($unused in @(
-    'pip', 'setuptools', 'wheel', 'pkg_resources', '_distutils_hack',
-    'valhalla\bin'
-)) {
-    $p = Join-Path $sitePackages $unused
-    if (Test-Path $p) { Remove-Item -Recurse -Force $p -ErrorAction SilentlyContinue }
+    # Remover ferramentas de dev/compilação do Python portável que não são usadas em runtime (~65 MB economizados)
+    Write-Host '      Limpando arquivos de dev do runtime Python (pip, setuptools, wheel, binários de build)...' -ForegroundColor DarkGray
+    $sitePackages = Join-Path $stageDir 'runtime\python\Lib\site-packages'
+    foreach ($unused in @(
+        'pip', 'setuptools', 'wheel', 'pkg_resources', '_distutils_hack',
+        'valhalla\bin'
+    )) {
+        $p = Join-Path $sitePackages $unused
+        if (Test-Path $p) { Remove-Item -Recurse -Force $p -ErrorAction SilentlyContinue }
+    }
+    Get-ChildItem -Path $sitePackages -Directory -Filter '*.dist-info' -ErrorAction SilentlyContinue | Where-Object {
+        $_.Name -match '^(pip|setuptools|wheel)-'
+    } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+    Get-ChildItem -Path (Join-Path $stageDir 'runtime\python') -Recurse -Directory -Filter '__pycache__' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -Recurse -Force (Join-Path $stageDir 'runtime\python\Scripts') -ErrorAction SilentlyContinue
 }
-Get-ChildItem -Path $sitePackages -Directory -Filter '*.dist-info' -ErrorAction SilentlyContinue | Where-Object {
-    $_.Name -match '^(pip|setuptools|wheel)-'
-} | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-Get-ChildItem -Path (Join-Path $stageDir 'runtime\python') -Recurse -Directory -Filter '__pycache__' -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-Remove-Item -Recurse -Force (Join-Path $stageDir 'runtime\python\Scripts') -ErrorAction SilentlyContinue
 
 # 5. Compactar em 1 único arquivo WorkLine-Portable.zip (compressão Optimal)
 Write-Host '[5/5] Gerando arquivo único dist-portable\WorkLine-Portable.zip (compressão máxima)...' -ForegroundColor Cyan
