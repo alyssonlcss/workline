@@ -91,6 +91,9 @@ export const HTML_EXPORT_CSS = `
   .opsum-bar { display: flex; width: 100%; height: 5px; border-radius: 999px; overflow: hidden; background: #e2e8f0; gap: 1.5px; }
   .opsum-bar-b { background: linear-gradient(90deg, #3b82f6, #2563eb); }
   .opsum-bar-r { background: linear-gradient(90deg, #f43f5e, #c0122d); }
+  .opsum-res-track { position: relative; width: 100%; height: 6px; border-radius: 999px; background: rgba(15,23,42,0.08); }
+  .opsum-res-fill { height: 100%; border-radius: 999px; }
+  .opsum-res-meta { position: absolute; top: -2px; bottom: -2px; width: 2px; border-radius: 1px; background: #0f172a; transform: translateX(-1px); }
   .is-hit { color: #1e40af; } .is-miss { color: #be123c; }
 
   /* Pills / Badges */

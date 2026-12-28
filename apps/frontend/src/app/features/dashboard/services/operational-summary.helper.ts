@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 // Software proprietário e confidencial. Uso não autorizado é proibido.
 import type { GeneratedReport, ReportKpiInsight } from '../../../core/api/scanner-api.service';
-import { formatKpiValue } from '../../../shared/utils/kpi-descriptions.util';
+import { computeKpiBarWidthPct, computeKpiMetaLinePct, formatKpiValue } from '../../../shared/utils/kpi-descriptions.util';
 
 export interface OperationalSummaryKpiCard {
   kpi: string;
@@ -13,6 +13,8 @@ export interface OperationalSummaryKpiCard {
   offMetaCount: number;
   totalCount: number;
   onMetaPct: number;
+  resultBarPct: number;
+  metaLinePct: number;
   worstLabel: string | null;
 }
 
@@ -53,6 +55,8 @@ export function buildOperationalSummaryView(
     const offMeta = scores.filter((s) => (dirUp ? s.rawValue < kpi.metaTarget : s.rawValue > kpi.metaTarget));
     const totalCount = scores.length || totalTeams;
     const onMetaPct = totalCount > 0 ? Math.round((onMeta.length / totalCount) * 100) : (hitMeta ? 100 : 0);
+    const resultBarPct = computeKpiBarWidthPct(kpi.average, kpi);
+    const metaLinePct = computeKpiMetaLinePct(kpi.metaTarget, kpi);
 
     let worstLabel: string | null = null;
     if (offMeta.length > 0) {
@@ -72,6 +76,8 @@ export function buildOperationalSummaryView(
       offMetaCount: offMeta.length,
       totalCount,
       onMetaPct,
+      resultBarPct,
+      metaLinePct,
       worstLabel,
     };
   });

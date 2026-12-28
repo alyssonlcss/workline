@@ -83,9 +83,9 @@ import { buildOperationalSummaryView, type OperationalSummaryView } from '../ser
             </div>
 
             <div class="opsum-kpi-bar">
-              <div class="opsum-bar-track opsum-bar-track--thin">
-                <div class="opsum-bar-blue" [style.width.%]="card.onMetaPct"></div>
-                <div class="opsum-bar-red" [style.width.%]="100 - card.onMetaPct"></div>
+              <div class="opsum-result-track">
+                <div class="opsum-result-fill" [class.opsum-bar-blue]="card.hitMeta" [class.opsum-bar-red]="!card.hitMeta" [style.width.%]="card.resultBarPct"></div>
+                <span class="opsum-meta-tick" [style.left.%]="card.metaLinePct"></span>
               </div>
               <div class="opsum-kpi-counts">
                 <span class="c-hit" *ngIf="card.onMetaCount > 0">{{ card.onMetaCount }} {{ card.onMetaCount === 1 ? 'equipe' : 'equipes' }} na meta</span>
@@ -209,6 +209,9 @@ import { buildOperationalSummaryView, type OperationalSummaryView } from '../ser
     .opsum-bar-track--thin { height: 5px; }
     .opsum-bar-blue { background: linear-gradient(90deg, #3b82f6, #2563eb); height: 100%; transition: width 0.25s ease; }
     .opsum-bar-red { background: linear-gradient(90deg, #f43f5e, #c0122d); height: 100%; transition: width 0.25s ease; }
+    .opsum-result-track { position: relative; width: 100%; height: 6px; border-radius: 999px; background: rgba(15, 23, 42, 0.08); }
+    .opsum-result-fill { height: 100%; border-radius: 999px; }
+    .opsum-meta-tick { position: absolute; top: -2px; bottom: -2px; width: 2px; border-radius: 1px; background: #0f172a; transform: translateX(-1px); }
 
     .opsum-grid {
       display: grid;

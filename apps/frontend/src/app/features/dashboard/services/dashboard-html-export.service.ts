@@ -196,7 +196,7 @@ export class DashboardHtmlExportService {
           <span style="font-size:.66rem;color:#64748b;font-weight:700">Meta ${esc(c.metaText)}</span>
         </div>
         <div>
-          <div class="opsum-bar"><div class="opsum-bar-b" style="width:${c.onMetaPct}%"></div><div class="opsum-bar-r" style="width:${100 - c.onMetaPct}%"></div></div>
+          <div class="opsum-res-track"><div class="${c.hitMeta ? 'opsum-bar-b' : 'opsum-bar-r'} opsum-res-fill" style="width:${c.resultBarPct}%"></div><span class="opsum-res-meta" style="left:${c.metaLinePct}%"></span></div>
           <div style="display:flex;justify-content:space-between;font-size:.63rem;font-weight:700;margin-top:3px">
             <span class="is-hit">${c.onMetaCount > 0 ? `${c.onMetaCount} ${c.onMetaCount === 1 ? 'equipe' : 'equipes'} na meta` : ''}</span>
             <span class="is-miss">${c.offMetaCount > 0 ? `${c.offMetaCount} ${c.offMetaCount === 1 ? 'equipe' : 'equipes'} fora da meta` : ''}</span>
@@ -435,6 +435,8 @@ export class DashboardHtmlExportService {
           valueText: formatKpiValue(raw, k.kpi),
           metaText: formatKpiValue(k.metaTarget, k.kpi),
           hit,
+          resultBarPct: computeKpiBarWidthPct(raw, k),
+          metaLinePct: computeKpiMetaLinePct(k.metaTarget, k),
           ptsText: pts != null && metaInfo ? `${pts.toFixed(1).replace('.', ',')} / ${metaInfo.metaPts} pts` : '',
         };
       }).filter(Boolean);

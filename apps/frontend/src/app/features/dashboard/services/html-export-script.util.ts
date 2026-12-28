@@ -99,6 +99,7 @@ export const HTML_EXPORT_SCRIPT = `
         '<a href="#kpi-' + c.index + '" class="opsum-kpi ' + (c.hit ? '' : 'opsum-kpi--miss') + '">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><strong style="font-size:.76rem">' + escH(c.kpi) + '</strong><span class="wl-pill ' + (c.hit ? 'wl-pill--blue' : 'wl-pill--red') + '">' + (c.hit ? 'Na Meta' : 'Fora') + '</span></div>' +
           '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px"><strong style="font-size:1.15rem" class="' + (c.hit ? 'is-hit' : 'is-miss') + '">' + escH(c.valueText) + '</strong><span style="font-size:.66rem;color:#64748b;font-weight:700">Meta ' + escH(c.metaText) + '</span></div>' +
+          (c.resultBarPct != null ? '<div class="opsum-res-track"><div class="' + (c.hit ? 'opsum-bar-b' : 'opsum-bar-r') + ' opsum-res-fill" style="width:' + c.resultBarPct + '%"></div><span class="opsum-res-meta" style="left:' + (c.metaLinePct ?? 50) + '%"></span></div>' : '') +
           (c.ptsText ? '<div style="font-size:.64rem;color:#475569;padding-top:4px;border-top:1px dashed rgba(148,163,184,0.35)">Pontuação: <strong>' + escH(c.ptsText) + '</strong></div>' : '') +
         '</a>'
       ).join('');

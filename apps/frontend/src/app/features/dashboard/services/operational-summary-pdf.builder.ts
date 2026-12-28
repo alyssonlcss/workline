@@ -20,6 +20,19 @@ function buildSplitBarCanvas(onMetaPct: number, width: number, height = 4.5): an
   return { canvas };
 }
 
+function buildKpiResultBarCanvas(resultBarPct: number, metaLinePct: number, hitMeta: boolean, width: number, height = 4): any {
+  const fillW = Math.max(0, Math.min(width, (resultBarPct / 100) * width));
+  const metaX = Math.max(1, Math.min(width - 1, (metaLinePct / 100) * width));
+  const canvas: any[] = [
+    { type: 'rect', x: 0, y: 1, w: width, h: height, r: height / 2, color: '#e2e8f0' },
+  ];
+  if (fillW > 0.5) {
+    canvas.push({ type: 'rect', x: 0, y: 1, w: fillW, h: height, r: height / 2, color: hitMeta ? '#2563eb' : '#c0122d' });
+  }
+  canvas.push({ type: 'rect', x: metaX - 0.7, y: 0, w: 1.4, h: height + 2, r: 0.7, color: '#0f172a' });
+  return { canvas };
+}
+
 function buildKpiSummaryCard(card: OperationalSummaryKpiCard, cardW: number): any {
   const statusPill = buildPdfPillSvg(
     card.hitMeta ? 'Na Meta' : 'Fora',
@@ -51,7 +64,7 @@ function buildKpiSummaryCard(card: OperationalSummaryKpiCard, cardW: number): an
         ],
         margin: [0, 0, 0, 3],
       },
-      { ...buildSplitBarCanvas(card.onMetaPct, innerW, 4), margin: [0, 0, 0, 2] },
+      { ...buildKpiResultBarCanvas(card.resultBarPct, card.metaLinePct, card.hitMeta, innerW, 4), margin: [0, 0, 0, 2] },
       {
         columns: [
           { text: card.onMetaCount > 0 ? `${card.onMetaCount} ${card.onMetaCount === 1 ? 'equipe' : 'equipes'} na meta` : '', bold: true, fontSize: 5.8, color: '#1d4ed8', width: '*' },
