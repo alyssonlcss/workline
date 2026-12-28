@@ -2,7 +2,7 @@
 // Software proprietário e confidencial. Uso não autorizado é proibido.
 import { execFile, spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { access, mkdir, rm, writeFile } from 'node:fs/promises';
+import { access, mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
 import { promisify } from 'node:util';
@@ -229,13 +229,33 @@ export class WindowsNativeShareService {
     return exePath;
   }
 
+  private async cleanupExpiredShareDirs(baseDir: string, maxAgeMs = 30 * 60_000): Promise<void> {
+    try {
+      const entries = await readdir(baseDir, { withFileTypes: true });
+      const cutoff = Date.now() - maxAgeMs;
+      for (const entry of entries) {
+        if (!entry.isDirectory() || entry.name === 'host') continue;
+        const full = join(baseDir, entry.name);
+        const info = await stat(full).catch(() => null);
+        if (info && info.mtimeMs < cutoff) {
+          await rm(full, { recursive: true, force: true }).catch(() => {});
+        }
+      }
+    } catch {
+      // Silencioso
+    }
+  }
+
   async share(req: NativeShareRequest): Promise<void> {
     if (process.platform !== 'win32') {
       throw new Error('Compartilhamento nativo do sistema operacional disponível apenas no Windows.');
     }
 
+    const baseShareDir = join(tmpdir(), 'workline-native-share');
+    void this.cleanupExpiredShareDirs(baseShareDir);
+
     const exePath = await this.ensureHostExe();
-    const workDir = join(tmpdir(), 'workline-native-share', randomUUID());
+    const workDir = join(baseShareDir, randomUUID());
     await mkdir(workDir, { recursive: true });
 
     const savedPaths: string[] = [];
@@ -262,9 +282,11 @@ export class WindowsNativeShareService {
       stdio: ['ignore', 'pipe', 'pipe'],
     });
 
-    child.on('exit', () => {
+    // Mantém os arquivos vivos por 30 min para o WhatsApp/Teams/Outlook concluir a leitura após seleção do grupo
+    const cleanupTimer = setTimeout(() => {
       void rm(workDir, { recursive: true, force: true }).catch(() => {});
-    });
+    }, 30 * 60_000);
+    cleanupTimer.unref?.();
 
     await new Promise<void>((resolve, reject) => {
       let stderr = '';
