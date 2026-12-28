@@ -31,6 +31,20 @@ export const HTML_EXPORT_CSS = `
   .sup-btn--ghost { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
   .sup-btn--ghost:hover:not(:disabled) { background: #dbeafe; }
   .sup-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .wl-sh-bg { position: fixed; inset: 0; z-index: 999; background: rgba(15,23,42,0.48); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 14px; }
+  .wl-sh-box { background: #fff; border-radius: 16px; border: 1px solid #e2e8f0; box-shadow: 0 20px 50px rgba(15,23,42,0.22); max-width: 410px; width: 100%; padding: 18px 20px; display: grid; gap: 12px; }
+  .wl-sh-hd { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .wl-sh-hd strong { font-size: 0.94rem; color: #0f172a; }
+  .wl-sh-x { width: 28px; height: 28px; border-radius: 8px; border: 1px solid #e2e8f0; background: #f8fafc; color: #475569; font-size: 1rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+  .wl-sh-file { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 9px 12px; font-size: 0.74rem; color: #1e3a8a; line-height: 1.4; }
+  .wl-sh-file strong { display: block; font-size: 0.78rem; color: #1d4ed8; word-break: break-all; }
+  .wl-sh-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .wl-sh-act { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 10px 12px; border-radius: 10px; font-size: 0.8rem; font-weight: 700; text-decoration: none; cursor: pointer; border: 1px solid transparent; transition: filter 0.15s; }
+  .wl-sh-act:hover { filter: brightness(0.96); }
+  .wl-sh-wa { background: #dcfce7; color: #166534; border-color: #86efac; }
+  .wl-sh-tm { background: #eef2ff; color: #3730a3; border-color: #c7d2fe; }
+  .wl-sh-em { background: #eff6ff; color: #1e40af; border-color: #bfdbfe; }
+  .wl-sh-cp { background: #f1f5f9; color: #334155; border-color: #cbd5e1; }
 
   /* Card com degradê + borda afunilada no canto superior direito */
   .wl-card {
@@ -425,6 +439,57 @@ export const HTML_EXPORT_SCRIPT = `
       });
     }
 
+    function copyTextFallback(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).catch(() => copyExec(text));
+      }
+      return copyExec(text);
+    }
+
+    function copyExec(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch {}
+      document.body.removeChild(ta);
+    }
+
+    function openShareModal(team, pkg) {
+      const prev = document.getElementById('wl-share-modal');
+      if (prev) prev.remove();
+      const title = 'Relatório Individual — ' + team;
+      const waUrl = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(pkg.summaryText);
+      const tmUrl = 'https://teams.microsoft.com/l/chat/0/0?message=' + encodeURIComponent(pkg.summaryText);
+      const emUrl = 'mailto:?subject=' + encodeURIComponent(title) + '&body=' + encodeURIComponent(pkg.summaryText);
+      const bg = document.createElement('div');
+      bg.id = 'wl-share-modal';
+      bg.className = 'wl-sh-bg';
+      bg.setAttribute('data-supervisor-only', 'true');
+      bg.innerHTML =
+        '<div class="wl-sh-box" role="dialog" aria-modal="true">' +
+          '<div class="wl-sh-hd"><strong>Compartilhar com ' + escH(team) + '</strong><button type="button" class="wl-sh-x" aria-label="Fechar">×</button></div>' +
+          '<div class="wl-sh-file"><strong>' + escH(pkg.fileName) + '</strong>Arquivo salvo em Downloads. Escolha o aplicativo abaixo e anexe o HTML baixado na conversa.</div>' +
+          '<div class="wl-sh-grid">' +
+            '<a class="wl-sh-act wl-sh-wa" href="' + waUrl + '" target="_blank" rel="noopener"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>WhatsApp</a>' +
+            '<a class="wl-sh-act wl-sh-tm" href="' + tmUrl + '" target="_blank" rel="noopener"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>Teams</a>' +
+            '<a class="wl-sh-act wl-sh-em" href="' + emUrl + '"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>E-mail</a>' +
+            '<button type="button" class="wl-sh-act wl-sh-cp" id="wlShCopyBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg><span>Copiar Resumo</span></button>' +
+          '</div>' +
+        '</div>';
+      const close = () => bg.remove();
+      bg.addEventListener('click', (e) => { if (e.target === bg) close(); });
+      bg.querySelector('.wl-sh-x').addEventListener('click', close);
+      const cpBtn = bg.querySelector('#wlShCopyBtn');
+      cpBtn.addEventListener('click', () => {
+        copyTextFallback(pkg.summaryText);
+        flashLabel(cpBtn, 'Copiado!');
+      });
+      document.body.appendChild(bg);
+    }
+
     if (shareBtn) {
       shareBtn.addEventListener('click', async function() {
         const team = sel.value;
@@ -443,16 +508,7 @@ export const HTML_EXPORT_SCRIPT = `
           }
         }
         triggerDownload(pkg.blob, pkg.fileName);
-        if (navigator.share) {
-          try {
-            await navigator.share({ title, text: pkg.summaryText });
-            flashLabel(shareBtn, 'HTML baixado + texto enviado!');
-            return;
-          } catch (err) {
-            if (err && err.name === 'AbortError') return;
-          }
-        }
-        flashLabel(shareBtn, 'HTML baixado (anexe no app)');
+        openShareModal(team, pkg);
       });
     }
   })();
