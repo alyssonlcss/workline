@@ -20,6 +20,15 @@ export const HTML_EXPORT_CSS = `
   .wl-hero-title { margin: 0; font-size: 1.25rem; font-weight: 800; color: #0f172a; }
   .wl-hero-sub { font-size: 0.78rem; color: #475569; font-weight: 600; margin-top: 2px; }
   .wl-hero-badge { font-size: 0.7rem; font-weight: 800; color: #1e40af; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 999px; padding: 3px 11px; }
+  .sup-bar { background: #fff; border: 1px solid #bfdbfe; border-left: 4px solid #2563eb; border-radius: 12px; padding: 11px 15px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 2px 10px rgba(37,99,235,0.06); }
+  .sup-bar-info { display: flex; flex-direction: column; gap: 2px; }
+  .sup-bar-info strong { font-size: 0.84rem; color: #1e3a8a; }
+  .sup-bar-info span { font-size: 0.72rem; color: #64748b; }
+  .sup-bar-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .sup-select { padding: 6px 10px; border-radius: 8px; border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; font-size: 0.8rem; font-weight: 700; min-width: 190px; cursor: pointer; }
+  .sup-btn { padding: 7px 14px; border-radius: 8px; border: none; background: #2563eb; color: #fff; font-size: 0.78rem; font-weight: 700; cursor: pointer; transition: background 0.15s, opacity 0.15s; white-space: nowrap; }
+  .sup-btn:hover:not(:disabled) { background: #1d4ed8; }
+  .sup-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
   /* Card com degradê + borda afunilada no canto superior direito */
   .wl-card {
@@ -194,6 +203,7 @@ export const HTML_EXPORT_CSS = `
     .opsum-grid { grid-template-columns: 1fr; }
     .bar-row { grid-template-columns: 16px 82px 1fr 48px; gap: 5px; font-size: 0.7rem; }
     .ap-grid { grid-template-columns: 1fr; }
+    .sup-bar-ctrl, .sup-select, .sup-btn { width: 100%; }
     .btn-more { min-width: 0; width: 100%; max-width: 280px; }
     .ev-item { padding: 7px 4px 9px 10px; }
   }
@@ -225,5 +235,167 @@ export const HTML_EXPORT_SCRIPT = `
     }
     window.addEventListener('scroll', update, { passive: true });
     update();
+  })();
+  (function() {
+    const sel = document.getElementById('wlTeamSelect');
+    const btn = document.getElementById('wlTeamExportBtn');
+    if (!sel || !btn) return;
+    const escH = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    let allSummaries = {};
+    try {
+      const rawSum = document.getElementById('wl-team-summaries');
+      if (rawSum) allSummaries = JSON.parse(rawSum.textContent || '{}');
+    } catch {}
+
+    const heroTitleEl = document.querySelector('.wl-hero-title');
+    const scTitleEl = document.querySelector('#rpt-scorecard .kpi-title');
+    const origHeroTitle = heroTitleEl ? heroTitleEl.textContent : '';
+    const origScTitle = scTitleEl ? scTitleEl.textContent : '';
+
+    function buildTeamSummaryInner(team, teamSum) {
+      const hitScore = teamSum.score >= 85;
+      const pctScore = Math.max(0, Math.min(100, Math.round((teamSum.score / 85) * 100)));
+      const kpiCards = teamSum.kpis.map(c =>
+        '<a href="#kpi-' + c.index + '" class="opsum-kpi ' + (c.hit ? '' : 'opsum-kpi--miss') + '">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><strong style="font-size:.76rem">' + escH(c.kpi) + '</strong><span class="wl-pill ' + (c.hit ? 'wl-pill--blue' : 'wl-pill--red') + '">' + (c.hit ? 'Na Meta' : 'Fora') + '</span></div>' +
+          '<div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px"><strong style="font-size:1.15rem" class="' + (c.hit ? 'is-hit' : 'is-miss') + '">' + escH(c.valueText) + '</strong><span style="font-size:.66rem;color:#64748b;font-weight:700">Meta ' + escH(c.metaText) + '</span></div>' +
+          (c.ptsText ? '<div style="font-size:.64rem;color:#475569;padding-top:4px;border-top:1px dashed rgba(148,163,184,0.35)">Pontuação: <strong>' + escH(c.ptsText) + '</strong></div>' : '') +
+        '</a>'
+      ).join('');
+      return (
+        '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding-bottom:8px;border-bottom:1px solid #f1f5f9">' +
+          '<div><strong style="font-size:.92rem">Painel Gerencial Operacional — ' + escH(team) + '</strong>' + (teamSum.days ? '<span style="font-size:.73rem;color:#64748b;margin-left:8px">' + teamSum.days + (teamSum.days === 1 ? ' dia avaliado' : ' dias avaliados') + '</span>' : '') + '</div>' +
+          '<span class="wl-pill ' + (hitScore ? 'wl-pill--blue' : 'wl-pill--red') + '">' + (hitScore ? 'Score na Meta (≥85 pts)' : 'Score Abaixo da Meta (85 pts)') + '</span>' +
+        '</div>' +
+        '<div class="opsum-body">' +
+          '<div class="opsum-side">' +
+            '<div class="opsum-hero ' + (hitScore ? '' : 'opsum-hero--miss') + '">' +
+              '<span class="opsum-lbl">Score da Equipe (Meta 85 pts)</span>' +
+              '<div style="display:flex;justify-content:space-between;align-items:baseline"><span class="opsum-big">' + teamSum.score.toFixed(1).replace('.', ',') + '</span><span style="font-size:.78rem;font-weight:700;color:#475569">/ 85 pts</span></div>' +
+              '<div class="opsum-bar" style="height:7px"><div class="opsum-bar-b" style="width:' + pctScore + '%"></div><div class="opsum-bar-r" style="width:' + (100 - pctScore) + '%"></div></div>' +
+            '</div>' +
+            '<div class="opsum-mini-grid">' +
+              '<div class="opsum-mini"><span class="opsum-lbl">KPIs na Meta</span><strong class="' + (teamSum.kpisHit >= teamSum.totalKpis / 2 ? 'is-hit' : 'is-miss') + '">' + teamSum.kpisHit + '/' + teamSum.totalKpis + '</strong></div>' +
+              '<div class="opsum-mini"><span class="opsum-lbl">Fora da Meta</span><strong class="' + (teamSum.totalKpis - teamSum.kpisHit === 0 ? 'is-hit' : 'is-miss') + '">' + (teamSum.totalKpis - teamSum.kpisHit) + '</strong></div>' +
+              (teamSum.rank ? '<div class="opsum-mini opsum-mini--full"><span class="opsum-lbl">Posição na Base</span><strong class="' + (hitScore ? 'is-hit' : 'is-miss') + '">#' + teamSum.rank + 'º lugar</strong></div>' : '') +
+            '</div>' +
+          '</div>' +
+          '<div class="opsum-grid">' + kpiCards + '</div>' +
+        '</div>'
+      );
+    }
+
+    function applyTeamView(team) {
+      const oldPreview = document.getElementById('rpt-exec-summary-team');
+      if (oldPreview) oldPreview.remove();
+      const baseExec = document.getElementById('rpt-exec-summary');
+      const devSupCols = document.querySelectorAll('#rpt-deviations [data-supervisor-only]');
+
+      if (!team) {
+        if (baseExec) baseExec.classList.remove('is-hidden');
+        devSupCols.forEach(el => el.classList.remove('is-hidden'));
+        document.querySelectorAll('[data-team]').forEach(el => el.classList.remove('is-hidden'));
+        document.querySelectorAll('section.wl-card').forEach(sec => sec.classList.remove('is-hidden'));
+        document.querySelectorAll('.toc a[href^="#"]').forEach(a => a.classList.remove('is-hidden'));
+        if (heroTitleEl) heroTitleEl.textContent = origHeroTitle;
+        if (scTitleEl) scTitleEl.textContent = origScTitle;
+        return;
+      }
+
+      if (baseExec) baseExec.classList.add('is-hidden');
+      devSupCols.forEach(el => el.classList.add('is-hidden'));
+      document.querySelectorAll('[data-team]').forEach(el => {
+        el.classList.toggle('is-hidden', el.getAttribute('data-team') !== team);
+      });
+      document.querySelectorAll('section.wl-card').forEach(sec => {
+        if (sec.id === 'rpt-exec-summary') return;
+        const hasMatch = sec.querySelector('[data-team="' + CSS.escape(team) + '"]');
+        sec.classList.toggle('is-hidden', !hasMatch);
+      });
+
+      const teamSum = allSummaries[team];
+      if (teamSum && teamSum.kpis && teamSum.kpis.length) {
+        const sec = document.createElement('section');
+        sec.className = 'wl-card';
+        sec.id = 'rpt-exec-summary-team';
+        sec.setAttribute('data-team', team);
+        sec.innerHTML = buildTeamSummaryInner(team, teamSum);
+        const anchor = baseExec || document.querySelector('.sup-bar') || document.querySelector('.wl-hero');
+        if (anchor) anchor.insertAdjacentElement('afterend', sec);
+      }
+
+      document.querySelectorAll('.toc a[href^="#"]').forEach(a => {
+        const id = a.getAttribute('href').slice(1);
+        if (id === 'rpt-exec-summary') {
+          a.classList.toggle('is-hidden', !document.getElementById('rpt-exec-summary-team'));
+        } else {
+          const target = document.getElementById(id);
+          a.classList.toggle('is-hidden', !target || target.classList.contains('is-hidden'));
+        }
+      });
+      if (heroTitleEl) heroTitleEl.textContent = origHeroTitle + ' · ' + team;
+      if (scTitleEl) scTitleEl.textContent = 'Scorecard Individual — ' + team;
+    }
+
+    sel.addEventListener('change', function() {
+      btn.disabled = !sel.value;
+      applyTeamView(sel.value);
+    });
+
+    btn.addEventListener('click', function() {
+      const team = sel.value;
+      if (!team) return;
+      const teamSum = allSummaries[team] || null;
+      const clone = document.documentElement.cloneNode(true);
+      clone.querySelectorAll('[data-supervisor-only]').forEach(el => el.remove());
+      const prevTeamSum = clone.querySelector('#rpt-exec-summary-team');
+      if (prevTeamSum) prevTeamSum.remove();
+      clone.querySelectorAll('[data-team]').forEach(el => {
+        if (el.getAttribute('data-team') !== team) el.remove();
+        else el.classList.remove('is-hidden');
+      });
+      clone.querySelectorAll('section.wl-card').forEach(sec => {
+        if (sec.querySelectorAll('[data-team]').length === 0) sec.remove();
+        else sec.classList.remove('is-hidden');
+      });
+
+      if (teamSum && teamSum.kpis && teamSum.kpis.length) {
+        const sec = document.createElement('section');
+        sec.className = 'wl-card';
+        sec.id = 'rpt-exec-summary';
+        sec.setAttribute('data-team', team);
+        sec.innerHTML = buildTeamSummaryInner(team, teamSum);
+        const heroEl = clone.querySelector('.wl-hero');
+        if (heroEl) heroEl.insertAdjacentElement('afterend', sec);
+      }
+
+      clone.querySelectorAll('.toc a[href^="#"]').forEach(a => {
+        const id = a.getAttribute('href').slice(1);
+        if (!clone.querySelector('#' + CSS.escape(id))) a.remove();
+        else a.classList.remove('is-hidden');
+      });
+      const h1 = clone.querySelector('.wl-hero-title');
+      if (h1) h1.textContent = 'Relatório Individual — ' + team;
+      const badge = clone.querySelector('.wl-hero-badge');
+      if (badge) badge.textContent = 'WorkLine · Relatório da Equipe';
+      const scTitle = clone.querySelector('#rpt-scorecard .kpi-title');
+      if (scTitle) scTitle.textContent = 'Scorecard Individual — ' + team;
+      const titleEl = clone.querySelector('title');
+      if (titleEl) titleEl.textContent = 'Relatório ' + team + ' — WorkLine';
+      const html = '<!DOCTYPE html>\\n' + clone.outerHTML;
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const safeTeam = team.replace(/[^A-Za-z0-9_-]+/g, '_');
+      a.href = url;
+      a.download = 'Relatorio_' + safeTeam + '.html';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      const orig = btn.textContent;
+      btn.textContent = '✓ HTML de ' + team + ' baixado!';
+      setTimeout(() => { btn.textContent = orig; }, 2600);
+    });
   })();
 `;

@@ -207,7 +207,7 @@ export class DashboardHtmlExportService {
         </div>
       </a>`).join('');
 
-    return `<section class="wl-card" id="rpt-exec-summary">
+    return `<section class="wl-card" id="rpt-exec-summary" data-supervisor-only="true">
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding-bottom:8px;border-bottom:1px solid #f1f5f9">
         <div><strong style="font-size:.92rem">Painel Gerencial Operacional</strong> <span style="font-size:.73rem;color:#64748b;margin-left:8px">${v.totalTeams} equipes · ${v.periodDays} ${v.periodDays === 1 ? 'dia' : 'dias'}</span></div>
         <div style="display:flex;flex-wrap:wrap;gap:5px">${pills}</div>
@@ -237,21 +237,21 @@ export class DashboardHtmlExportService {
     const metaInfo = getKpiVisualMeta(kpi.kpi);
     const metaLinePct = computeKpiMetaLinePct(kpi.metaTarget, kpi);
 
-    const barRow = (pos: string, name: string, val: number, cls: string) =>
-      `<div class="bar-row"><span style="color:#64748b;font-weight:700">${esc(pos)}</span><strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(name)}</strong>` +
+    const barRow = (pos: string, name: string, val: number, cls: string, teamAttr?: string) =>
+      `<div class="bar-row"${teamAttr ? ` data-team="${esc(teamAttr)}"` : ''}><span style="color:#64748b;font-weight:700">${esc(pos)}</span><strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(name)}</strong>` +
       `<div class="bar-track"><div class="bar-fill ${cls}" style="width:${computeKpiBarWidthPct(val, kpi)}%"></div><div class="bar-meta-line" style="left:${metaLinePct}%"></div></div>` +
       `<strong style="text-align:right">${esc(formatKpiValue(val, kpi.kpi))}</strong></div>`;
 
     const barsHtml = [
-      ...(kpi.topTeams ?? []).map((t, i) => barRow(`${i + 1}`, t.team, t.value, 'bar-fill--good')),
+      ...(kpi.topTeams ?? []).map((t, i) => barRow(`${i + 1}`, t.team, t.value, 'bar-fill--good', t.team)),
       barRow('—', 'Média geral', kpi.average, 'bar-fill--avg'),
-      ...(kpi.opportunityTeams ?? []).map((t, i) => barRow(`${i + 1}`, t.team, t.value, 'bar-fill--bad')),
+      ...(kpi.opportunityTeams ?? []).map((t, i) => barRow(`${i + 1}`, t.team, t.value, 'bar-fill--bad', t.team)),
     ].join('');
 
     let drillHtml = '';
     if (kpi.kpi === 'TaskTime' && kpi.taskTimeAnalysis?.length) {
       drillHtml = kpi.taskTimeAnalysis.map((a) => `
-        <div class="team-block">
+        <div class="team-block" data-team="${esc(a.team)}">
           <div class="team-head"><span class="team-name">${esc(a.team)}</span><span class="wl-pill wl-pill--red">TaskTime ${a.taskTimePct.toFixed(1)}% (-${a.gap.toFixed(1)} pp)</span><span class="wl-pill wl-pill--blue">${a.workedDays} ${a.workedDays === 1 ? 'dia' : 'dias'}</span><span style="font-size:.72rem;color:#64748b;margin-left:auto">HD méd: ${a.hdAvgMin} min/dia · OS: ${a.prodOrders} prod / ${a.impOrders} IMP</span></div>
           <div class="tt-bar" title="Linha preta = Meta 50% de Reparo Produtivo">
             <div style="width:${a.prodPct}%;background:#2563eb" title="Reparo Produtivo: ${a.trProdAvgMin} min/dia (${a.prodPct.toFixed(1)}%)"></div>
@@ -269,15 +269,15 @@ export class DashboardHtmlExportService {
         </div>`).join('');
     } else if (kpi.kpi === 'OS Dia' && report.specialAnalysis.osDiaAnalysis?.length) {
       drillHtml = report.specialAnalysis.osDiaAnalysis.filter((a) => a.flaggedOrders.length > 0).map((a) =>
-        `<div class="team-block"><div class="team-head"><span class="team-name">${esc(a.team)}</span><span class="wl-pill wl-pill--red">Gap ${a.gap.toFixed(1)} OS/dia</span></div>${this.renderDateGroups('OS Dia', a.team, a.flaggedOrders, a.extraFlaggedOrders ?? [], helpers, {})}</div>`
+        `<div class="team-block" data-team="${esc(a.team)}"><div class="team-head"><span class="team-name">${esc(a.team)}</span><span class="wl-pill wl-pill--red">Gap ${a.gap.toFixed(1)} OS/dia</span></div>${this.renderDateGroups('OS Dia', a.team, a.flaggedOrders, a.extraFlaggedOrders ?? [], helpers, {})}</div>`
       ).join('');
     } else if (kpi.kpi === 'Eficiência' && kpi.evidenceAnalysis?.length) {
       drillHtml = kpi.evidenceAnalysis.filter((a) => a.flaggedOrders.length > 0).map((a) =>
-        `<div class="team-block"><div class="team-head"><span class="team-name">${esc(a.team)}</span><span class="wl-pill ${a.analysisType === 'top_performer' ? 'wl-pill--blue' : 'wl-pill--red'}">${a.eficienciaValue}% efic.</span></div>${this.renderDateGroups('Eficiência', a.team, a.flaggedOrders, a.extraFlaggedOrders ?? [], helpers, { hidePartida: true, trim: true })}</div>`
+        `<div class="team-block" data-team="${esc(a.team)}"><div class="team-head"><span class="team-name">${esc(a.team)}</span><span class="wl-pill ${a.analysisType === 'top_performer' ? 'wl-pill--blue' : 'wl-pill--red'}">${a.eficienciaValue}% efic.</span></div>${this.renderDateGroups('Eficiência', a.team, a.flaggedOrders, a.extraFlaggedOrders ?? [], helpers, { hidePartida: true, trim: true })}</div>`
       ).join('');
     } else if (kpi.kpi === 'Utilização' && report.specialAnalysis.utilizacaoAnalysis?.length) {
       drillHtml = report.specialAnalysis.utilizacaoAnalysis.filter((a) => a.flaggedOrders.length > 0).map((a) =>
-        `<div class="team-block"><div class="team-head"><span class="team-name">${esc(a.team)}</span><span class="wl-pill wl-pill--red">${a.utilizacaoValue}% util.</span></div>${this.renderDateGroups('Utilização', a.team, a.flaggedOrders, a.extraFlaggedOrders ?? [], helpers, {})}</div>`
+        `<div class="team-block" data-team="${esc(a.team)}"><div class="team-head"><span class="team-name">${esc(a.team)}</span><span class="wl-pill wl-pill--red">${a.utilizacaoValue}% util.</span></div>${this.renderDateGroups('Utilização', a.team, a.flaggedOrders, a.extraFlaggedOrders ?? [], helpers, {})}</div>`
       ).join('');
     } else if (kpi.kpi === 'TMR Secundário' && kpi.tmrSecundarioAnalysis?.length) {
       drillHtml = kpi.tmrSecundarioAnalysis.map((a) => {
@@ -297,11 +297,11 @@ export class DashboardHtmlExportService {
         const margHtml = a.marginalOrders?.length
           ? `<div class="clean-box"><button type="button" class="clean-btn" data-toggle-target="${margId}" data-open-label="▸ Recolhidos (${a.marginalOrders.length} OS)" data-close-label="▾ Recolhidos (${a.marginalOrders.length} OS)">▸ Recolhidos (${a.marginalOrders.length} OS)</button><div id="${margId}" class="is-hidden" style="display:grid;gap:6px;margin-top:8px">${renderTmrList(a.marginalOrders)}</div></div>`
           : '';
-        return `<div class="team-block"><div class="team-head"><span class="team-name">${esc(a.team)}</span><span class="wl-pill wl-pill--red">TMR Sec. ${a.tmrSecundarioValue.toFixed(1)} min (+${a.gap.toFixed(1)}m)</span><span class="wl-pill wl-pill--blue" title="Dias acima da meta diária de ${a.metaTarget} min">${a.daysAboveMeta}/${a.workedDays} dias >${a.metaTarget}m</span></div>${causesHtml}${renderTmrList(a.flaggedOrders ?? [])}${margHtml}</div>`;
+        return `<div class="team-block" data-team="${esc(a.team)}"><div class="team-head"><span class="team-name">${esc(a.team)}</span><span class="wl-pill wl-pill--red">TMR Sec. ${a.tmrSecundarioValue.toFixed(1)} min (+${a.gap.toFixed(1)}m)</span><span class="wl-pill wl-pill--blue" title="Dias acima da meta diária de ${a.metaTarget} min">${a.daysAboveMeta}/${a.workedDays} dias >${a.metaTarget}m</span></div>${causesHtml}${renderTmrList(a.flaggedOrders ?? [])}${margHtml}</div>`;
       }).join('');
     } else if (kpi.kpi === 'TME IMP' && kpi.tmeImpAnalysis?.length) {
       drillHtml = kpi.tmeImpAnalysis.filter((a) => a.flaggedOrders.length > 0).map((a) =>
-        `<div class="team-block"><div class="team-head"><span class="team-name">${esc(a.team)}</span><span class="wl-pill wl-pill--red">+${a.gap.toFixed(1)} min s/meta</span></div>${this.renderDateGroups('TME IMP', a.team, a.flaggedOrders, a.extraFlaggedOrders ?? [], helpers, { hidePartida: true, trim: true })}</div>`
+        `<div class="team-block" data-team="${esc(a.team)}"><div class="team-head"><span class="team-name">${esc(a.team)}</span><span class="wl-pill wl-pill--red">+${a.gap.toFixed(1)} min s/meta</span></div>${this.renderDateGroups('TME IMP', a.team, a.flaggedOrders, a.extraFlaggedOrders ?? [], helpers, { hidePartida: true, trim: true })}</div>`
       ).join('');
     } else if (kpi.kpi === '1º Login' && kpi.primeiroLoginAnalysis?.length) {
       drillHtml = kpi.primeiroLoginAnalysis.filter((a) => a.flaggedDays.length > 0).map((a) => this.renderDayListBlock('1º Login', a.team, a.gap, a.flaggedDays, a.extraFlaggedDays ?? [], helpers, { endAt: 'despachada' })).join('');
@@ -334,7 +334,7 @@ export class DashboardHtmlExportService {
       extraHtml = `<div id="${eid}" class="is-hidden" style="display:grid;gap:6px">${extra.map((d) => this.renderOrder(kpiKey, team, d, helpers, tlOpts)).join('')}</div>` +
         `<button type="button" class="btn-more" data-toggle-target="${eid}" data-open-label="▼ Ver mais ${extra.length} dia(s)..." data-close-label="▲ Ver menos">▼ Ver mais ${extra.length} dia(s)...</button>`;
     }
-    return `<div class="team-block"><div class="team-head"><span class="team-name">${esc(team)}</span><span class="wl-pill wl-pill--red">${gap > 0 ? '+' : ''}${gap.toFixed(1)} min s/meta</span></div>${mainHtml}${extraHtml}</div>`;
+    return `<div class="team-block" data-team="${esc(team)}"><div class="team-head"><span class="team-name">${esc(team)}</span><span class="wl-pill wl-pill--red">${gap > 0 ? '+' : ''}${gap.toFixed(1)} min s/meta</span></div>${mainHtml}${extraHtml}</div>`;
   }
 
   private renderScorecard(report: GeneratedReport): string {
@@ -343,7 +343,7 @@ export class DashboardHtmlExportService {
     const cell = (val: string, st?: 'above' | 'below', pts?: number, maxPts?: number) =>
       `<td style="color:${st === 'above' ? '#1d4ed8' : st === 'below' ? '#c0122d' : '#0f172a'};font-weight:700" title="${pts != null && maxPts ? `${pts.toFixed(1)} / ${maxPts} pts` : ''}">${esc(val)}${pts != null ? `<span class="sc-pts">${pts.toFixed(1)}p</span>` : ''}</td>`;
     const body = rows.map((r) => `
-      <tr style="background:${getScorecardRowBg(r.score)}">
+      <tr data-team="${esc(r.team)}" style="background:${getScorecardRowBg(r.score)}">
         <td>${esc(r.team)}</td><td><strong>${r.classificacao ? `${r.classificacao}º` : '—'}</strong></td>
         <td style="font-weight:800;color:${r.score >= 85 ? '#1e40af' : '#c0122d'}" title="${r.kpisHit ?? 0}/${r.totalKpis ?? 9} metas batidas">${r.score.toFixed(1)} pts</td>
         <td>${r.diasTrabalhados ?? '—'}</td>
@@ -364,8 +364,8 @@ export class DashboardHtmlExportService {
     const devs = report.deviations?.mostRecurring ?? [];
     if (!devs.length) return '';
     const left = devs.map((d) => `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid #f1f5f9;font-size:.76rem"><span>${esc(d.category)}</span><strong style="color:#c0122d">${d.occurrences}</strong></div>`).join('');
-    const right = (report.deviations?.teamBreakdown ?? []).map((t) => `<div style="padding:4px 0;border-bottom:1px solid #f1f5f9;font-size:.74rem"><strong>${esc(t.team)}:</strong> <span style="color:#475569">${esc(t.deviations.join(' · '))}</span></div>`).join('');
-    return `<section class="wl-card" id="rpt-deviations"><h2 class="kpi-title">Desvios de Padrão Operacional</h2><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px"><div><strong style="font-size:.76rem;color:#64748b">Mais Recorrentes</strong>${left}</div>${right ? `<div><strong style="font-size:.76rem;color:#64748b">Por Equipe</strong>${right}</div>` : ''}</div></section>`;
+    const right = (report.deviations?.teamBreakdown ?? []).map((t) => `<div data-team="${esc(t.team)}" style="padding:4px 0;border-bottom:1px solid #f1f5f9;font-size:.74rem"><strong>${esc(t.team)}:</strong> <span style="color:#475569">${esc(t.deviations.join(' · '))}</span></div>`).join('');
+    return `<section class="wl-card" id="rpt-deviations"><h2 class="kpi-title">Desvios de Padrão Operacional</h2><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px"><div data-supervisor-only="true"><strong style="font-size:.76rem;color:#64748b">Mais Recorrentes</strong>${left}</div>${right ? `<div><strong style="font-size:.76rem;color:#64748b">Por Equipe</strong>${right}</div>` : ''}</div></section>`;
   }
 
   private renderActionPlans(report: GeneratedReport): string {
@@ -382,7 +382,7 @@ export class DashboardHtmlExportService {
           <div><strong>Diagnóstico:</strong> ${esc(it.diagnosis)}</div>
           <div style="background:#f1f5f9;padding:4px 7px;border-radius:6px"><strong>→ Ação:</strong> ${esc(it.action)}</div>
         </div>`).join('');
-      return `<div class="wl-card wl-card--miss" style="padding:14px 16px">
+      return `<div class="wl-card wl-card--miss" data-team="${esc(p.team)}" style="padding:14px 16px">
         <div class="team-head"><span class="team-name" style="color:#c0122d">${esc(p.team)}</span>${p.rankPosition ? `<span class="wl-pill wl-pill--muted">#${p.rankPosition}</span>` : ''}${p.currentScore != null ? `<span class="wl-pill wl-pill--blue">${p.currentScore.toFixed(1)} pts</span>` : ''}${p.potentialGainPts ? `<span class="wl-pill wl-pill--blue" style="margin-left:auto">+${p.potentialGainPts.toFixed(1)} pts</span>` : ''}</div>
         ${p.primaryBottleneck ? `<div style="font-size:.73rem;color:#334155"><strong>Foco nº 1:</strong> ${esc(p.primaryBottleneck)}</div>` : ''}
         <div style="display:grid;gap:6px">${items}</div>
@@ -391,11 +391,73 @@ export class DashboardHtmlExportService {
     return `<section class="wl-card" id="rpt-action-plan"><h2 class="kpi-title">Plano de Ação Inteligente por Equipe</h2><div class="ap-grid">${cards}</div></section>`;
   }
 
+  private renderSupervisorExportBar(teams: string[]): string {
+    if (teams.length <= 1) return '';
+    const opts = teams.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+    return `<div class="sup-bar" data-supervisor-only="true"><div class="sup-bar-info"><strong>Filtrar / Exportar por Equipe</strong><span>Selecione uma equipe para visualizar apenas os dados dela ou exportar o HTML individual</span></div><div class="sup-bar-ctrl"><select id="wlTeamSelect" class="sup-select" aria-label="Selecionar equipe"><option value="">Todas as equipes (visão geral)</option>${opts}</select><button type="button" id="wlTeamExportBtn" class="sup-btn" disabled>⬇ Exportar HTML da Equipe</button></div></div>`;
+  }
+
+  private collectReportTeams(report: GeneratedReport, visibleKpis: ReportKpiInsight[]): string[] {
+    const set = new Set<string>();
+    (report.teamScorecard ?? []).forEach((r) => set.add(r.team));
+    visibleKpis.forEach((k) => {
+      (k.topTeams ?? []).forEach((t) => set.add(t.team));
+      (k.opportunityTeams ?? []).forEach((t) => set.add(t.team));
+    });
+    (report.specialAnalysis?.actionPlan ?? []).forEach((p) => set.add(p.team));
+    (report.specialAnalysis?.osDiaAnalysis ?? []).forEach((a) => set.add(a.team));
+    return Array.from(set).filter(Boolean).sort((a, b) => a.localeCompare(b));
+  }
+
+  private buildPerTeamSummaryMap(report: GeneratedReport, visibleKpis: ReportKpiInsight[]): Record<string, any> {
+    const kpiToField: Record<string, keyof NonNullable<GeneratedReport['teamScorecard']>[number]['kpis']> = {
+      'OS Dia': 'osDia', 'Eficiência': 'eficiencia', 'Utilização': 'utilizacao',
+      'TaskTime': 'taskTime', 'TMR Secundário': 'tmrSecundario', 'TME IMP': 'tmeImp',
+      '1º Login': 'primeiroLogin', '1º Desloc.': 'primeiroDesloc', 'Retorno Base': 'retornoBase',
+    };
+    const out: Record<string, any> = {};
+    for (const r of report.teamScorecard ?? []) {
+      const kpis = visibleKpis.map((k, idx) => {
+        const field = kpiToField[k.kpi];
+        const raw = field ? r.kpis?.[field] : undefined;
+        if (raw == null) return null;
+        const hit = field && r.kpiStatus?.[field]
+          ? r.kpiStatus[field] === 'above'
+          : (k.direction === 'higher-is-better' ? raw >= k.metaTarget : raw <= k.metaTarget);
+        const pts = field ? r.kpiPoints?.[field] : undefined;
+        const metaInfo = getKpiVisualMeta(k.kpi);
+        return {
+          index: idx,
+          kpi: k.kpi,
+          valueText: formatKpiValue(raw, k.kpi),
+          metaText: formatKpiValue(k.metaTarget, k.kpi),
+          hit,
+          ptsText: pts != null && metaInfo ? `${pts.toFixed(1).replace('.', ',')} / ${metaInfo.metaPts} pts` : '',
+        };
+      }).filter(Boolean);
+      const hitCount = kpis.filter((x: any) => x.hit).length;
+      out[r.team] = {
+        team: r.team,
+        score: r.score ?? 0,
+        rank: r.classificacao ?? null,
+        days: r.diasTrabalhados ?? null,
+        kpisHit: r.kpisHit ?? hitCount,
+        totalKpis: r.totalKpis ?? kpis.length,
+        kpis,
+      };
+    }
+    return out;
+  }
+
   private buildOperationalHtml(section: HtmlExportSection, helpers: HtmlExportHelpers): string {
     this.uid = 0;
     const { report, title, subtitle, dateRangeLabel } = section;
     const opOpts = helpers.operationalDisplayOptions;
     const visibleKpis = report.kpis.filter((k) => isOperationalKpiVisible(k.kpi, opOpts));
+    const allTeams = this.collectReportTeams(report, visibleKpis);
+    const teamSummariesJson = allTeams.length > 1
+      ? JSON.stringify(this.buildPerTeamSummaryMap(report, visibleKpis)).replace(/</g, '\\u003c')
+      : '';
 
     const tocLinks = [
       ...(opOpts?.showExecutiveSummary !== false ? [`<a href="#rpt-exec-summary" class="aux"><span class="toc-dot"></span><span class="toc-tip">Painel Gerencial</span></a>`] : []),
@@ -407,6 +469,7 @@ export class DashboardHtmlExportService {
 
     const body = [
       `<header class="wl-hero"><div><h1 class="wl-hero-title">${esc(title)}</h1><div class="wl-hero-sub">${esc(subtitle)}${dateRangeLabel ? ` · ${esc(dateRangeLabel)}` : ''}</div></div><span class="wl-hero-badge">WorkLine · Relatório Interativo</span></header>`,
+      this.renderSupervisorExportBar(allTeams),
       opOpts?.showExecutiveSummary !== false ? this.renderExecutiveSummary(report, visibleKpis) : '',
       ...visibleKpis.map((k, i) => this.renderKpiSection(k, i, report, helpers)),
       opOpts?.showScorecard !== false ? this.renderScorecard(report) : '',
@@ -414,19 +477,24 @@ export class DashboardHtmlExportService {
       opOpts?.showActionPlan !== false ? this.renderActionPlans(report) : '',
     ].filter(Boolean).join('\n');
 
-    return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} — WorkLine</title><style>${HTML_EXPORT_CSS}</style></head><body><nav class="toc">${tocLinks}</nav><main class="wl-page">${body}</main><script>${HTML_EXPORT_SCRIPT}</script></body></html>`;
+    const summariesTag = teamSummariesJson
+      ? `<script type="application/json" id="wl-team-summaries" data-supervisor-only="true">${teamSummariesJson}</script>`
+      : '';
+    return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} — WorkLine</title><style>${HTML_EXPORT_CSS}</style></head><body><nav class="toc">${tocLinks}</nav><main class="wl-page">${body}</main>${summariesTag}<script>${HTML_EXPORT_SCRIPT}</script></body></html>`;
   }
 
   private buildDespachoHtml(section: HtmlExportSection, helpers: HtmlExportHelpers): string {
     this.uid = 0;
     const { report, title, subtitle, dateRangeLabel } = section;
     const osDia = report.specialAnalysis?.osDiaAnalysis ?? [];
+    const teamsWithSemOs: string[] = [];
     const blocks = osDia.map((a) => {
       const semOsOrders = [...a.flaggedOrders, ...(a.extraFlaggedOrders ?? [])].filter((o) => (o.sem_os_total_min ?? 0) > 0 || o.flags?.includes('sem_os_alto') || o.flags?.includes('inicio_jornada_alto'));
       if (!semOsOrders.length) return '';
-      return `<div class="team-block"><div class="team-head"><span class="team-name">${esc(a.team)}</span><span class="wl-pill wl-pill--red">${semOsOrders.length} ocorrência(s) Sem Ordem</span></div>${semOsOrders.slice(0, 15).map((o) => this.renderOrder('OS Dia', a.team, o, helpers, {})).join('')}</div>`;
+      teamsWithSemOs.push(a.team);
+      return `<div class="team-block" data-team="${esc(a.team)}"><div class="team-head"><span class="team-name">${esc(a.team)}</span><span class="wl-pill wl-pill--red">${semOsOrders.length} ocorrência(s) Sem Ordem</span></div>${semOsOrders.slice(0, 15).map((o) => this.renderOrder('OS Dia', a.team, o, helpers, {})).join('')}</div>`;
     }).filter(Boolean).join('');
 
-    return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} — WorkLine</title><style>${HTML_EXPORT_CSS}</style></head><body><main class="wl-page"><header class="wl-hero"><div><h1 class="wl-hero-title">${esc(title)}</h1><div class="wl-hero-sub">${esc(subtitle)}${dateRangeLabel ? ` · ${esc(dateRangeLabel)}` : ''}</div></div><span class="wl-hero-badge">WorkLine · Despacho Interativo</span></header><section class="wl-card">${blocks || '<p>Nenhuma ocorrência Sem Ordem encontrada no período.</p>'}</section></main><script>${HTML_EXPORT_SCRIPT}</script></body></html>`;
+    return `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} — WorkLine</title><style>${HTML_EXPORT_CSS}</style></head><body><main class="wl-page"><header class="wl-hero"><div><h1 class="wl-hero-title">${esc(title)}</h1><div class="wl-hero-sub">${esc(subtitle)}${dateRangeLabel ? ` · ${esc(dateRangeLabel)}` : ''}</div></div><span class="wl-hero-badge">WorkLine · Despacho Interativo</span></header>${this.renderSupervisorExportBar(teamsWithSemOs.sort((a, b) => a.localeCompare(b)))}<section class="wl-card">${blocks || '<p>Nenhuma ocorrência Sem Ordem encontrada no período.</p>'}</section></main><script>${HTML_EXPORT_SCRIPT}</script></body></html>`;
   }
 }
