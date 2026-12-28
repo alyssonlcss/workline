@@ -26,8 +26,10 @@ export const HTML_EXPORT_CSS = `
   .sup-bar-info span { font-size: 0.72rem; color: #64748b; }
   .sup-bar-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .sup-select { padding: 6px 10px; border-radius: 8px; border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; font-size: 0.8rem; font-weight: 700; min-width: 190px; cursor: pointer; }
-  .sup-btn { padding: 7px 14px; border-radius: 8px; border: none; background: #2563eb; color: #fff; font-size: 0.78rem; font-weight: 700; cursor: pointer; transition: background 0.15s, opacity 0.15s; white-space: nowrap; }
+  .sup-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 14px; border-radius: 8px; border: none; background: #2563eb; color: #fff; font-size: 0.78rem; font-weight: 700; cursor: pointer; transition: background 0.15s, opacity 0.15s; white-space: nowrap; }
   .sup-btn:hover:not(:disabled) { background: #1d4ed8; }
+  .sup-btn--ghost { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+  .sup-btn--ghost:hover:not(:disabled) { background: #dbeafe; }
   .sup-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
   /* Card com degradê + borda afunilada no canto superior direito */
@@ -238,8 +240,9 @@ export const HTML_EXPORT_SCRIPT = `
   })();
   (function() {
     const sel = document.getElementById('wlTeamSelect');
-    const btn = document.getElementById('wlTeamExportBtn');
-    if (!sel || !btn) return;
+    const shareBtn = document.getElementById('wlTeamShareBtn');
+    const dlBtn = document.getElementById('wlTeamExportBtn');
+    if (!sel || (!shareBtn && !dlBtn)) return;
     const escH = (s) => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
     let allSummaries = {};
     try {
@@ -338,13 +341,13 @@ export const HTML_EXPORT_SCRIPT = `
     }
 
     sel.addEventListener('change', function() {
-      btn.disabled = !sel.value;
+      const dis = !sel.value;
+      if (shareBtn) shareBtn.disabled = dis;
+      if (dlBtn) dlBtn.disabled = dis;
       applyTeamView(sel.value);
     });
 
-    btn.addEventListener('click', function() {
-      const team = sel.value;
-      if (!team) return;
+    function buildIndividualPackage(team) {
       const teamSum = allSummaries[team] || null;
       const clone = document.documentElement.cloneNode(true);
       clone.querySelectorAll('[data-supervisor-only]').forEach(el => el.remove());
@@ -383,19 +386,74 @@ export const HTML_EXPORT_SCRIPT = `
       const titleEl = clone.querySelector('title');
       if (titleEl) titleEl.textContent = 'Relatório ' + team + ' — WorkLine';
       const html = '<!DOCTYPE html>\\n' + clone.outerHTML;
+      const safeTeam = team.replace(/[^A-Za-z0-9_-]+/g, '_');
+      const fileName = 'Relatorio_' + safeTeam + '.html';
       const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const file = typeof File === 'function' ? new File([blob], fileName, { type: 'text/html;charset=utf-8' }) : null;
+      const summaryText = teamSum
+        ? 'Relatório Individual — ' + team + ' | Score: ' + teamSum.score.toFixed(1).replace('.', ',') + ' / 85 pts (' + teamSum.kpisHit + '/' + teamSum.totalKpis + ' KPIs na meta). Abra o arquivo ' + fileName + ' em anexo.'
+        : 'Segue o relatório individual da equipe ' + team + ' (' + fileName + ').';
+      return { blob, file, fileName, summaryText };
+    }
+
+    function triggerDownload(blob, fileName) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      const safeTeam = team.replace(/[^A-Za-z0-9_-]+/g, '_');
       a.href = url;
-      a.download = 'Relatorio_' + safeTeam + '.html';
+      a.download = fileName;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 10000);
-      const orig = btn.textContent;
-      btn.textContent = '✓ HTML de ' + team + ' baixado!';
-      setTimeout(() => { btn.textContent = orig; }, 2600);
-    });
+    }
+
+    function flashLabel(el, text) {
+      if (!el) return;
+      const sp = el.querySelector('span');
+      const orig = sp ? sp.textContent : el.textContent;
+      if (sp) sp.textContent = text; else el.textContent = text;
+      setTimeout(() => { if (sp) sp.textContent = orig; else el.textContent = orig; }, 3000);
+    }
+
+    if (dlBtn) {
+      dlBtn.addEventListener('click', function() {
+        const team = sel.value;
+        if (!team) return;
+        const pkg = buildIndividualPackage(team);
+        triggerDownload(pkg.blob, pkg.fileName);
+        flashLabel(dlBtn, 'Baixado!');
+      });
+    }
+
+    if (shareBtn) {
+      shareBtn.addEventListener('click', async function() {
+        const team = sel.value;
+        if (!team) return;
+        const pkg = buildIndividualPackage(team);
+        const title = 'Relatório Individual — ' + team;
+        if (navigator.share && pkg.file) {
+          try {
+            if (typeof navigator.canShare !== 'function' || navigator.canShare({ files: [pkg.file] })) {
+              await navigator.share({ title, text: pkg.summaryText, files: [pkg.file] });
+              flashLabel(shareBtn, 'Compartilhado!');
+              return;
+            }
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+        triggerDownload(pkg.blob, pkg.fileName);
+        if (navigator.share) {
+          try {
+            await navigator.share({ title, text: pkg.summaryText });
+            flashLabel(shareBtn, 'HTML baixado + texto enviado!');
+            return;
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+          }
+        }
+        flashLabel(shareBtn, 'HTML baixado (anexe no app)');
+      });
+    }
   })();
 `;
