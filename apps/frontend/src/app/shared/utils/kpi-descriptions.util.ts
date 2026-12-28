@@ -128,6 +128,7 @@ export function formatKpiValue(value: number | null | undefined, kpiName: string
 }
 
 export interface KpiBarScaleInput {
+  kpi?: string;
   direction?: string;
   metaTarget?: number;
   average?: number;
@@ -136,37 +137,40 @@ export interface KpiBarScaleInput {
   chartConfig?: { worst: number; best: number; direction: 'h' | 'l'; meta?: number };
 }
 
-function getLowerIsBetterScaleMax(kpi: KpiBarScaleInput): number {
-  const cfg = kpi.chartConfig;
-  const meta = cfg?.meta ?? kpi.metaTarget ?? 0;
-  const worst = cfg?.worst ?? meta * 1.4;
+function getNaturalScaleMax(kpi?: KpiBarScaleInput): number {
+  const cfg = kpi?.chartConfig;
+  const meta = cfg?.meta ?? kpi?.metaTarget ?? 0;
+  const isLower = cfg?.direction === 'l' || kpi?.direction === 'lower-is-better';
+  const visualMeta = kpi?.kpi ? getKpiVisualMeta(kpi.kpi) : undefined;
+  const isPct = visualMeta?.unit === '%';
+
   const vals = [
-    worst,
-    meta * 1.35,
-    kpi.average ?? 0,
-    ...(kpi.topTeams ?? []).map((t) => t.value),
-    ...(kpi.opportunityTeams ?? []).map((t) => t.value),
+    cfg?.worst ?? 0,
+    cfg?.best ?? 0,
+    isLower ? meta * 1.35 : meta * 1.2,
+    kpi?.average ?? 0,
+    ...(kpi?.topTeams ?? []).map((t) => t.value),
+    ...(kpi?.opportunityTeams ?? []).map((t) => t.value),
   ].filter((v) => Number.isFinite(v) && v >= 0);
+
   const peak = vals.length > 0 ? Math.max(...vals) : 100;
+
+  // KPIs percentuais com meta <= 85% (ex.: TaskTime 50%, Utilização 85%): escala 0..100% exata
+  if (isPct && !isLower && meta > 0 && meta <= 85) {
+    return Math.max(100, peak);
+  }
   return Math.max(peak * 1.08, 1);
 }
 
 /**
- * Calcula largura da barra (2..100%) com leitura intuitiva:
- * - Maior é melhor ('h'): escala worst -> best (barra longa = melhor).
- * - Menor é melhor ('l'): escala natural 0 -> max (barra curta antes da linha da Meta = melhor;
- *   barra longa ultrapassando a Meta = pior).
+ * Calcula largura da barra (2..100%) em escala natural proporcional partindo do zero (0 -> max):
+ * - TaskTime (meta 50%) e Utilização (meta 85%): escala 0..100%, deixando 50% exatamente na metade.
+ * - Demais KPIs (maior ou menor é melhor): escala natural 0..max, sempre proporcional ao valor real.
  */
 export function computeKpiBarWidthPct(value: number, kpi?: KpiBarScaleInput): number {
-  const cfg = kpi?.chartConfig;
-  if (!cfg || !Number.isFinite(value)) return 2;
-  if (cfg.direction === 'l') {
-    const maxScale = getLowerIsBetterScaleMax(kpi);
-    const pct = (Math.max(0, value) / maxScale) * 100;
-    return Math.max(2, Math.min(100, pct));
-  }
-  const span = cfg.best - cfg.worst;
-  const pct = span !== 0 ? ((value - cfg.worst) / span) * 100 : 50;
+  if (!Number.isFinite(value)) return 2;
+  const maxScale = getNaturalScaleMax(kpi);
+  const pct = (Math.max(0, value) / maxScale) * 100;
   return Math.max(2, Math.min(100, pct));
 }
 
