@@ -5,6 +5,12 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ## [Unreleased]
 
+## [2.2.7] - 2026-12-29
+
+### Adicionado
+- add scripts for building portable zip and update zip with protected backend
+- add portable desktop launcher with license guard and embedded routing server
+
 ## [2.2.6] - 2026-12-29
 
 ### Corrigido
