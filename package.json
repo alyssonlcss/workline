@@ -8,6 +8,7 @@
     "dev": "node ./scripts/dev.mjs",
     "build": "powershell -ExecutionPolicy Bypass -File ./scripts/build-portable-zip.ps1 -Compile -IncludeEnv -Slim",
     "build:full": "powershell -ExecutionPolicy Bypass -File ./scripts/build-portable-zip.ps1 -Compile -IncludeEnv",
+    "build:update": "powershell -ExecutionPolicy Bypass -File ./scripts/build-update-zip.ps1 -Compile",
     "routing:rebuild-ceara": "powershell -ExecutionPolicy Bypass -File ./apps/backend/scripts/setup-portable-routing.ps1 -ForceRebuild",
     "license:create": "powershell -ExecutionPolicy Bypass -File ./scripts/generate-license.ps1"
   }

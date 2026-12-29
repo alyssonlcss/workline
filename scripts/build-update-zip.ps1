@@ -1,0 +1,163 @@
+# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
+# Software proprietario e confidencial. Uso nao autorizado e proibido.
+#
+# Gera um pacote leve de atualizacao (apenas pasta app/: ~2-3 MB) + manifesto latest.json
+# para distribuicao via URL remota (GitHub Releases / HTTP) ou envio direto (.zip) ao Setup-WorkLine.
+#
+# Uso:
+#   powershell -ExecutionPolicy Bypass -File .\scripts\build-update-zip.ps1 -Compile -Notes "Melhorias no relatorio HTML"
+
+param(
+    [switch]$Compile,
+    [string]$Notes = 'Melhorias de desempenho e correcoes gerais.',
+    [string]$DownloadUrl = ''
+)
+
+$ErrorActionPreference = 'Stop'
+
+$rootDir   = Resolve-Path (Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) '..')
+$cacheDir  = Join-Path $rootDir '.portable-cache'
+$outRoot   = Join-Path $rootDir 'dist-portable'
+$baseDir   = Join-Path $outRoot 'WorkLine'
+$stageDir  = Join-Path $outRoot 'WorkLine-Update-Stage'
+$stageApp  = Join-Path $stageDir 'app'
+$utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+
+$rootPkg = Get-Content -Path (Join-Path $rootDir 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$appVersion = [string]$rootPkg.version
+$majorVer = ($appVersion -split '\.')[0]
+$versionTag = "WKLN-V$majorVer"
+
+if ($Compile) {
+    Write-Host '[1/4] Compilando Backend e Frontend...' -ForegroundColor Cyan
+    Push-Location (Join-Path $rootDir 'apps\backend')
+    try { & npm run build; if ($LASTEXITCODE -ne 0) { throw 'Falha no build do Backend' } } finally { Pop-Location }
+
+    Push-Location (Join-Path $rootDir 'apps\frontend')
+    try { & npm run build; if ($LASTEXITCODE -ne 0) { throw 'Falha no build do Frontend' } } finally { Pop-Location }
+}
+
+$portableNode = Join-Path $baseDir 'runtime\node\node.exe'
+$portablePy   = Join-Path $baseDir 'runtime\python\python.exe'
+$privateKeyFile = Join-Path $cacheDir 'signing-private.xml'
+if (-not (Test-Path $portableNode) -or -not (Test-Path $portablePy)) {
+    throw "Base portavel nao encontrada em $baseDir. Execute 'npm run build' ao menos uma vez antes de gerar updates."
+}
+if (-not (Test-Path $privateKeyFile)) {
+    throw "Chave de assinatura $privateKeyFile nao encontrada. Gere o pacote inicial primeiro."
+}
+
+if (Test-Path $stageDir) { Remove-Item -Recurse -Force $stageDir }
+New-Item -ItemType Directory -Force -Path (Join-Path $stageApp 'backend\dist') | Out-Null
+New-Item -ItemType Directory -Force -Path (Join-Path $stageApp 'frontend') | Out-Null
+
+# 1. Empacotar Backend (esbuild + bytenode .jsc)
+Write-Host '[2/4] Gerando backend protegido (server.jsc)...' -ForegroundColor Cyan
+$bundleCjs = Join-Path $stageApp 'backend\dist\server.cjs'
+Push-Location (Join-Path $rootDir 'apps\backend')
+try {
+    & npx --yes esbuild src/main.ts `
+        --bundle --platform=node --target=node22 --format=cjs `
+        --minify --legal-comments=none --external:puppeteer `
+        "--outfile=$bundleCjs"
+    if ($LASTEXITCODE -ne 0) { throw 'Falha ao empacotar backend com esbuild' }
+} finally {
+    Pop-Location
+}
+
+$minimalPkg = @{
+    name         = 'workline-backend'
+    private      = $true
+    dependencies = @{ bytenode = '^1.5.6'; puppeteer = '^24.7.1' }
+} | ConvertTo-Json -Depth 3
+[System.IO.File]::WriteAllText((Join-Path $stageApp 'backend\package.json'), $minimalPkg, $utf8NoBom)
+
+# Compila server.jsc usando o bytenode da base portavel
+$serverJsc = Join-Path $stageApp 'backend\dist\server.jsc'
+$baseNodeModules = Join-Path $rootDir 'apps\backend\node_modules'
+$env:NODE_PATH = $baseNodeModules
+Push-Location (Join-Path $stageApp 'backend')
+try {
+    & $portableNode -e "const bytenode = require('bytenode'); bytenode.compileFile({ filename: 'dist/server.cjs', output: 'dist/server.jsc' });"
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $serverJsc)) {
+        # Fallback: usa bytenode instalado temporariamente
+        $env:PUPPETEER_SKIP_DOWNLOAD = 'true'
+        & npm install --omit=dev --no-audit --no-fund --loglevel=error
+        & $portableNode -e "const bytenode = require('bytenode'); bytenode.compileFile({ filename: 'dist/server.cjs', output: 'dist/server.jsc' });"
+        Remove-Item -Recurse -Force (Join-Path $stageApp 'backend\node_modules') -ErrorAction SilentlyContinue
+        Remove-Item -Force (Join-Path $stageApp 'backend\package-lock.json') -ErrorAction SilentlyContinue
+    }
+    if (-not (Test-Path $serverJsc)) { throw 'Falha ao compilar server.jsc' }
+} finally {
+    Pop-Location
+    Remove-Item Env:NODE_PATH -ErrorAction SilentlyContinue
+}
+Remove-Item -Force $bundleCjs
+Set-Content -Path (Join-Path $stageApp 'backend\dist\entry.cjs') -Value "require('bytenode');`r`nrequire('./server.jsc');`r`n" -Encoding ASCII
+
+# 2. Copiar Frontend (sem .map) + Assets + Launcher (.pyc) + Setup scripts
+Write-Host '[3/4] Copiando Frontend e compilando Launcher (.pyc)...' -ForegroundColor Cyan
+Copy-Item -Path (Join-Path $rootDir 'apps\frontend\dist\workline-frontend\browser\*') -Destination (Join-Path $stageApp 'frontend') -Recurse -Force
+Get-ChildItem -Path (Join-Path $stageApp 'frontend') -Recurse -Filter '*.map' | Remove-Item -Force -ErrorAction SilentlyContinue
+if (Test-Path (Join-Path $rootDir 'apps\desktop\assets')) {
+    Copy-Item -Path (Join-Path $rootDir 'apps\desktop\assets') -Destination (Join-Path $stageApp 'assets') -Recurse -Force
+}
+
+$rsa = New-Object System.Security.Cryptography.RSACryptoServiceProvider(2048)
+try {
+    $rsa.FromXmlString((Get-Content -Path $privateKeyFile -Raw -Encoding UTF8))
+    $pubParams   = $rsa.ExportParameters($false)
+    $modulusB64  = [Convert]::ToBase64String($pubParams.Modulus)
+    $exponentB64 = [Convert]::ToBase64String($pubParams.Exponent)
+} finally { $rsa.Dispose() }
+
+$guardSrc = (Get-Content -Path (Join-Path $rootDir 'apps\desktop\license_guard.py') -Raw -Encoding UTF8) `
+    .Replace('__WORKLINE_RSA_MODULUS_B64__', $modulusB64) `
+    .Replace('__WORKLINE_RSA_EXPONENT_B64__', $exponentB64) `
+    .Replace('__WORKLINE_VERSION_TAG__', $versionTag)
+[System.IO.File]::WriteAllText((Join-Path $stageApp 'license_guard.py'), $guardSrc, $utf8NoBom)
+Copy-Item -Path (Join-Path $rootDir 'apps\desktop\embedded_routing.py') -Destination (Join-Path $stageApp 'embedded_routing.py') -Force
+Copy-Item -Path (Join-Path $rootDir 'apps\desktop\windows_shortcut.py') -Destination (Join-Path $stageApp 'windows_shortcut.py') -Force
+Copy-Item -Path (Join-Path $rootDir 'apps\desktop\launcher.py') -Destination (Join-Path $stageApp 'launcher.py') -Force
+
+foreach ($name in @('license_guard', 'embedded_routing', 'windows_shortcut', 'launcher')) {
+    $srcPy  = Join-Path $stageApp "$name.py"
+    $dstPyc = Join-Path $stageApp "$name.pyc"
+    & $portablePy -OO -c "import py_compile; py_compile.compile(r'$srcPy', cfile=r'$dstPyc', doraise=True)"
+    if ($LASTEXITCODE -ne 0) { throw "Falha ao compilar $srcPy" }
+    Remove-Item -Force $srcPy
+}
+
+Copy-Item -Path (Join-Path $rootDir 'scripts\portable-setup-runtime.ps1') -Destination (Join-Path $stageApp 'setup-runtime.ps1') -Force
+Copy-Item -Path (Join-Path $rootDir 'scripts\setup-core.ps1') -Destination (Join-Path $stageApp 'setup-core.ps1') -Force
+Copy-Item -Path (Join-Path $rootDir 'scripts\setup-manager.ps1') -Destination (Join-Path $stageApp 'setup-manager.ps1') -Force
+
+$verJson = @{ version = $appVersion; channel = $versionTag; builtAt = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json -Depth 2
+[System.IO.File]::WriteAllText((Join-Path $stageApp 'version.json'), $verJson, $utf8NoBom)
+
+# 3. Gerar WorkLine-Update-vX.Y.Z.zip + latest.json
+Write-Host "[4/4] Gerando WorkLine-Update-v$appVersion.zip e latest.json..." -ForegroundColor Cyan
+$zipName = "WorkLine-Update-v$appVersion.zip"
+$zipPath = Join-Path $outRoot $zipName
+if (Test-Path $zipPath) { Remove-Item -Force $zipPath }
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[System.IO.Compression.ZipFile]::CreateFromDirectory($stageDir, $zipPath, [System.IO.Compression.CompressionLevel]::Optimal, $false)
+Remove-Item -Recurse -Force $stageDir -ErrorAction SilentlyContinue
+
+$sha256 = (Get-FileHash -Path $zipPath -Algorithm SHA256).Hash.ToLowerInvariant()
+$manifest = @{
+    version     = $appVersion
+    channel     = $versionTag
+    fileName    = $zipName
+    sha256      = $sha256
+    downloadUrl = $DownloadUrl
+    notes       = $Notes
+    releasedAt  = (Get-Date).ToUniversalTime().ToString('o')
+} | ConvertTo-Json -Depth 3
+[System.IO.File]::WriteAllText((Join-Path $outRoot 'latest.json'), $manifest, $utf8NoBom)
+
+$sizeMb = [Math]::Round((Get-Item $zipPath).Length / 1MB, 2)
+Write-Host "`n[OK] Pacote de atualizacao leve gerado!" -ForegroundColor Green
+Write-Host "     Arquivo:   $zipPath ($sizeMb MB)" -ForegroundColor Green
+Write-Host "     Manifesto: $(Join-Path $outRoot 'latest.json')" -ForegroundColor DarkGray
+Write-Host "     SHA-256:   $sha256" -ForegroundColor DarkGray

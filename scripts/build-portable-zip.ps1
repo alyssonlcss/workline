@@ -133,7 +133,10 @@ try {
     $rsa.Dispose()
 }
 
-$versionTag = (Get-FileHash -Path $serverJsc -Algorithm SHA256).Hash.Substring(0, 16).ToLower()
+$rootPkg = Get-Content -Path (Join-Path $rootDir 'package.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$appVersion = [string]$rootPkg.version
+$majorVer = ($appVersion -split '\.')[0]
+$versionTag = "WKLN-V$majorVer"
 $dummyKeyBytes = New-Object byte[] 32
 $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 $rng.GetBytes($dummyKeyBytes)
@@ -177,17 +180,24 @@ foreach ($pair in @(
 Remove-Item -Force (Join-Path $stageDir 'data\runtime\routing-server.py') -ErrorAction SilentlyContinue
 Remove-Item -Force (Join-Path $stageDir 'data\runtime\routing-server.pyc') -ErrorAction SilentlyContinue
 
-# Garantir assets (ícone .ico e logo .png) no staging
+# Garantir assets (ícone .ico e logo .png) e scripts do Setup no staging
 $assetsSrc = Join-Path $rootDir 'apps\desktop\assets'
 if (Test-Path $assetsSrc) {
     Copy-Item -Path $assetsSrc -Destination (Join-Path $stageDir 'app\assets') -Recurse -Force
 }
+Copy-Item -Path (Join-Path $rootDir 'scripts\portable-setup-runtime.ps1') -Destination (Join-Path $stageDir 'app\setup-runtime.ps1') -Force
+Copy-Item -Path (Join-Path $rootDir 'scripts\setup-core.ps1') -Destination (Join-Path $stageDir 'app\setup-core.ps1') -Force
+Copy-Item -Path (Join-Path $rootDir 'scripts\setup-manager.ps1') -Destination (Join-Path $stageDir 'app\setup-manager.ps1') -Force
+$verJson = @{ version = $appVersion; channel = $versionTag; builtAt = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json -Depth 2
+[System.IO.File]::WriteAllText((Join-Path $stageDir 'app\version.json'), $verJson, $utf8NoBom)
+
+$setupBat = "@echo off`r`ncd /d `"%~dp0`"`r`nstart `"`" powershell -STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"app\setup-manager.ps1`"`r`n"
+Set-Content -Path (Join-Path $stageDir 'Setup-WorkLine.bat') -Value $setupBat -Encoding ASCII
 
 # Criar Iniciar-WorkLine.bat (3 linhas limpas no modo completo, ou com bootstrap automático no modo -Slim)
 # O atalho na Área de Trabalho e Menu Iniciar é criado automaticamente na 1ª execução pelo launcher.
 if ($Slim) {
     Write-Host '      Modo -Slim ativo: removendo runtimes (Node/Python) e node_modules (baixados na 1ª execução)...' -ForegroundColor Cyan
-    Copy-Item -Path (Join-Path $rootDir 'scripts\portable-setup-runtime.ps1') -Destination (Join-Path $stageDir 'app\setup-runtime.ps1') -Force
     Remove-Item -Recurse -Force (Join-Path $stageDir 'runtime') -ErrorAction SilentlyContinue
     Remove-Item -Recurse -Force (Join-Path $stageBackend 'node_modules') -ErrorAction SilentlyContinue
     $batContent = "@echo off`r`ncd /d `"%~dp0`"`r`nif not exist `"runtime\node\node.exe`" goto setup`r`nif not exist `"runtime\python\pythonw.exe`" goto setup`r`nif not exist `"runtime\python\Lib\site-packages\webview`" goto setup`r`nif not exist `"runtime\python\Lib\site-packages\valhalla`" goto setup`r`nif not exist `"app\backend\node_modules\bytenode`" goto setup`r`nif not exist `"app\backend\node_modules\puppeteer`" goto setup`r`ngoto launch`r`n:setup`r`npowershell -STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"app\setup-runtime.ps1`"`r`nif errorlevel 1 exit /b 1`r`n:launch`r`nstart `"`" `"runtime\python\pythonw.exe`" `"app\launcher.pyc`"`r`n"
