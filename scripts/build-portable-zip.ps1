@@ -74,13 +74,32 @@ $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText((Join-Path $stageBackend 'package.json'), $minimalPkg, $utf8NoBom)
 Remove-Item -Force (Join-Path $stageBackend 'package-lock.json') -ErrorAction SilentlyContinue
 
-Push-Location $stageBackend
-try {
-    $env:PUPPETEER_SKIP_DOWNLOAD = 'true'
-    & npm install --omit=dev --no-audit --no-fund --loglevel=error
-    if ($LASTEXITCODE -ne 0) { throw 'Falha ao instalar dependências mínimas (bytenode/puppeteer)' }
-} finally {
-    Pop-Location
+# Cache local de ferramentas de build (esbuild + bytenode) para evitar npm install repetido
+$toolsCache = Join-Path $cacheDir 'build-tools'
+$toolsNodeModules = Join-Path $toolsCache 'node_modules'
+$esbuildCmd = Join-Path $toolsNodeModules '.bin\esbuild.cmd'
+if (-not (Test-Path (Join-Path $toolsNodeModules 'bytenode')) -or -not (Test-Path $esbuildCmd)) {
+    Write-Host '      Preparando cache local de esbuild + bytenode (apenas 1 vez)...' -ForegroundColor DarkGray
+    New-Item -ItemType Directory -Force -Path $toolsCache | Out-Null
+    $toolsPkg = @{ name = 'workline-build-tools'; private = $true; dependencies = @{ bytenode = '^1.5.6'; esbuild = '^0.25.0' } } | ConvertTo-Json -Depth 3
+    [System.IO.File]::WriteAllText((Join-Path $toolsCache 'package.json'), $toolsPkg, $utf8NoBom)
+    Push-Location $toolsCache
+    try {
+        & npm install --no-audit --no-fund --loglevel=error
+        if ($LASTEXITCODE -ne 0) { throw 'Falha ao preparar cache local de esbuild/bytenode' }
+    } finally { Pop-Location }
+}
+
+# No modo Full (sem -Slim), instala dependencias minimas no staging; no -Slim elas sao baixadas pelo Setup
+if (-not $Slim) {
+    Push-Location $stageBackend
+    try {
+        $env:PUPPETEER_SKIP_DOWNLOAD = 'true'
+        & npm install --omit=dev --prefer-offline --no-audit --no-fund --loglevel=error
+        if ($LASTEXITCODE -ne 0) { throw 'Falha ao instalar dependências mínimas (bytenode/puppeteer)' }
+    } finally {
+        Pop-Location
+    }
 }
 
 if (Test-Path $stageDist) { Remove-Item -Recurse -Force $stageDist }
@@ -89,7 +108,7 @@ $bundleCjs = Join-Path $stageDist 'server.cjs'
 
 Push-Location (Join-Path $rootDir 'apps\backend')
 try {
-    & npx --yes esbuild src/main.ts `
+    & $esbuildCmd src/main.ts `
         --bundle --platform=node --target=node22 --format=cjs `
         --minify --legal-comments=none --external:puppeteer `
         "--outfile=$bundleCjs"
@@ -99,12 +118,14 @@ try {
 }
 
 $serverJsc = Join-Path $stageDist 'server.jsc'
+$env:NODE_PATH = $toolsNodeModules
 Push-Location $stageBackend
 try {
     & $portableNode -e "const bytenode = require('bytenode'); bytenode.compileFile({ filename: 'dist/server.cjs', output: 'dist/server.jsc' });"
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path $serverJsc)) { throw 'Falha ao compilar server.jsc' }
 } finally {
     Pop-Location
+    Remove-Item Env:NODE_PATH -ErrorAction SilentlyContinue
 }
 
 Remove-Item -Force $bundleCjs
