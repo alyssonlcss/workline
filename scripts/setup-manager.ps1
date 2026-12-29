@@ -8,14 +8,20 @@
 #   - Desinstalar WorkLine de forma limpa
 
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms
+$appDir  = Split-Path -Parent $MyInvocation.MyCommand.Path
+$rootDir = Split-Path -Parent $appDir
+
+$dpiDll = Join-Path $appDir 'wl-dpi.dll'
 try {
-    Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class WlDpi { [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr v); [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); public static void Enable() { try { if (!SetProcessDpiAwarenessContext(new IntPtr(-4))) SetProcessDPIAware(); } catch { try { SetProcessDPIAware(); } catch {} } } }'
+    if (Test-Path $dpiDll) {
+        Add-Type -Path $dpiDll
+    } else {
+        Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class WlDpi { [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr v); [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); public static void Enable() { try { if (!SetProcessDpiAwarenessContext(new IntPtr(-4))) SetProcessDPIAware(); } catch { try { SetProcessDPIAware(); } catch {} } } }'
+    }
     [WlDpi]::Enable()
 } catch {}
 
-$appDir  = Split-Path -Parent $MyInvocation.MyCommand.Path
-$rootDir = Split-Path -Parent $appDir
+Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 . (Join-Path $appDir 'setup-core.ps1')
 
 [xml]$xaml = @'
@@ -182,10 +188,17 @@ $rootDir = Split-Path -Parent $appDir
 
       <!-- Status e Progresso -->
       <StackPanel Grid.Row="2" Margin="0,12,0,12">
-        <TextBlock x:Name="StatusText" Text="Pronto." FontFamily="Segoe UI" FontSize="11.5" Foreground="#CBD5E1" Margin="0,0,0,6" TextTrimming="CharacterEllipsis"/>
-        <Grid Height="7">
-          <Border x:Name="TrackBar" Background="#1E293B" CornerRadius="3.5" BorderBrush="#334155" BorderThickness="1"/>
-          <Border x:Name="FillBar" HorizontalAlignment="Left" Width="0" CornerRadius="3.5">
+        <Grid Margin="0,0,0,6">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+          </Grid.ColumnDefinitions>
+          <TextBlock x:Name="StatusText" Grid.Column="0" Text="Pronto." FontFamily="Segoe UI" FontSize="11.5" Foreground="#CBD5E1" TextTrimming="CharacterEllipsis" Margin="0,0,10,0"/>
+          <TextBlock x:Name="ProgressMeta" Grid.Column="1" Text="" FontFamily="Segoe UI" FontSize="11.5" FontWeight="SemiBold" Foreground="#93C5FD"/>
+        </Grid>
+        <Grid Height="8">
+          <Border x:Name="TrackBar" Background="#1E293B" CornerRadius="4" BorderBrush="#334155" BorderThickness="1"/>
+          <Border x:Name="FillBar" HorizontalAlignment="Left" Width="0" CornerRadius="4">
             <Border.Background>
               <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
                 <GradientStop Color="#60A5FA" Offset="0.0"/>
@@ -221,6 +234,7 @@ $txtUpdateSub   = $win.FindName('TxtUpdateSub')
 $txtRollbackSub = $win.FindName('TxtRollbackSub')
 $txtDepsSub     = $win.FindName('TxtDepsSub')
 $statusText     = $win.FindName('StatusText')
+$progressMeta   = $win.FindName('ProgressMeta')
 $trackBar       = $win.FindName('TrackBar')
 $fillBar        = $win.FindName('FillBar')
 $chkRemoveData  = $win.FindName('ChkRemoveData')
@@ -255,11 +269,52 @@ function Pump-Ui {
     $win.Dispatcher.Invoke([Action]{}, [System.Windows.Threading.DispatcherPriority]::Background)
 }
 
+$script:opStartTime = $null
+
+function Format-Eta([int]$Pct) {
+    if ($Pct -le 0) { return '' }
+    if ($Pct -ge 100) { return '100%' }
+    if ($null -eq $script:opStartTime -or $Pct -lt 8) { return "$Pct%" }
+    $elapsed = ((Get-Date) - $script:opStartTime).TotalSeconds
+    if ($elapsed -lt 1.5) { return "$Pct%" }
+    $rem = [int][Math]::Ceiling(($elapsed / $Pct) * (100 - $Pct))
+    $sep = U "\u00b7"
+    if ($rem -le 5) { return "$Pct% $sep quase pronto" }
+    if ($rem -lt 60) { return "$Pct% $sep ~${rem}s restantes" }
+    $m = [int][Math]::Floor($rem / 60)
+    $s = $rem % 60
+    return "$Pct% $sep ~${m}m ${s}s restantes"
+}
+
 function Set-Progress([string]$Msg, [int]$Pct = 0) {
+    if ($Pct -le 0) { $script:opStartTime = $null }
+    elseif ($null -eq $script:opStartTime) { $script:opStartTime = Get-Date }
     $statusText.Text = $Msg
-    $w = if ($trackBar.ActualWidth -gt 0) { $trackBar.ActualWidth } else { 480 }
+    $progressMeta.Text = Format-Eta $Pct
+    $w = if ($trackBar.ActualWidth -gt 0) { $trackBar.ActualWidth } else { 520 }
     $fillBar.Width = if ($Pct -le 0) { 0 } else { [Math]::Max(8, ($w * [Math]::Min(100, $Pct)) / 100.0) }
     Pump-Ui
+}
+
+function Start-WorkLineAndWait {
+    $pyw = Join-Path $rootDir 'runtime\python\pythonw.exe'
+    $launcher = Join-Path $appDir 'launcher.pyc'
+    Set-Progress (U "Iniciando o WorkLine... aguarde a janela abrir.") 98
+    $proc = Start-Process -FilePath $pyw -ArgumentList "`"$launcher`"" -WorkingDirectory $rootDir -PassThru
+    $deadline = (Get-Date).AddSeconds(22)
+    while ((Get-Date) -lt $deadline) {
+        Pump-Ui
+        try {
+            $proc.Refresh()
+            if ($proc.HasExited) { break }
+            if ($proc.MainWindowHandle -ne [IntPtr]::Zero) {
+                Start-Sleep -Milliseconds 300
+                break
+            }
+        } catch { break }
+        Start-Sleep -Milliseconds 120
+    }
+    $win.Close()
 }
 
 function Set-Busy([bool]$Busy) {
@@ -304,14 +359,13 @@ $closeXBtn.Add_Click({ $win.Close() })
 
 $btnLaunch.Add_Click({
     $st = Get-WorkLineStatus -RootDir $rootDir
+    Set-Busy $true
+    $script:opStartTime = Get-Date
     if (-not $st.DepsOk) {
-        Set-Busy $true
         try {
             Install-WorkLineDependencies -RootDir $rootDir -OnProgress { param($m, $p) Set-Progress $m $p } -OnPump { Pump-Ui }
-            Set-Progress (U "Criando atalhos do WorkLine na pasta raiz e \u00c1rea de Trabalho...") 96
+            Set-Progress (U "Criando atalhos do WorkLine na pasta raiz e \u00c1rea de Trabalho...") 95
             New-WorkLineShortcuts -RootDir $rootDir
-            Set-Progress (U "Instala\u00e7\u00e3o conclu\u00edda! Abrindo WorkLine...") 100
-            Start-Sleep -Milliseconds 350
         } catch {
             Set-Progress (U "Falha na instala\u00e7\u00e3o.") 0
             [System.Windows.MessageBox]::Show(
@@ -325,10 +379,7 @@ $btnLaunch.Add_Click({
     } else {
         New-WorkLineShortcuts -RootDir $rootDir
     }
-    $pyw = Join-Path $rootDir 'runtime\python\pythonw.exe'
-    $launcher = Join-Path $appDir 'launcher.pyc'
-    Start-Process -FilePath $pyw -ArgumentList "`"$launcher`"" -WorkingDirectory $rootDir
-    $win.Close()
+    Start-WorkLineAndWait
 })
 
 $btnRepairDeps.Add_Click({
@@ -390,6 +441,7 @@ $btnCheckUpdate.Add_Click({
 })
 
 $btnUpdateZip.Add_Click({
+    Add-Type -AssemblyName System.Windows.Forms
     $dlg = New-Object System.Windows.Forms.OpenFileDialog
     $dlg.Title = U "Selecionar pacote de atualiza\u00e7\u00e3o do WorkLine (.zip)"
     $dlg.Filter = 'Pacote WorkLine (*.zip)|*.zip'
