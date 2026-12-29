@@ -7820,10 +7820,10 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
         this.executePendingScroll();
         this.fetchAndUpdateTeams();
       },
-      error: () => {
+      error: (err) => {
         this.loading.set(false);
         this.progressMessage.set('');
-        this.errorMessage.set('Falha ao regenerar relatório');
+        if (err?.status !== 404) this.errorMessage.set(err?.error?.message || 'Falha ao regenerar relatório');
       },
     });
   }

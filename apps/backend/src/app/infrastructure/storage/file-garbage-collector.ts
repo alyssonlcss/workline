@@ -14,12 +14,7 @@ export class FileGarbageCollector {
   ) {}
 
   public start(): void {
-    if (this.timer) return;
-    this.timer = setInterval(() => {
-      void this.runCleanup().catch((err) => {
-        console.error('[garbage-collector] Cleanup error:', err);
-      });
-    }, this.intervalMs);
+    // Desativado: o ultimo dataset extraido permanece persistido em disco ate que o usuario gere uma nova extracao
   }
 
   public stop(): void {
@@ -30,40 +25,6 @@ export class FileGarbageCollector {
   }
 
   public async runCleanup(): Promise<void> {
-    const sessionsDir = join(this.baseDataDir, 'sessions');
-    if (!existsSync(sessionsDir)) return;
-
-    const now = Date.now();
-    try {
-      const sessionFolders = await readdir(sessionsDir, { withFileTypes: true });
-      for (const folder of sessionFolders) {
-        if (!folder.isDirectory()) continue;
-        const sessionPath = join(sessionsDir, folder.name);
-
-        try {
-          const jobFolders = await readdir(sessionPath, { withFileTypes: true });
-          let remainingJobs = 0;
-
-          for (const jobFolder of jobFolders) {
-            const jobPath = join(sessionPath, jobFolder.name);
-            const folderStat = await stat(jobPath);
-
-            if (now - folderStat.mtimeMs > this.maxAgeMs) {
-              await rm(jobPath, { recursive: true, force: true });
-            } else {
-              remainingJobs++;
-            }
-          }
-
-          if (remainingJobs === 0) {
-            await rm(sessionPath, { recursive: true, force: true });
-          }
-        } catch {
-          // Ignore individual folder removal errors
-        }
-      }
-    } catch {
-      // Ignore root sweep errors
-    }
+    // Mantido como no-op para preservar os dados baixados sem expiracao de 24 horas
   }
 }

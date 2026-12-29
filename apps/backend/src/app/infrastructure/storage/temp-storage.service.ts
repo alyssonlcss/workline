@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 // Software proprietário e confidencial. Uso não autorizado é proibido.
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { resolveDefaultDataDir } from '../config/env.js';
@@ -18,7 +18,6 @@ export class TempStorageService {
 
   private async findLatestJobInDir(sessionDir: string): Promise<{ dir: string; mtimeMs: number } | undefined> {
     if (!existsSync(sessionDir)) return undefined;
-    const { readdir, stat } = await import('node:fs/promises');
     const entries = await readdir(sessionDir, { withFileTypes: true });
     let best: { dir: string; mtimeMs: number } | undefined;
     for (const entry of entries) {
@@ -26,7 +25,7 @@ export class TempStorageService {
       const full = join(sessionDir, entry.name);
       try {
         const files = await readdir(full);
-        if (files.length === 0) continue;
+        if (!files.some((f) => f.toLowerCase().endsWith('.csv'))) continue;
         const info = await stat(full);
         if (!best || info.mtimeMs > best.mtimeMs) {
           best = { dir: full, mtimeMs: info.mtimeMs };
@@ -39,14 +38,11 @@ export class TempStorageService {
   }
 
   public async getActiveJobDirectory(sessionId: string): Promise<string | undefined> {
-    // 1. Tenta o job mais recente da sessao atual
     const own = await this.findLatestJobInDir(this.getSessionDirectory(sessionId));
     if (own) return own.dir;
 
-    // 2. Fallback: se a sessao mudou (ex.: app fechado/reaberto), recupera o ultimo dataset extraido em disco
     const sessionsRoot = join(this.baseDataDir, 'sessions');
     if (!existsSync(sessionsRoot)) return undefined;
-    const { readdir } = await import('node:fs/promises');
     const sessionDirs = await readdir(sessionsRoot, { withFileTypes: true });
     let latest: { dir: string; mtimeMs: number } | undefined;
     for (const sd of sessionDirs) {
