@@ -224,10 +224,26 @@ def build_activation_html(initial_error: str = "", logo_uri: str = "", machine_m
 </html>"""
 
 
+def _is_port_in_use(port: int) -> bool:
+    for family, host in ((socket.AF_INET, "127.0.0.1"), (socket.AF_INET6, "::1")):
+        try:
+            with socket.socket(family, socket.SOCK_STREAM) as probe:
+                probe.settimeout(0.15)
+                if probe.connect_ex((host, port)) == 0:
+                    return True
+        except OSError:
+            continue
+    return False
+
+
 def find_free_port(preferred: int) -> int:
     for port in [preferred] + list(range(preferred + 1, preferred + 40)):
+        if _is_port_in_use(port):
+            continue
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             try:
+                if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+                    s.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
                 s.bind(("127.0.0.1", port))
                 return port
             except OSError:
