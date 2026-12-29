@@ -1,4 +1,4 @@
-﻿# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
+# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 # Software proprietário e confidencial. Uso não autorizado é proibido.
 #
 # Empacota o WorkLine em um App Desktop 100% Portável para Windows:

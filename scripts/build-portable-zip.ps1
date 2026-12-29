@@ -1,4 +1,4 @@
-﻿# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
+# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 # Software proprietário e confidencial. Uso não autorizado é proibido.
 #
 # Gera 1 ÚNICO ARQUIVO ZIP portável, protegido e amigável a EDR corporativo:
