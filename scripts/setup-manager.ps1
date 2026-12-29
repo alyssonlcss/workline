@@ -108,12 +108,7 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
           <Image x:Name="LogoImg" Width="38" Height="38" Stretch="Uniform"/>
         </Border>
         <StackPanel Grid.Column="1" VerticalAlignment="Center">
-          <StackPanel Orientation="Horizontal">
-            <TextBlock Text="WorkLine Setup" FontFamily="Segoe UI" FontSize="19" FontWeight="Bold" Foreground="#F8FAFC"/>
-            <Border CornerRadius="99" Background="#1E3A8A" BorderBrush="#3B82F6" BorderThickness="1" Padding="8,2" Margin="10,2,0,2" VerticalAlignment="Center">
-              <TextBlock x:Name="VerBadge" Text="v2.2.1" FontFamily="Segoe UI" FontSize="11" FontWeight="Bold" Foreground="#DBEAFE"/>
-            </Border>
-          </StackPanel>
+          <TextBlock x:Name="TitleText" Text="WorkLine Setup v2.2.1" FontFamily="Segoe UI" FontSize="19" FontWeight="Bold" Foreground="#F8FAFC"/>
           <TextBlock x:Name="DepsSummary" Text="Verificando estado do ambiente..." FontFamily="Segoe UI" FontSize="11.5" Foreground="#94A3B8" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
         </StackPanel>
         <Button x:Name="CloseXBtn" Grid.Column="2" Content="&#215;" Width="30" Height="30" VerticalAlignment="Top" Background="Transparent" Foreground="#94A3B8" BorderThickness="0" FontSize="18" FontWeight="Bold" Cursor="Hand"/>
@@ -228,7 +223,7 @@ $win.Add_MouseLeftButtonDown({ try { $win.DragMove() } catch {} })
 
 $logoImg        = $win.FindName('LogoImg')
 $logoWrap       = $win.FindName('LogoWrap')
-$verBadge       = $win.FindName('VerBadge')
+$titleText      = $win.FindName('TitleText')
 $depsSummary    = $win.FindName('DepsSummary')
 $txtUpdateSub   = $win.FindName('TxtUpdateSub')
 $txtRollbackSub = $win.FindName('TxtRollbackSub')
@@ -359,7 +354,8 @@ function Set-Busy([bool]$Busy) {
 
 function Refresh-State {
     $st = Get-WorkLineStatus -RootDir $rootDir
-    $verBadge.Text = "v$($st.Version)"
+    $titleText.Text = "WorkLine Setup v$($st.Version)"
+    $win.Title = "WorkLine Setup v$($st.Version)"
     if ($st.IsFirstSetup) {
         $firstPanel.Visibility = 'Visible'
         $maintPanel.Visibility = 'Collapsed'
