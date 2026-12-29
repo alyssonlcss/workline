@@ -21,6 +21,7 @@ dist-portable/
 .portable-cache/
 node_modules/
 .angular/
+*.tsbuildinfo
 
 # Output directory
 /result/
