@@ -5,6 +5,11 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ## [Unreleased]
 
+## [2.2.6] - 2026-12-29
+
+### Corrigido
+- desativa cache do index.html e adiciona cache-buster por versao no WebView2
+
 ## [2.2.5] - 2026-12-29
 
 ### Adicionado
