@@ -3,6 +3,20 @@
 Todos os recursos notáveis, correções e melhorias neste projeto serão documentados neste arquivo.
 O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.0/).
 
+## [Unreleased]
+
+### Adicionado
+- **Exportação em HTML Interativo (Responsivo):** Toggle persistido (`PDF ↔ HTML`) no modal *Exportar Relatório* gerando relatórios autossuficientes com tooltips, expansão de OSs, dias sem desvios recolhidos, navegação inteligente (TOC) adaptada a smartphones e **filtro/exportação individual por equipe** para supervisores (com remoção física dos dados das demais equipes, Painel Gerencial Individual e mini-modal de compartilhamento com `.eml` anexado e arrastar-e-soltar).
+- **WorkLine Native Share (Windows WinRT):** Ponte nativa via `DataTransferManager` (`POST /api/reports/native-share`) permitindo anexar relatórios `.html` e `.pdf` diretamente no Windows Share (WhatsApp Desktop, Teams e Outlook) sem bloqueios do navegador.
+- **Assistente `Setup-WorkLine` (WPF HiDPI):** Instalador e gerenciador gráfico único (`Setup-WorkLine.bat`) sem tela preta, com detecção automática de contexto (*Primeira Instalação* vs *Modo Manutenção*), instalação sob demanda de dependências (`Node.js`, `Python`, `pywebview`, `pyvalhalla`, `bytenode`, `puppeteer`), verificação de novas releases online ou via `.zip`, backup automático com **Rollback**, criação de atalhos (`WorkLine.lnk` na raiz, Área de Trabalho e Menu Iniciar) e desinstalação limpa.
+- **Licenciamento RSA-2048 vinculado ao MAC:** Exibição automática do MAC na tela de ativação com botão *Copiar*, parâmetro `-Mac` em `scripts/generate-license.ps1` e validação multi-adaptador em `license_guard.py`, mantendo a licença ativa entre atualizações da mesma versão major (`WKLN-V2`).
+- **Automação de Releases e Proteção Anti-Vazamento:** Scripts `scripts/build-update-zip.ps1`, `scripts/publish-release.ps1` (`npm run release`) e workflow `.github/workflows/release-update.yml` com auditoria automática bloqueando `.env`, credenciais, dados operacionais e código-fonte nos pacotes de atualização, além de licença proprietária explícita em `LICENSE`.
+- **Novas Regras Analíticas (Ecossistema Completo):** Red Flag **`Intervalo no fim`** (substituindo divergência de retorno), desvio automático do **Despacho (COI)** quando a média diária de tempo *Sem OS* ultrapassa **40 min/dia** (1 dia ou mais), e timelines dedicadas em **TME IMP**, **1º Login** e **Retorno à Base**.
+
+### Alterado
+- **Design System Unificado (Web, PDF e HTML):** Padronização de indicadores positivos em **azul**, substituição de emojis de interface por ícones SVG, **Timeline Slim Conectada** com gradientes proporcionais à severidade, **Painel Gerencial Operacional** com barras proporcionais ao resultado real do KPI (escala natural `0 → max`), Ranking com cabeçalho fixo (*sticky*) e gradiente contínuo baseado na meta oficial de **85 pts**.
+- **Mensagem de Resumo de Envio:** Formatação com respiro entre equipes/bases, bolinhas de status alinhadas à meta oficial de **85 pts** (`🔵/🟡/🟠/🔴`) e destaque visual explícito para itens de responsabilidade do **Despacho (COI)**.
+
 ## [2.2.1] - 2026-08-14
 
 ### Corrigido

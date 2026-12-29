@@ -2,13 +2,14 @@
 
 WorkLine é uma aplicação Full-Stack desenvolvida para extração automatizada, processamento analítico e geração de relatórios de produtividade.
 
-O sistema utiliza automação de navegação (RPA) para baixar bases de dados operacionais de maneira autônoma via Puppeteer, processa esses dados em um backend robusto construído com Node.js + Fastify, e exibe as métricas de desempenho através de um dashboard interativo moderno desenvolvido em Angular. A partir do dashboard, é possível visualizar o desempenho operacional das equipes, verificar o status dos alertas e gerar/exportar relatórios analíticos em PDF de maneira dinâmica e segmentada.
+O sistema utiliza automação de navegação (RPA) para baixar bases de dados operacionais de maneira autônoma via Puppeteer, processa esses dados em um backend robusto construído com Node.js + Fastify, e exibe as métricas de desempenho através de um dashboard interativo moderno desenvolvido em Angular. A partir do dashboard, é possível visualizar o desempenho operacional e analítico das equipes, acompanhar o Painel Gerencial, exportar relatórios em **PDF** ou **HTML Interativo** (responsivo para smartphones e com filtro/exportação individual por equipe) e compartilhá-los diretamente pelo Windows Share nativo.
 
 ## 🚀 Tecnologias
 
-- **Frontend**: Angular (Standalone Components), RxJS, Signals, PDFMake (para renderização de PDFs nativa no lado do cliente).
-- **Backend**: Node.js, Fastify, TypeScript, Zod, Puppeteer (para RPA web).
-- **Arquitetura**: Hexagonal Architecture no backend (focada na separação de domínios), arquitetura limpa de componentes e separação por "features" no Frontend.
+- **Frontend**: Angular (Standalone Components), RxJS, Signals, PDFMake (renderização de PDFs no cliente) e exportador de relatórios **HTML Interativo** autossuficiente.
+- **Backend**: Node.js, Fastify, TypeScript, Zod, Puppeteer (RPA web) e ponte **WorkLine Native Share** (WinRT `DataTransferManager` no Windows).
+- **Desktop & Setup**: Launcher nativo em Python (`pywebview` + `pyvalhalla`), assistente gráfico **`Setup-WorkLine`** em WPF (instalação sob demanda, atualização, rollback e desinstalação) e licenciamento criptográfico **RSA-2048** com vínculo opcional por endereço MAC.
+- **Arquitetura**: Hexagonal Architecture no backend (separação de domínios), componentes modulares no Frontend e proteção de distribuição via `esbuild` + bytecode V8 (`.jsc`) e Python `.pyc`.
 
 ## 📁 Estrutura do Projeto
 
@@ -77,21 +78,34 @@ npm run dev
 ```
 Inicia o backend e o frontend juntos com recarregamento automático e encerra ambos de forma limpa ao pressionar `Ctrl+C`.
 
-### Compilação da Aplicação Portável
+### Compilação da Aplicação Portável (Slim vs Completa)
 ```powershell
 npm run build
 ```
-Compila o backend (bundle + bytecode `.jsc`), o frontend Angular e o launcher desktop (`.pyc`), gerando:
-- `dist-portable\WorkLine\` — aplicativo desktop pronto para execução local;
-- `dist-portable\WorkLine-Portable.zip` — pacote único portável para distribuição (na 1ª abertura, cria automaticamente o atalho **WorkLine** na Área de Trabalho e no Menu Iniciar).
+Compila o backend (bundle + bytecode `.jsc`), o frontend Angular e o launcher desktop (`.pyc`), gerando **`dist-portable\WorkLine-Portable.zip`** no modo **Slim** (~82 MB, com `data/geo` embutido e **`Setup-WorkLine.bat`** na raiz — na 1ª abertura, o Setup baixa automaticamente `Node.js`, `Python` e dependências em janela gráfica WPF sem tela preta e cria o atalho **WorkLine** na pasta raiz, Área de Trabalho e Menu Iniciar).
+
+- **Pacote 100% offline (com runtimes embutidos):** `npm run build:full`
+- **Pacote leve de atualização (~2–3 MB, sem `.env`):** `npm run build:update`
+- **Publicar nova Release no GitHub (com auditoria anti-vazamento):**
+  ```powershell
+  npm run release -- -Version "2.2.2" -Notes "Resumo das melhorias"
+  ```
+  *(Também automatizado via GitHub Actions em `.github/workflows/release-update.yml` ao publicar tags `v*.*.*`, utilizando apenas a chave pública RSA nos Secrets.)*
 
 ### Abrir o Aplicativo Desktop Portável
 ```powershell
 npm start
 ```
 
+### Licenciamento RSA-2048 (com vínculo opcional por MAC)
+Na primeira abertura, a tela de ativação do WorkLine exibe o **Código desta máquina (MAC)** com botão **Copiar**. Para emitir uma chave vinculada à máquina do usuário:
+```powershell
+powershell -ExecutionPolicy Bypass -File ./scripts/generate-license.ps1 -User "NomeUsuario" -Days 30 -Mac "AA:BB:CC:DD:EE:FF"
+```
+*(Omitindo `-Mac`, gera uma chave sem trava de máquina; `-Days 0` gera chave sem expiração.)*
+
 ### Utilitários
-- **Reconstruir tiles rodoviários offline (somente Ceará):** `npm run routing:rebuild-ceara`
+- **Reconstruir tiles rodoviários offline:** `npm run routing:rebuild-ceara`
 - **Gerar chave de licença RSA-2048:** `npm run license:create`
 
 ---
@@ -133,9 +147,16 @@ SPOTFIRE_DOWNLOAD_TABLES=Tab_Completa-Deslocamentos
 
 # Nome do Arquivo de Relatório Gerado (Opcional, Padrão: workline-report.json)
 REPORT_OUTPUT_FILE_NAME=workline-report.json
+
+# URL de verificação de atualizações do WorkLine Setup (Opcional — GitHub Releases API ou latest.json)
+WORKLINE_UPDATE_URL=https://api.github.com/repos/<owner>/<repo>/releases/latest
 ```
 
 > **Aviso de Segurança**: Por padrão, o arquivo `.env` está incluso no `.gitignore` para prevenir o vazamento acidental de senhas e URLs corporativas em repositórios públicos. Nunca o versione!
+
+## 📄 Licença
+
+Software proprietário — **Todos os Direitos Reservados**. Consulte o arquivo [LICENSE](LICENSE) para os termos completos de uso e restrições.
 
 ### Configuração de Polos e Bases
 A estrutura hierárquica de **polos** e **bases operacionais** que aparecem nos menus e no exportador é construída de maneira dinâmica e pode ser integralmente customizada através do arquivo de metadados localizado em `apps/backend/polos.json`. 
