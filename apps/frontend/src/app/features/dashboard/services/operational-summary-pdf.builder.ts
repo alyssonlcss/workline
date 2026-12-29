@@ -101,19 +101,56 @@ function buildKpiSummaryCard(card: OperationalSummaryKpiCard, cardW: number): an
   );
 }
 
+export interface OperationalPdfHeaderMeta {
+  title: string;
+  subtitle?: string;
+  generatedAt: string;
+  dateRangeLabel?: string;
+}
+
 /**
- * Monta o Resumo Executivo Operacional no PDF em paridade direta com a Web:
- * faixa superior com indicadores macro + grid 3x3 de cartões por KPI com barra bipartida Azul × Vermelho.
+ * Monta o Resumo Executivo Operacional no PDF em paridade direta com a Web e HTML:
+ * cabeçalho WorkLine integrado ao Painel Gerencial + indicadores macro + grid 3x3 de KPIs.
  */
 export function buildOperationalSummaryPdfBlocks(
   report: GeneratedReport,
   visibleKpis: ReportKpiInsight[],
+  headerMeta?: OperationalPdfHeaderMeta,
 ): any[] {
   const v = buildOperationalSummaryView(report, visibleKpis);
   if (!v) return [];
 
   const blocks: any[] = [];
   const hitAdh = v.scoreAdherencePct >= 50;
+
+  if (headerMeta) {
+    const typePill = buildPdfPillSvg('Relatorio Operacional', '#1d4ed8', '#dbeafe', '#93c5fd', 6.4, 7, 13);
+    const metaParts = [
+      `Gerado em ${headerMeta.generatedAt}`,
+      headerMeta.dateRangeLabel ? `Periodo: ${headerMeta.dateRangeLabel}` : '',
+      'Alysson Pinheiro — Analista de Dados',
+    ].filter(Boolean).join('   ·   ');
+    const heroBox = buildRoundedBox(
+      [
+        {
+          columns: [
+            { text: 'WorkLine', fontSize: 18, bold: true, color: '#0f172a', width: 'auto', margin: [0, 0, 8, 0] },
+            { svg: typePill.svg, width: typePill.width, height: typePill.height, margin: [0, 4, 0, 0] },
+            { text: `${headerMeta.title}${headerMeta.subtitle ? ' · ' + headerMeta.subtitle : ''}`, fontSize: 8.5, bold: true, color: '#334155', alignment: 'right' as const, width: '*', margin: [6, 5, 0, 0] },
+          ],
+          margin: [0, 0, 0, 4],
+        },
+        { text: metaParts, fontSize: 7, color: '#64748b' },
+      ],
+      535,
+      '#f8fbff',
+      '#bfdbfe',
+      8,
+      '#2563eb',
+      true,
+    );
+    blocks.push({ ...heroBox, margin: [0, 0, 0, 10] });
+  }
 
   blocks.push({
     columns: [

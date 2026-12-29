@@ -440,24 +440,20 @@ export class DashboardPdfService {
     const th = (text: string): any => ({ text, bold: true, fontSize: 7, color: GRAY, fillColor: BG, alignment: 'center' as const, margin: [2, 3, 2, 3] });
     const td = (text: string, opts: any = {}): any => ({ text, fontSize: 7.5, margin: [2, 3, 2, 3], ...opts });
 
-    // Cover
-    const cover: any[] = [
-      { text: 'WorkLine', fontSize: 32, bold: true, color: DARK, characterSpacing: 1, margin: [0, 0, 0, 4] },
-      { text: `Relatório Operacional de Campo | ${title}`, fontSize: 16, bold: true, color: GRAY, margin: [0, 0, 0, 6] },
-      subtitle ? { text: subtitle, fontSize: 12, color: GRAY, margin: [0, 0, 0, 6] } : null,
-      { text: `Gerado em ${today}`, fontSize: 9, color: MUTED, margin: [0, 0, 0, 2] },
-      dateRangeLabel ? { text: `Período de referência: ${dateRangeLabel}`, fontSize: 9, color: MUTED, margin: [0, 0, 0, 4] } : null,
-      { text: 'Autor: Alysson Pinheiro – Analista de Dados', fontSize: 9, color: MUTED, italics: true, margin: [0, 0, 0, 28] },
-    ];
-
-    const content: any[] = [...cover.filter(Boolean)];
-
-    // Executive summary
+    // Cover & Executive Summary (unificados quando o Painel Gerencial está visível — paridade Web/HTML/PDF)
     const opOpts = helpers.operationalDisplayOptions;
     const osMode: OperationalOsExpansionMode = opOpts?.osExpansionMode ?? 'default';
+    const content: any[] = [];
     if (es && opOpts?.showExecutiveSummary !== false) {
       const visibleOpKpis = report.kpis.filter((k) => isOperationalKpiVisible(k.kpi, opOpts));
-      content.push(...buildOperationalSummaryPdfBlocks(report, visibleOpKpis));
+      content.push(...buildOperationalSummaryPdfBlocks(report, visibleOpKpis, { title, subtitle, generatedAt: today, dateRangeLabel }));
+    } else {
+      content.push(
+        { text: 'WorkLine', fontSize: 28, bold: true, color: DARK, characterSpacing: 1, margin: [0, 0, 0, 4] },
+        { text: `Relatório Operacional de Campo | ${title}`, fontSize: 14, bold: true, color: GRAY, margin: [0, 0, 0, 4] },
+        ...(subtitle ? [{ text: subtitle, fontSize: 11, color: GRAY, margin: [0, 0, 0, 4] }] : []),
+        { text: `Gerado em ${today}${dateRangeLabel ? '  ·  Período: ' + dateRangeLabel : ''}  ·  Autor: Alysson Pinheiro – Analista de Dados`, fontSize: 8.5, color: MUTED, margin: [0, 0, 0, 18] },
+      );
     }
 
     // KPI sections

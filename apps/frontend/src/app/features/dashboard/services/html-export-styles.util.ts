@@ -12,15 +12,24 @@ export const HTML_EXPORT_CSS = `
     color: #0f172a; line-height: 1.45; font-variant-numeric: tabular-nums;
   }
   .wl-page { max-width: 1120px; margin: 0 auto; display: grid; gap: 18px; }
+  .wl-unified-card {
+    border-radius: 16px; background: #ffffff; border: 1px solid #e2e8f0;
+    box-shadow: 0 4px 20px rgba(15, 23, 42, 0.055); overflow: hidden;
+  }
   .wl-hero {
-    padding: 18px 22px; border-radius: 14px; background: #ffffff;
-    border: 1px solid #e2e8f0; border-left: 4px solid #1e40af;
-    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    padding: 18px 22px; border-radius: 14px; background: linear-gradient(135deg, #ffffff 0%, #f8fbff 55%, #eff6ff 100%);
+    border: 1px solid #e2e8f0; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
   }
-  .wl-hero-title { margin: 0; font-size: 1.25rem; font-weight: 800; color: #0f172a; }
-  .wl-hero-sub { font-size: 0.78rem; color: #475569; font-weight: 600; margin-top: 2px; }
-  .wl-hero-badge { font-size: 0.7rem; font-weight: 800; color: #1e40af; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 999px; padding: 3px 11px; }
+  .wl-unified-card > .wl-hero { border: none; border-radius: 0; box-shadow: none; border-bottom: 1px solid #e2e8f0; }
+  .wl-unified-card > .wl-hero:only-child { border-bottom: none; }
+  .wl-unified-card > #rpt-exec-summary, .wl-unified-card > #rpt-exec-summary-team { border: none; border-radius: 0; box-shadow: none; background: transparent; padding: 16px 22px 20px; }
+  .wl-hero-brand { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+  .wl-hero-title { margin: 0; font-size: 1.38rem; font-weight: 800; letter-spacing: -0.025em; color: #0f172a; line-height: 1.1; }
+  .wl-hero-sub { font-size: 0.76rem; color: #64748b; font-weight: 500; margin-top: 5px; }
+  .wl-hero-sub strong { color: #334155; font-weight: 700; }
+  .wl-hero-badge { font-size: 0.7rem; font-weight: 700; color: #1d4ed8; background: #dbeafe; border-radius: 999px; padding: 3px 10px; }
+  .wl-hero-tag { font-size: 0.7rem; font-weight: 700; color: #334155; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 999px; padding: 4px 11px; }
   .sup-bar { background: #fff; border: 1px solid #bfdbfe; border-left: 4px solid #2563eb; border-radius: 12px; padding: 11px 15px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; box-shadow: 0 2px 10px rgba(37,99,235,0.06); }
   .sup-bar-info { display: flex; flex-direction: column; gap: 2px; }
   .sup-bar-info strong { font-size: 0.84rem; color: #1e3a8a; }

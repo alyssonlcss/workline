@@ -472,10 +472,13 @@ export class DashboardHtmlExportService {
       ...(opOpts?.showActionPlan !== false && report.specialAnalysis?.actionPlan?.length ? [`<a href="#rpt-action-plan" class="aux"><span class="toc-dot"></span><span class="toc-tip">Plano de Ação</span></a>`] : []),
     ].join('');
 
+    const heroHtml = `<header class="wl-hero"><div><div class="wl-hero-brand"><h1 class="wl-hero-title">WorkLine</h1><span class="wl-hero-badge">Relatório Operacional</span></div><div class="wl-hero-sub">${esc(title)}${subtitle ? ` · ${esc(subtitle)}` : ''}${dateRangeLabel ? ` · Período: <strong>${esc(dateRangeLabel)}</strong>` : ''}</div></div><span class="wl-hero-tag">Relatório Interativo</span></header>`;
+    const summaryHtml = opOpts?.showExecutiveSummary !== false ? this.renderExecutiveSummary(report, visibleKpis) : '';
+    const unifiedTopHtml = `<div class="wl-unified-card">${heroHtml}${summaryHtml}</div>`;
+
     const body = [
-      `<header class="wl-hero"><div><h1 class="wl-hero-title">${esc(title)}</h1><div class="wl-hero-sub">${esc(subtitle)}${dateRangeLabel ? ` · ${esc(dateRangeLabel)}` : ''}</div></div><span class="wl-hero-badge">WorkLine · Relatório Interativo</span></header>`,
+      unifiedTopHtml,
       this.renderSupervisorExportBar(allTeams),
-      opOpts?.showExecutiveSummary !== false ? this.renderExecutiveSummary(report, visibleKpis) : '',
       ...visibleKpis.map((k, i) => this.renderKpiSection(k, i, report, helpers)),
       opOpts?.showScorecard !== false ? this.renderScorecard(report) : '',
       this.renderDeviations(report),
