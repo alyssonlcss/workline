@@ -4,13 +4,20 @@ export { HTML_EXPORT_SCRIPT } from './html-export-script.util';
 
 export const HTML_EXPORT_CSS = `
   *, *::before, *::after { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
+  :root { color-scheme: light; }
+  html { scroll-behavior: smooth; scrollbar-width: none; -ms-overflow-style: none; }
   body {
     margin: 0; padding: 20px 52px 60px 28px;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
     background: linear-gradient(180deg, #f5f4f0 0%, #efede8 100%);
     color: #0f172a; line-height: 1.45; font-variant-numeric: tabular-nums;
+    scrollbar-width: none; -ms-overflow-style: none;
   }
+  html::-webkit-scrollbar, body::-webkit-scrollbar { display: none; width: 0; height: 0; }
+  *::-webkit-scrollbar { width: 6px; height: 6px; }
+  *::-webkit-scrollbar-track { background: transparent; }
+  *::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.32); border-radius: 999px; }
+  *::-webkit-scrollbar-thumb:hover { background: rgba(37, 99, 235, 0.52); }
   .wl-page { max-width: 1120px; margin: 0 auto; display: grid; gap: 18px; }
   .wl-unified-card {
     border-radius: 16px; background: #ffffff; border: 1px solid #e2e8f0;
