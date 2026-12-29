@@ -5,6 +5,12 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ## [Unreleased]
 
+## [2.2.12] - 2026-12-29
+
+### Adicionado
+- add build scripts for portable zip packaging
+- add desktop launcher, dashboard component, and portable build scripts
+
 ## [2.2.11] - 2026-12-29
 
 ### Corrigido
