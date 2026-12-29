@@ -252,7 +252,8 @@ function Install-WorkLineDependencies {
     param(
         [string]$RootDir,
         [scriptblock]$OnProgress = $null,
-        [scriptblock]$OnPump = $null
+        [scriptblock]$OnPump = $null,
+        [scriptblock]$OnStep = $null
     )
     $appDir       = Join-Path $RootDir 'app'
     $nodeDir      = Join-Path $RootDir 'runtime\node'
@@ -275,6 +276,14 @@ function Install-WorkLineDependencies {
     $needValhalla    = -not (Test-Path (Join-Path $sitePkg 'valhalla'))
     $needWebview     = -not (Test-Path (Join-Path $sitePkg 'webview'))
 
+    if ($OnStep) {
+        if (-not $needNode)        { & $OnStep 'node' 'done' }
+        if (-not $needBackendDeps) { & $OnStep 'backend' 'done' }
+        if (-not $needPython)      { & $OnStep 'python' 'done' }
+        if (-not $needValhalla)    { & $OnStep 'valhalla' 'done' }
+        if (-not $needWebview)     { & $OnStep 'webview' 'done' }
+    }
+
     if (-not ($needNode -or $needBackendDeps -or $needPython -or $needValhalla -or $needWebview)) {
         if ($OnProgress) { & $OnProgress (U "Todas as depend\u00eancias j\u00e1 est\u00e3o instaladas!") 100 }
         return
@@ -283,6 +292,7 @@ function Install-WorkLineDependencies {
     New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
     try {
         if ($needNode -or $needBackendDeps) {
+            if ($OnStep -and $needNode) { & $OnStep 'node' 'active' }
             if ($OnProgress) { & $OnProgress (U "Baixando Node.js v$nodeVersion oficial...") 5.0 28.0 }
             $nodeZip = Join-Path $tmpDir "node-v$nodeVersion-win-x64.zip"
             Download-RemoteFile -Url "https://nodejs.org/dist/v$nodeVersion/node-v$nodeVersion-win-x64.zip" -Dest $nodeZip -OnDownloadProgress {
@@ -301,9 +311,11 @@ function Install-WorkLineDependencies {
             if ($needNode) {
                 New-Item -ItemType Directory -Force -Path $nodeDir | Out-Null
                 Copy-Item -Path (Join-Path $nodeInner.FullName 'node.exe') -Destination $nodeExe -Force
+                if ($OnStep) { & $OnStep 'node' 'done' }
             }
 
             if ($needBackendDeps) {
+                if ($OnStep) { & $OnStep 'backend' 'active' }
                 if ($OnProgress) { & $OnProgress (U "Instalando depend\u00eancias do Backend (bytenode/puppeteer)...") 38.0 54.0 }
                 $npmCmd = Join-Path $nodeInner.FullName 'npm.cmd'
                 $r = Run-HiddenProcess -Exe 'cmd.exe' -ArgList @('/c', $npmCmd, 'install', '--omit=dev', '--no-audit', '--no-fund', '--loglevel=error') -WorkDir $backendDir -ExtraEnv @{
@@ -311,10 +323,12 @@ function Install-WorkLineDependencies {
                     PUPPETEER_SKIP_DOWNLOAD = 'true'
                 } -OnPump $OnPump
                 if ($r.Code -ne 0) { throw "Falha ao instalar dependencias do Backend: $($r.Err)" }
+                if ($OnStep) { & $OnStep 'backend' 'done' }
             }
         }
 
         if ($needPython) {
+            if ($OnStep) { & $OnStep 'python' 'active' }
             if ($OnProgress) { & $OnProgress (U "Baixando Python $pythonVersion oficial...") 54.0 66.0 }
             $pyZip = Join-Path $tmpDir "python-$pythonVersion-embed-amd64.zip"
             Download-RemoteFile -Url "https://www.python.org/ftp/python/$pythonVersion/python-$pythonVersion-embed-amd64.zip" -Dest $pyZip -OnDownloadProgress {
@@ -338,6 +352,7 @@ function Install-WorkLineDependencies {
 
         if ($needPython -or $needValhalla -or $needWebview) {
             if (-not (Test-Path (Join-Path $sitePkg 'pip'))) {
+                if ($OnStep) { & $OnStep 'python' 'active' }
                 if ($OnProgress) { & $OnProgress (U "Configurando gerenciador pip...") 72.0 80.0 }
                 $getPip = Join-Path $tmpDir 'get-pip.py'
                 Download-RemoteFile -Url 'https://bootstrap.pypa.io/get-pip.py' -Dest $getPip -OnDownloadProgress {
@@ -348,15 +363,20 @@ function Install-WorkLineDependencies {
                 if ($r.Code -ne 0) { throw "Falha ao instalar pip: $($r.Err)" }
                 $null = Run-HiddenProcess -Exe $pyExe -ArgList @('-m', 'pip', 'install', '--quiet', '--no-warn-script-location', 'setuptools', 'wheel') -OnPump $OnPump
             }
+            if ($OnStep) { & $OnStep 'python' 'done' }
             if ($needValhalla) {
+                if ($OnStep) { & $OnStep 'valhalla' 'active' }
                 if ($OnProgress) { & $OnProgress (U "Instalando motor de rotas offline (pyvalhalla)...") 80.0 89.0 }
                 $r = Run-HiddenProcess -Exe $pyExe -ArgList @('-m', 'pip', 'install', '--quiet', '--no-warn-script-location', '--only-binary=:all:', 'pyvalhalla') -OnPump $OnPump
                 if ($r.Code -ne 0) { throw "Falha ao instalar pyvalhalla: $($r.Err)" }
+                if ($OnStep) { & $OnStep 'valhalla' 'done' }
             }
             if ($needWebview) {
+                if ($OnStep) { & $OnStep 'webview' 'active' }
                 if ($OnProgress) { & $OnProgress (U "Instalando interface desktop nativa (pywebview)...") 89.0 95.0 }
                 $r = Run-HiddenProcess -Exe $pyExe -ArgList @('-m', 'pip', 'install', '--quiet', '--no-warn-script-location', '--prefer-binary', 'pywebview') -OnPump $OnPump
                 if ($r.Code -ne 0) { throw "Falha ao instalar pywebview: $($r.Err)" }
+                if ($OnStep) { & $OnStep 'webview' 'done' }
             }
         }
     } finally {

@@ -79,31 +79,15 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 
   <Border Margin="14" CornerRadius="16" BorderBrush="#334155" BorderThickness="1">
     <Border.Background>
-      <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
-        <GradientStop Color="#0F172A" Offset="0.0"/>
-        <GradientStop Color="#16233B" Offset="0.55"/>
-        <GradientStop Color="#0F172A" Offset="1.0"/>
-      </LinearGradientBrush>
+      <LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#0F172A" Offset="0"/><GradientStop Color="#16233B" Offset="0.55"/><GradientStop Color="#0F172A" Offset="1"/></LinearGradientBrush>
     </Border.Background>
-    <Border.Effect>
-      <DropShadowEffect BlurRadius="22" ShadowDepth="6" Opacity="0.48" Color="#000000"/>
-    </Border.Effect>
+    <Border.Effect><DropShadowEffect BlurRadius="22" ShadowDepth="6" Opacity="0.48" Color="#000000"/></Border.Effect>
 
     <Grid Margin="24,20,24,18">
-      <Grid.RowDefinitions>
-        <RowDefinition Height="Auto"/>
-        <RowDefinition Height="*"/>
-        <RowDefinition Height="Auto"/>
-        <RowDefinition Height="Auto"/>
-      </Grid.RowDefinitions>
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
 
-      <!-- Cabecalho -->
       <Grid Grid.Row="0" Margin="0,0,0,16">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="Auto"/>
-          <ColumnDefinition Width="*"/>
-          <ColumnDefinition Width="Auto"/>
-        </Grid.ColumnDefinitions>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <Border x:Name="LogoWrap" Width="46" Height="46" CornerRadius="11" Background="#1E293B" BorderBrush="#2563EB" BorderThickness="1.2" Margin="0,0,13,0">
           <Image x:Name="LogoImg" Width="38" Height="38" Stretch="Uniform"/>
         </Border>
@@ -115,15 +99,11 @@ Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
       </Grid>
 
       <!-- Painel de Primeira Instalacao (visivel apenas quando ainda nao instalado) -->
-      <Border x:Name="FirstInstallPanel" Grid.Row="1" Visibility="Collapsed" Background="#111C33" BorderBrush="#2563EB" BorderThickness="1" CornerRadius="12" Padding="18,16">
+      <Border x:Name="FirstInstallPanel" Grid.Row="1" Visibility="Collapsed" Background="#111C33" BorderBrush="#2563EB" BorderThickness="1" CornerRadius="12" Padding="16,14">
         <StackPanel>
-          <TextBlock Text="Bem-vindo ao WorkLine!" FontFamily="Segoe UI" FontSize="16" FontWeight="Bold" Foreground="#F8FAFC" Margin="0,0,0,6"/>
-          <TextBlock Text="Detectamos que esta &#233; a primeira execu&#231;&#227;o neste computador. Clique em Instalar WorkLine abaixo para configurar tudo automaticamente:" FontFamily="Segoe UI" FontSize="12" Foreground="#CBD5E1" TextWrapping="Wrap" Margin="0,0,0,12"/>
-          <StackPanel Margin="4,0,0,0">
-            <TextBlock Text="&#8226; Baixar runtimes oficiais (Node.js v22 e Python 3.12)" FontSize="11.5" Foreground="#93C5FD" Margin="0,2"/>
-            <TextBlock Text="&#8226; Instalar interface desktop nativa e motor de rotas offline" FontSize="11.5" Foreground="#93C5FD" Margin="0,2"/>
-            <TextBlock Text="&#8226; Criar o &#237;cone WorkLine na pasta raiz, &#193;rea de Trabalho e Menu Iniciar" FontSize="11.5" Foreground="#93C5FD" Margin="0,2"/>
-          </StackPanel>
+          <TextBlock Text="Bem-vindo ao WorkLine!" FontFamily="Segoe UI" FontSize="15.5" FontWeight="Bold" Foreground="#F8FAFC" Margin="0,0,0,4"/>
+          <TextBlock Text="Detectamos a primeira execu&#231;&#227;o neste computador. Componentes configurados automaticamente:" FontFamily="Segoe UI" FontSize="11.5" Foreground="#CBD5E1" TextWrapping="Wrap" Margin="0,0,0,10"/>
+          <StackPanel x:Name="InstallChecklist"/>
         </StackPanel>
       </Border>
 
@@ -244,6 +224,60 @@ $btnClose       = $win.FindName('BtnClose')
 $closeXBtn      = $win.FindName('CloseXBtn')
 $firstPanel     = $win.FindName('FirstInstallPanel')
 $maintPanel     = $win.FindName('MaintenancePanel')
+$installList    = $win.FindName('InstallChecklist')
+$script:stepRows = @{}
+$script:stepState = @{}
+$script:spinFrames = @((U '\u25d0'), (U '\u25d3'), (U '\u25d1'), (U '\u25d2'))
+$script:spinIdx = 0
+
+function Build-InstallChecklist([object]$St) {
+    $installList.Children.Clear(); $script:stepRows.Clear(); $script:stepState.Clear()
+    $bc = New-Object System.Windows.Media.BrushConverter
+    $items = @(
+        @{ k='node';      t='Node.js v22.14 (Runtime oficial)';              d='Motor local do servidor e processamento anal\u00edtico';          m='Node.js' }
+        @{ k='backend';   t='M\u00f3dulos do Backend (bytenode e puppeteer)'; d='Execu\u00e7\u00e3o protegida e exporta\u00e7\u00e3o de PDF/HTML'; m='bytenode' }
+        @{ k='python';    t='Python 3.12 Embeddable + pip';                   d='Ambiente desktop isolado para o aplicativo nativo';               m='Python' }
+        @{ k='valhalla';  t='Motor de rotas offline (pyvalhalla)';            d='C\u00e1lculo local de deslocamentos e mapas sem internet';        m='pyvalhalla' }
+        @{ k='webview';   t='Interface desktop nativa (pywebview)';           d='Janela pr\u00f3pria do WorkLine integrada ao Windows';            m='pywebview' }
+        @{ k='shortcuts'; t='Atalhos do WorkLine';                            d='\u00cdcone na pasta raiz, \u00c1rea de Trabalho e Menu Iniciar';  m='__lnk__' }
+    )
+    foreach ($it in $items) {
+        $row = New-Object System.Windows.Controls.DockPanel; $row.Margin = [System.Windows.Thickness]::new(0,3,0,3)
+        $ico = New-Object System.Windows.Controls.TextBlock; $ico.Width = 22; $ico.FontSize = 13; $ico.FontWeight = 'Bold'; $ico.VerticalAlignment = 'Center'
+        [System.Windows.Controls.DockPanel]::SetDock($ico, 'Left')
+        $sp = New-Object System.Windows.Controls.StackPanel
+        $tbT = New-Object System.Windows.Controls.TextBlock; $tbT.Text = (U $it.t); $tbT.FontSize = 12; $tbT.FontWeight = 'SemiBold'
+        $tbD = New-Object System.Windows.Controls.TextBlock; $tbD.Text = (U $it.d); $tbD.FontSize = 10.5; $tbD.Foreground = $bc.ConvertFromString('#94A3B8')
+        [void]$sp.Children.Add($tbT); [void]$sp.Children.Add($tbD); [void]$row.Children.Add($ico); [void]$row.Children.Add($sp)
+        [void]$installList.Children.Add($row)
+        $script:stepRows[$it.k] = @{ Ico = $ico; Title = $tbT }
+        $done = if ($it.m -eq '__lnk__') { (Test-Path (Join-Path $rootDir 'WorkLine.lnk')) }
+                elseif ($it.k -eq 'backend') { (-not ($St.MissingDeps -contains 'bytenode')) -and (-not ($St.MissingDeps -contains 'puppeteer')) }
+                else { -not ($St.MissingDeps -contains $it.m) }
+        Set-InstallStep $it.k $(if ($done) { 'done' } else { 'pending' })
+    }
+}
+
+function Set-InstallStep([string]$Key, [string]$State) {
+    if (-not $script:stepRows.ContainsKey($Key)) { return }
+    $script:stepState[$Key] = $State
+    $r = $script:stepRows[$Key]; $bc = New-Object System.Windows.Media.BrushConverter
+    if ($State -eq 'done') {
+        $r.Ico.Text = U '\u2713'; $r.Ico.Foreground = $bc.ConvertFromString('#22C55E'); $r.Title.Foreground = $bc.ConvertFromString('#E2E8F0')
+    } elseif ($State -eq 'active') {
+        $r.Ico.Text = $script:spinFrames[$script:spinIdx % $script:spinFrames.Count]; $r.Ico.Foreground = $bc.ConvertFromString('#60A5FA'); $r.Title.Foreground = $bc.ConvertFromString('#FFFFFF')
+    } else {
+        $r.Ico.Text = $script:spinFrames[0]; $r.Ico.Foreground = $bc.ConvertFromString('#64748B'); $r.Title.Foreground = $bc.ConvertFromString('#CBD5E1')
+    }
+}
+
+function Advance-StepSpinners {
+    $script:spinIdx++
+    $frame = $script:spinFrames[$script:spinIdx % $script:spinFrames.Count]
+    foreach ($k in @($script:stepState.Keys)) {
+        if ($script:stepState[$k] -ne 'done') { $script:stepRows[$k].Ico.Text = $frame }
+    }
+}
 
 $logoPath = Join-Path $appDir 'assets\workline-logo.png'
 if (Test-Path $logoPath) {
@@ -310,6 +344,7 @@ function Set-Progress([string]$Msg, [double]$Pct = 0, [double]$MaxPct = 0) {
     }
     $script:lastTickTime = Get-Date
     $statusText.Text = $Msg
+    Advance-StepSpinners
     Render-Bar $script:curPct
     Pump-Ui
 }
@@ -318,6 +353,7 @@ function Tick-Progress {
     $now = Get-Date
     if (($now - $script:lastTickTime).TotalMilliseconds -ge 200) {
         $script:lastTickTime = $now
+        Advance-StepSpinners
         if ($script:stageMaxPct -gt $script:curPct) {
             $gap = $script:stageMaxPct - $script:curPct
             $step = [Math]::Max(0.14, $gap * 0.05)
@@ -366,6 +402,7 @@ function Refresh-State {
     if ($st.IsFirstSetup) {
         $firstPanel.Visibility = 'Visible'
         $maintPanel.Visibility = 'Collapsed'
+        Build-InstallChecklist $st
         $depsSummary.Text = U "Primeira instala\u00e7\u00e3o detectada \u2014 pronto para instalar."
         $btnLaunch.Content = U "Instalar WorkLine"
     } else {
@@ -398,9 +435,11 @@ $btnLaunch.Add_Click({
     $script:opStartTime = Get-Date
     if (-not $st.DepsOk) {
         try {
-            Install-WorkLineDependencies -RootDir $rootDir -OnProgress { param($m, $p, $mx) Set-Progress $m $p $mx } -OnPump { Tick-Progress }
+            Install-WorkLineDependencies -RootDir $rootDir -OnProgress { param($m, $p, $mx) Set-Progress $m $p $mx } -OnPump { Tick-Progress } -OnStep { param($k, $s) Set-InstallStep $k $s; Pump-Ui }
+            Set-InstallStep 'shortcuts' 'active'
             Set-Progress (U "Criando atalhos do WorkLine na pasta raiz e \u00c1rea de Trabalho...") 95
             New-WorkLineShortcuts -RootDir $rootDir
+            Set-InstallStep 'shortcuts' 'done'
         } catch {
             Set-Progress (U "Falha na instala\u00e7\u00e3o.") 0
             [System.Windows.MessageBox]::Show(
