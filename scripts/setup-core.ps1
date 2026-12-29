@@ -149,14 +149,103 @@ function Run-HiddenProcess {
     return @{ Code = $proc.ExitCode; Err = $errOut }
 }
 
-function Download-RemoteFile([string]$Url, [string]$Dest, [scriptblock]$OnPump = $null) {
-    if (Get-Command curl.exe -ErrorAction SilentlyContinue) {
-        $r = Run-HiddenProcess -Exe 'curl.exe' -ArgList @('-fsSL', '--retry', '3', '--ssl-no-revoke', '-o', $Dest, $Url) -OnPump $OnPump
-        if ($r.Code -eq 0 -and (Test-Path $Dest)) { return }
+function Download-RemoteFile {
+    param(
+        [string]$Url,
+        [string]$Dest,
+        [scriptblock]$OnDownloadProgress = $null,
+        [scriptblock]$OnPump = $null
+    )
+    $lastErr = $null
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        $resp = $null; $inStream = $null; $outStream = $null
+        try {
+            $req = [System.Net.HttpWebRequest]::Create($Url)
+            $req.UserAgent = 'WorkLine-Setup'
+            $req.AllowAutoRedirect = $true
+            $req.Timeout = 30000
+            $req.ReadWriteTimeout = 30000
+            $resp = $req.GetResponse()
+            $total = [double]$resp.ContentLength
+            $inStream = $resp.GetResponseStream()
+            $outStream = [System.IO.File]::Create($Dest)
+            $buf = New-Object byte[] 65536
+            $received = 0.0
+            $sw = [System.Diagnostics.Stopwatch]::StartNew()
+            $lastReport = -200L
+            while (($n = $inStream.Read($buf, 0, $buf.Length)) -gt 0) {
+                $outStream.Write($buf, 0, $n)
+                $received += $n
+                if ($sw.ElapsedMilliseconds - $lastReport -ge 100) {
+                    $lastReport = $sw.ElapsedMilliseconds
+                    if ($OnDownloadProgress) {
+                        $dlPct = if ($total -gt 0) { [Math]::Min(100.0, ($received * 100.0) / $total) } else { 0.0 }
+                        $mbTxt = if ($total -gt 0) {
+                            '{0:F1} / {1:F1} MB' -f ($received / 1048576.0), ($total / 1048576.0)
+                        } else {
+                            '{0:F1} MB' -f ($received / 1048576.0)
+                        }
+                        & $OnDownloadProgress $dlPct $mbTxt
+                    } elseif ($OnPump) {
+                        & $OnPump
+                    }
+                }
+            }
+            if ($OnDownloadProgress) {
+                $mbFinal = if ($total -gt 0) {
+                    '{0:F1} / {1:F1} MB' -f ($received / 1048576.0), ($total / 1048576.0)
+                } else {
+                    '{0:F1} MB' -f ($received / 1048576.0)
+                }
+                & $OnDownloadProgress 100.0 $mbFinal
+            }
+            return
+        } catch {
+            $lastErr = $_
+            if ($outStream) { try { $outStream.Dispose() } catch {}; $outStream = $null }
+            if (Test-Path $Dest) { Remove-Item -Force $Dest -ErrorAction SilentlyContinue }
+            if ($attempt -lt 3) { Start-Sleep -Milliseconds (600 * $attempt) }
+        } finally {
+            if ($outStream) { try { $outStream.Dispose() } catch {} }
+            if ($inStream)  { try { $inStream.Dispose() } catch {} }
+            if ($resp)      { try { $resp.Close() } catch {} }
+        }
     }
-    $wc = New-Object System.Net.WebClient
-    $wc.Headers.Add('User-Agent', 'WorkLine-Setup')
-    $wc.DownloadFile($Url, $Dest)
+    throw $lastErr
+}
+
+function Expand-ZipWithProgress {
+    param(
+        [string]$ZipPath,
+        [string]$DestDir,
+        [scriptblock]$OnExtractProgress = $null
+    )
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    New-Item -ItemType Directory -Force -Path $DestDir | Out-Null
+    $zip = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
+    try {
+        $total = [Math]::Max(1, $zip.Entries.Count)
+        $idx = 0
+        $sw = [System.Diagnostics.Stopwatch]::StartNew()
+        $lastReport = -200L
+        foreach ($entry in $zip.Entries) {
+            $idx++
+            $target = Join-Path $DestDir $entry.FullName
+            if ([string]::IsNullOrEmpty($entry.Name)) {
+                New-Item -ItemType Directory -Force -Path $target | Out-Null
+            } else {
+                $parent = Split-Path -Parent $target
+                if ($parent -and -not (Test-Path $parent)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
+                [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $target, $true)
+            }
+            if ($OnExtractProgress -and ($sw.ElapsedMilliseconds - $lastReport -ge 100 -or $idx -eq $total)) {
+                $lastReport = $sw.ElapsedMilliseconds
+                & $OnExtractProgress ([Math]::Min(100.0, ($idx * 100.0) / $total))
+            }
+        }
+    } finally {
+        $zip.Dispose()
+    }
 }
 
 function Install-WorkLineDependencies {
@@ -194,14 +283,19 @@ function Install-WorkLineDependencies {
     New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
     try {
         if ($needNode -or $needBackendDeps) {
-            if ($OnProgress) { & $OnProgress (U "Baixando Node.js v$nodeVersion oficial...") 10 26 }
+            if ($OnProgress) { & $OnProgress (U "Baixando Node.js v$nodeVersion oficial...") 5.0 28.0 }
             $nodeZip = Join-Path $tmpDir "node-v$nodeVersion-win-x64.zip"
-            Download-RemoteFile -Url "https://nodejs.org/dist/v$nodeVersion/node-v$nodeVersion-win-x64.zip" -Dest $nodeZip -OnPump $OnPump
+            Download-RemoteFile -Url "https://nodejs.org/dist/v$nodeVersion/node-v$nodeVersion-win-x64.zip" -Dest $nodeZip -OnDownloadProgress {
+                param($dlPct, $mb)
+                if ($OnProgress) { & $OnProgress (U "Baixando Node.js v$nodeVersion ($mb)...") (5.0 + $dlPct * 0.23) 28.0 }
+            }
 
-            if ($OnProgress) { & $OnProgress (U "Extraindo Node.js v$nodeVersion...") 28 38 }
+            if ($OnProgress) { & $OnProgress (U "Extraindo Node.js v$nodeVersion...") 28.0 38.0 }
             $nodeExtract = Join-Path $tmpDir 'node-extract'
-            Expand-Archive -Path $nodeZip -DestinationPath $nodeExtract -Force
-            if ($OnPump) { & $OnPump }
+            Expand-ZipWithProgress -ZipPath $nodeZip -DestDir $nodeExtract -OnExtractProgress {
+                param($exPct)
+                if ($OnProgress) { & $OnProgress (U "Extraindo Node.js v$nodeVersion...") (28.0 + $exPct * 0.10) 38.0 }
+            }
             $nodeInner = Get-ChildItem -Path $nodeExtract -Directory | Select-Object -First 1
 
             if ($needNode) {
@@ -210,7 +304,7 @@ function Install-WorkLineDependencies {
             }
 
             if ($needBackendDeps) {
-                if ($OnProgress) { & $OnProgress (U "Instalando depend\u00eancias do Backend (bytenode/puppeteer)...") 40 54 }
+                if ($OnProgress) { & $OnProgress (U "Instalando depend\u00eancias do Backend (bytenode/puppeteer)...") 38.0 54.0 }
                 $npmCmd = Join-Path $nodeInner.FullName 'npm.cmd'
                 $r = Run-HiddenProcess -Exe 'cmd.exe' -ArgList @('/c', $npmCmd, 'install', '--omit=dev', '--no-audit', '--no-fund', '--loglevel=error') -WorkDir $backendDir -ExtraEnv @{
                     PATH = "$($nodeInner.FullName);$($env:PATH)"
@@ -221,14 +315,18 @@ function Install-WorkLineDependencies {
         }
 
         if ($needPython) {
-            if ($OnProgress) { & $OnProgress (U "Baixando Python $pythonVersion oficial...") 56 66 }
+            if ($OnProgress) { & $OnProgress (U "Baixando Python $pythonVersion oficial...") 54.0 66.0 }
             $pyZip = Join-Path $tmpDir "python-$pythonVersion-embed-amd64.zip"
-            Download-RemoteFile -Url "https://www.python.org/ftp/python/$pythonVersion/python-$pythonVersion-embed-amd64.zip" -Dest $pyZip -OnPump $OnPump
+            Download-RemoteFile -Url "https://www.python.org/ftp/python/$pythonVersion/python-$pythonVersion-embed-amd64.zip" -Dest $pyZip -OnDownloadProgress {
+                param($dlPct, $mb)
+                if ($OnProgress) { & $OnProgress (U "Baixando Python $pythonVersion ($mb)...") (54.0 + $dlPct * 0.12) 66.0 }
+            }
 
-            if ($OnProgress) { & $OnProgress (U "Extraindo Python $pythonVersion...") 67 72 }
-            New-Item -ItemType Directory -Force -Path $pyDir | Out-Null
-            Expand-Archive -Path $pyZip -DestinationPath $pyDir -Force
-            if ($OnPump) { & $OnPump }
+            if ($OnProgress) { & $OnProgress (U "Extraindo Python $pythonVersion...") 66.0 72.0 }
+            Expand-ZipWithProgress -ZipPath $pyZip -DestDir $pyDir -OnExtractProgress {
+                param($exPct)
+                if ($OnProgress) { & $OnProgress (U "Extraindo Python $pythonVersion...") (66.0 + $exPct * 0.06) 72.0 }
+            }
 
             $pthFile = Get-ChildItem -Path $pyDir -Filter 'python*._pth' | Select-Object -First 1
             $pthContent = (Get-Content -Path $pthFile.FullName -Raw) -replace '#import site', 'import site'
@@ -240,20 +338,23 @@ function Install-WorkLineDependencies {
 
         if ($needPython -or $needValhalla -or $needWebview) {
             if (-not (Test-Path (Join-Path $sitePkg 'pip'))) {
-                if ($OnProgress) { & $OnProgress (U "Configurando gerenciador pip...") 73 80 }
+                if ($OnProgress) { & $OnProgress (U "Configurando gerenciador pip...") 72.0 80.0 }
                 $getPip = Join-Path $tmpDir 'get-pip.py'
-                Download-RemoteFile -Url 'https://bootstrap.pypa.io/get-pip.py' -Dest $getPip -OnPump $OnPump
+                Download-RemoteFile -Url 'https://bootstrap.pypa.io/get-pip.py' -Dest $getPip -OnDownloadProgress {
+                    param($dlPct, $mb)
+                    if ($OnProgress) { & $OnProgress (U "Baixando pip ($mb)...") (72.0 + $dlPct * 0.03) 80.0 }
+                }
                 $r = Run-HiddenProcess -Exe $pyExe -ArgList @($getPip, '--no-warn-script-location', '--quiet') -OnPump $OnPump
                 if ($r.Code -ne 0) { throw "Falha ao instalar pip: $($r.Err)" }
                 $null = Run-HiddenProcess -Exe $pyExe -ArgList @('-m', 'pip', 'install', '--quiet', '--no-warn-script-location', 'setuptools', 'wheel') -OnPump $OnPump
             }
             if ($needValhalla) {
-                if ($OnProgress) { & $OnProgress (U "Instalando motor de rotas offline (pyvalhalla)...") 81 89 }
+                if ($OnProgress) { & $OnProgress (U "Instalando motor de rotas offline (pyvalhalla)...") 80.0 89.0 }
                 $r = Run-HiddenProcess -Exe $pyExe -ArgList @('-m', 'pip', 'install', '--quiet', '--no-warn-script-location', '--only-binary=:all:', 'pyvalhalla') -OnPump $OnPump
                 if ($r.Code -ne 0) { throw "Falha ao instalar pyvalhalla: $($r.Err)" }
             }
             if ($needWebview) {
-                if ($OnProgress) { & $OnProgress (U "Instalando interface desktop nativa (pywebview)...") 90 95 }
+                if ($OnProgress) { & $OnProgress (U "Instalando interface desktop nativa (pywebview)...") 89.0 95.0 }
                 $r = Run-HiddenProcess -Exe $pyExe -ArgList @('-m', 'pip', 'install', '--quiet', '--no-warn-script-location', '--prefer-binary', 'pywebview') -OnPump $OnPump
                 if ($r.Code -ne 0) { throw "Falha ao instalar pywebview: $($r.Err)" }
             }

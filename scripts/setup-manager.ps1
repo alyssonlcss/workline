@@ -11,15 +11,15 @@ $ErrorActionPreference = 'Stop'
 $appDir  = Split-Path -Parent $MyInvocation.MyCommand.Path
 $rootDir = Split-Path -Parent $appDir
 
-$dpiDll = Join-Path $appDir 'wl-dpi.dll'
+# HiDPI Per-Monitor V2 instantaneo em memoria (Reflection.Emit — zero csc.exe, zero DLL/EXE em disco)
 try {
-    if (Test-Path $dpiDll) {
-        Add-Type -Path $dpiDll
-    } else {
-        Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class WlDpi { [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr v); [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); public static void Enable() { try { if (!SetProcessDpiAwarenessContext(new IntPtr(-4))) SetProcessDPIAware(); } catch { try { SetProcessDPIAware(); } catch {} } } }'
-    }
-    [WlDpi]::Enable()
-} catch {}
+    $ab = [AppDomain]::CurrentDomain.DefineDynamicAssembly((New-Object Reflection.AssemblyName 'WlDpiMem'), [Reflection.Emit.AssemblyBuilderAccess]::Run)
+    $tb = $ab.DefineDynamicModule('M').DefineType('U', 'Public,Abstract,Sealed')
+    [void]$tb.DefinePInvokeMethod('SetProcessDpiAwarenessContext', 'user32.dll', 'Public,Static,PinvokeImpl', 'Standard', [bool], @([IntPtr]), 'Winapi', 'Auto')
+    [void]$tb.DefinePInvokeMethod('SetProcessDPIAware', 'user32.dll', 'Public,Static,PinvokeImpl', 'Standard', [bool], @(), 'Winapi', 'Auto')
+    $u = $tb.CreateType()
+    if (-not $u::SetProcessDpiAwarenessContext([IntPtr](-4))) { $null = $u::SetProcessDPIAware() }
+} catch { try { if ($u) { $null = $u::SetProcessDPIAware() } } catch {} }
 
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
 . (Join-Path $appDir 'setup-core.ps1')
@@ -296,15 +296,15 @@ function Render-Bar([double]$Pct) {
     $fillBar.Width = if ($Pct -le 0) { 0 } else { [Math]::Max(8, ($w * [Math]::Min(100.0, $Pct)) / 100.0) }
 }
 
-function Set-Progress([string]$Msg, [int]$Pct = 0, [int]$MaxPct = 0) {
+function Set-Progress([string]$Msg, [double]$Pct = 0, [double]$MaxPct = 0) {
     if ($Pct -le 0) {
         $script:opStartTime = $null
         $script:curPct = 0.0
         $script:stageMaxPct = 0.0
     } else {
         if ($null -eq $script:opStartTime) { $script:opStartTime = Get-Date }
-        $script:curPct = [Math]::Max($script:curPct, [double]$Pct)
-        $script:stageMaxPct = if ($MaxPct -gt $Pct) { [double]$MaxPct } else { [double]$Pct }
+        $script:curPct = [Math]::Max($script:curPct, $Pct)
+        $script:stageMaxPct = if ($MaxPct -gt $Pct) { $MaxPct } else { $Pct }
     }
     $script:lastTickTime = Get-Date
     $statusText.Text = $Msg
@@ -314,12 +314,12 @@ function Set-Progress([string]$Msg, [int]$Pct = 0, [int]$MaxPct = 0) {
 
 function Tick-Progress {
     $now = Get-Date
-    if (($now - $script:lastTickTime).TotalMilliseconds -ge 350) {
+    if (($now - $script:lastTickTime).TotalMilliseconds -ge 200) {
         $script:lastTickTime = $now
         if ($script:stageMaxPct -gt $script:curPct) {
             $gap = $script:stageMaxPct - $script:curPct
-            $step = [Math]::Max(0.18, $gap * 0.06)
-            $script:curPct = [Math]::Min($script:stageMaxPct - 0.2, $script:curPct + $step)
+            $step = [Math]::Max(0.14, $gap * 0.05)
+            $script:curPct = [Math]::Min($script:stageMaxPct - 0.15, $script:curPct + $step)
             Render-Bar $script:curPct
         } elseif ($script:curPct -gt 0 -and $script:curPct -lt 100) {
             Render-Bar $script:curPct
@@ -451,10 +451,13 @@ $btnCheckUpdate.Add_Click({
         if (-not $rel.DownloadUrl) { throw (U "Link do pacote ZIP n\u00e3o encontrado na release.") }
 
         $dlZip = Join-Path $rootDir ".update-v$($rel.Version).zip"
-        Set-Progress (U "Baixando WorkLine v$($rel.Version)...") 55
-        Download-RemoteFile -Url $rel.DownloadUrl -Dest $dlZip
+        Set-Progress (U "Baixando WorkLine v$($rel.Version)...") 30 80
+        Download-RemoteFile -Url $rel.DownloadUrl -Dest $dlZip -OnDownloadProgress {
+            param($dlPct, $mb)
+            Set-Progress (U "Baixando WorkLine v$($rel.Version) ($mb)...") (30.0 + $dlPct * 0.50) 80.0
+        }
 
-        Set-Progress (U "Criando backup da vers\u00e3o atual e aplicando v$($rel.Version)...") 82
+        Set-Progress (U "Criando backup da vers\u00e3o atual e aplicando v$($rel.Version)...") 82 98
         Apply-UpdateFromZip -RootDir $rootDir -ZipPath $dlZip -ExpectedSha256 $rel.Sha256
         Remove-Item -Force $dlZip -ErrorAction SilentlyContinue
 
