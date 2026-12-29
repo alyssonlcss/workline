@@ -248,16 +248,23 @@ $maintPanel     = $win.FindName('MaintenancePanel')
 $logoPath = Join-Path $appDir 'assets\workline-logo.png'
 if (Test-Path $logoPath) {
     try {
+        $msLogo = New-Object System.IO.MemoryStream(,[System.IO.File]::ReadAllBytes($logoPath))
         $bmp = New-Object System.Windows.Media.Imaging.BitmapImage
-        $bmp.BeginInit(); $bmp.UriSource = New-Object System.Uri($logoPath)
+        $bmp.BeginInit(); $bmp.StreamSource = $msLogo
         $bmp.CacheOption = [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad; $bmp.EndInit()
+        $bmp.Freeze(); $msLogo.Dispose()
         $logoImg.Source = $bmp
     } catch { $logoWrap.Visibility = 'Collapsed' }
 } else { $logoWrap.Visibility = 'Collapsed' }
 
 $icoPath = Join-Path $appDir 'assets\workline.ico'
 if (Test-Path $icoPath) {
-    try { $win.Icon = [System.Windows.Media.Imaging.BitmapFrame]::Create((New-Object System.Uri($icoPath))) } catch {}
+    try {
+        $msIco = New-Object System.IO.MemoryStream(,[System.IO.File]::ReadAllBytes($icoPath))
+        $icoFrame = [System.Windows.Media.Imaging.BitmapFrame]::Create($msIco, [System.Windows.Media.Imaging.BitmapCreateOptions]::None, [System.Windows.Media.Imaging.BitmapCacheOption]::OnLoad)
+        $icoFrame.Freeze(); $msIco.Dispose()
+        $win.Icon = $icoFrame
+    } catch {}
 }
 
 function Pump-Ui {
@@ -447,15 +454,18 @@ $btnCheckUpdate.Add_Click({
         if (-not $rel.DownloadUrl) { throw (U "Link do pacote ZIP n\u00e3o encontrado na release.") }
 
         $dlZip = Join-Path $rootDir ".update-v$($rel.Version).zip"
-        Set-Progress (U "Baixando WorkLine v$($rel.Version)...") 30 80
-        Download-RemoteFile -Url $rel.DownloadUrl -Dest $dlZip -OnDownloadProgress {
-            param($dlPct, $mb)
-            Set-Progress (U "Baixando WorkLine v$($rel.Version) ($mb)...") (30.0 + $dlPct * 0.50) 80.0
-        }
+        try {
+            Set-Progress (U "Baixando WorkLine v$($rel.Version)...") 30 80
+            Download-RemoteFile -Url $rel.DownloadUrl -Dest $dlZip -OnDownloadProgress {
+                param($dlPct, $mb)
+                Set-Progress (U "Baixando WorkLine v$($rel.Version) ($mb)...") (30.0 + $dlPct * 0.50) 80.0
+            }
 
-        Set-Progress (U "Criando backup da vers\u00e3o atual e aplicando v$($rel.Version)...") 82 98
-        Apply-UpdateFromZip -RootDir $rootDir -ZipPath $dlZip -ExpectedSha256 $rel.Sha256
-        Remove-Item -Force $dlZip -ErrorAction SilentlyContinue
+            Set-Progress (U "Criando backup da vers\u00e3o atual e aplicando v$($rel.Version)...") 82 98
+            Apply-UpdateFromZip -RootDir $rootDir -ZipPath $dlZip -ExpectedSha256 $rel.Sha256
+        } finally {
+            if (Test-Path $dlZip) { Remove-Item -Force $dlZip -ErrorAction SilentlyContinue }
+        }
 
         Set-Progress (U "Atualizado com sucesso para v$($rel.Version)!") 100
         [System.Windows.MessageBox]::Show(

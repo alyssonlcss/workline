@@ -405,13 +405,19 @@ function Copy-AppFilesPreservingUserConfig([string]$SourceAppDir, [string]$Targe
         $envBackup = [System.IO.File]::ReadAllBytes($envPath)
     }
 
-    # Substitui pastas/arquivos do app preservando backend\node_modules e backend\.env
-    foreach ($sub in @('frontend', 'assets')) {
-        $src = Join-Path $SourceAppDir $sub
-        $dst = Join-Path $TargetAppDir $sub
-        if (Test-Path $src) {
-            if (Test-Path $dst) { Remove-Item -Recurse -Force $dst }
-            Copy-Item -Path $src -Destination $dst -Recurse -Force
+    # Substitui frontend inteiro; em assets sobrescreve arquivo a arquivo (evita falha se Explorer/WPF travar workline.ico)
+    $srcFe = Join-Path $SourceAppDir 'frontend'
+    $dstFe = Join-Path $TargetAppDir 'frontend'
+    if (Test-Path $srcFe) {
+        if (Test-Path $dstFe) { Remove-Item -Recurse -Force $dstFe }
+        Copy-Item -Path $srcFe -Destination $dstFe -Recurse -Force
+    }
+    $srcAssets = Join-Path $SourceAppDir 'assets'
+    $dstAssets = Join-Path $TargetAppDir 'assets'
+    if (Test-Path $srcAssets) {
+        New-Item -ItemType Directory -Force -Path $dstAssets | Out-Null
+        foreach ($af in (Get-ChildItem -Path $srcAssets -File -ErrorAction SilentlyContinue)) {
+            try { Copy-Item -Path $af.FullName -Destination (Join-Path $dstAssets $af.Name) -Force } catch {}
         }
     }
     $srcDist = Join-Path $SourceAppDir 'backend\dist'
