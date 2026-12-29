@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
+﻿# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 # Software proprietario e confidencial. Uso nao autorizado e proibido.
 #
 # Motor de ciclo de vida do WorkLine Desktop Portavel:
@@ -194,11 +194,11 @@ function Install-WorkLineDependencies {
     New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
     try {
         if ($needNode -or $needBackendDeps) {
-            if ($OnProgress) { & $OnProgress (U "Baixando Node.js v$nodeVersion oficial...") 12 }
+            if ($OnProgress) { & $OnProgress (U "Baixando Node.js v$nodeVersion oficial...") 10 26 }
             $nodeZip = Join-Path $tmpDir "node-v$nodeVersion-win-x64.zip"
             Download-RemoteFile -Url "https://nodejs.org/dist/v$nodeVersion/node-v$nodeVersion-win-x64.zip" -Dest $nodeZip -OnPump $OnPump
 
-            if ($OnProgress) { & $OnProgress (U "Extraindo Node.js v$nodeVersion...") 28 }
+            if ($OnProgress) { & $OnProgress (U "Extraindo Node.js v$nodeVersion...") 28 38 }
             $nodeExtract = Join-Path $tmpDir 'node-extract'
             Expand-Archive -Path $nodeZip -DestinationPath $nodeExtract -Force
             if ($OnPump) { & $OnPump }
@@ -210,7 +210,7 @@ function Install-WorkLineDependencies {
             }
 
             if ($needBackendDeps) {
-                if ($OnProgress) { & $OnProgress (U "Instalando depend\u00eancias do Backend (bytenode/puppeteer)...") 42 }
+                if ($OnProgress) { & $OnProgress (U "Instalando depend\u00eancias do Backend (bytenode/puppeteer)...") 40 54 }
                 $npmCmd = Join-Path $nodeInner.FullName 'npm.cmd'
                 $r = Run-HiddenProcess -Exe 'cmd.exe' -ArgList @('/c', $npmCmd, 'install', '--omit=dev', '--no-audit', '--no-fund', '--loglevel=error') -WorkDir $backendDir -ExtraEnv @{
                     PATH = "$($nodeInner.FullName);$($env:PATH)"
@@ -221,11 +221,11 @@ function Install-WorkLineDependencies {
         }
 
         if ($needPython) {
-            if ($OnProgress) { & $OnProgress (U "Baixando Python $pythonVersion oficial...") 56 }
+            if ($OnProgress) { & $OnProgress (U "Baixando Python $pythonVersion oficial...") 56 66 }
             $pyZip = Join-Path $tmpDir "python-$pythonVersion-embed-amd64.zip"
             Download-RemoteFile -Url "https://www.python.org/ftp/python/$pythonVersion/python-$pythonVersion-embed-amd64.zip" -Dest $pyZip -OnPump $OnPump
 
-            if ($OnProgress) { & $OnProgress (U "Extraindo Python $pythonVersion...") 68 }
+            if ($OnProgress) { & $OnProgress (U "Extraindo Python $pythonVersion...") 67 72 }
             New-Item -ItemType Directory -Force -Path $pyDir | Out-Null
             Expand-Archive -Path $pyZip -DestinationPath $pyDir -Force
             if ($OnPump) { & $OnPump }
@@ -240,7 +240,7 @@ function Install-WorkLineDependencies {
 
         if ($needPython -or $needValhalla -or $needWebview) {
             if (-not (Test-Path (Join-Path $sitePkg 'pip'))) {
-                if ($OnProgress) { & $OnProgress (U "Configurando gerenciador pip...") 74 }
+                if ($OnProgress) { & $OnProgress (U "Configurando gerenciador pip...") 73 80 }
                 $getPip = Join-Path $tmpDir 'get-pip.py'
                 Download-RemoteFile -Url 'https://bootstrap.pypa.io/get-pip.py' -Dest $getPip -OnPump $OnPump
                 $r = Run-HiddenProcess -Exe $pyExe -ArgList @($getPip, '--no-warn-script-location', '--quiet') -OnPump $OnPump
@@ -248,12 +248,12 @@ function Install-WorkLineDependencies {
                 $null = Run-HiddenProcess -Exe $pyExe -ArgList @('-m', 'pip', 'install', '--quiet', '--no-warn-script-location', 'setuptools', 'wheel') -OnPump $OnPump
             }
             if ($needValhalla) {
-                if ($OnProgress) { & $OnProgress (U "Instalando motor de rotas offline (pyvalhalla)...") 82 }
+                if ($OnProgress) { & $OnProgress (U "Instalando motor de rotas offline (pyvalhalla)...") 81 89 }
                 $r = Run-HiddenProcess -Exe $pyExe -ArgList @('-m', 'pip', 'install', '--quiet', '--no-warn-script-location', '--only-binary=:all:', 'pyvalhalla') -OnPump $OnPump
                 if ($r.Code -ne 0) { throw "Falha ao instalar pyvalhalla: $($r.Err)" }
             }
             if ($needWebview) {
-                if ($OnProgress) { & $OnProgress (U "Instalando interface desktop nativa (pywebview)...") 92 }
+                if ($OnProgress) { & $OnProgress (U "Instalando interface desktop nativa (pywebview)...") 90 95 }
                 $r = Run-HiddenProcess -Exe $pyExe -ArgList @('-m', 'pip', 'install', '--quiet', '--no-warn-script-location', '--prefer-binary', 'pywebview') -OnPump $OnPump
                 if ($r.Code -ne 0) { throw "Falha ao instalar pywebview: $($r.Err)" }
             }

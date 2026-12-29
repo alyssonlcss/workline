@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
+﻿# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 # Software proprietario e confidencial. Uso nao autorizado e proibido.
 #
 # Interface grafica (WPF) do Assistente de Manutencao / Setup do WorkLine Desktop:
@@ -269,14 +269,17 @@ function Pump-Ui {
     $win.Dispatcher.Invoke([Action]{}, [System.Windows.Threading.DispatcherPriority]::Background)
 }
 
-$script:opStartTime = $null
+$script:opStartTime  = $null
+$script:curPct       = 0.0
+$script:stageMaxPct  = 0.0
+$script:lastTickTime = [DateTime]::MinValue
 
 function Format-Eta([int]$Pct) {
     if ($Pct -le 0) { return '' }
     if ($Pct -ge 100) { return '100%' }
-    if ($null -eq $script:opStartTime -or $Pct -lt 8) { return "$Pct%" }
+    if ($null -eq $script:opStartTime -or $Pct -lt 4) { return "$Pct%" }
     $elapsed = ((Get-Date) - $script:opStartTime).TotalSeconds
-    if ($elapsed -lt 1.5) { return "$Pct%" }
+    if ($elapsed -lt 1.0) { return "$Pct%" }
     $rem = [int][Math]::Ceiling(($elapsed / $Pct) * (100 - $Pct))
     $sep = U "\u00b7"
     if ($rem -le 5) { return "$Pct% $sep quase pronto" }
@@ -286,13 +289,42 @@ function Format-Eta([int]$Pct) {
     return "$Pct% $sep ~${m}m ${s}s restantes"
 }
 
-function Set-Progress([string]$Msg, [int]$Pct = 0) {
-    if ($Pct -le 0) { $script:opStartTime = $null }
-    elseif ($null -eq $script:opStartTime) { $script:opStartTime = Get-Date }
-    $statusText.Text = $Msg
-    $progressMeta.Text = Format-Eta $Pct
+function Render-Bar([double]$Pct) {
+    $intPct = [int][Math]::Round([Math]::Max(0, [Math]::Min(100, $Pct)))
+    $progressMeta.Text = Format-Eta $intPct
     $w = if ($trackBar.ActualWidth -gt 0) { $trackBar.ActualWidth } else { 520 }
-    $fillBar.Width = if ($Pct -le 0) { 0 } else { [Math]::Max(8, ($w * [Math]::Min(100, $Pct)) / 100.0) }
+    $fillBar.Width = if ($Pct -le 0) { 0 } else { [Math]::Max(8, ($w * [Math]::Min(100.0, $Pct)) / 100.0) }
+}
+
+function Set-Progress([string]$Msg, [int]$Pct = 0, [int]$MaxPct = 0) {
+    if ($Pct -le 0) {
+        $script:opStartTime = $null
+        $script:curPct = 0.0
+        $script:stageMaxPct = 0.0
+    } else {
+        if ($null -eq $script:opStartTime) { $script:opStartTime = Get-Date }
+        $script:curPct = [Math]::Max($script:curPct, [double]$Pct)
+        $script:stageMaxPct = if ($MaxPct -gt $Pct) { [double]$MaxPct } else { [double]$Pct }
+    }
+    $script:lastTickTime = Get-Date
+    $statusText.Text = $Msg
+    Render-Bar $script:curPct
+    Pump-Ui
+}
+
+function Tick-Progress {
+    $now = Get-Date
+    if (($now - $script:lastTickTime).TotalMilliseconds -ge 350) {
+        $script:lastTickTime = $now
+        if ($script:stageMaxPct -gt $script:curPct) {
+            $gap = $script:stageMaxPct - $script:curPct
+            $step = [Math]::Max(0.18, $gap * 0.06)
+            $script:curPct = [Math]::Min($script:stageMaxPct - 0.2, $script:curPct + $step)
+            Render-Bar $script:curPct
+        } elseif ($script:curPct -gt 0 -and $script:curPct -lt 100) {
+            Render-Bar $script:curPct
+        }
+    }
     Pump-Ui
 }
 
@@ -363,7 +395,7 @@ $btnLaunch.Add_Click({
     $script:opStartTime = Get-Date
     if (-not $st.DepsOk) {
         try {
-            Install-WorkLineDependencies -RootDir $rootDir -OnProgress { param($m, $p) Set-Progress $m $p } -OnPump { Pump-Ui }
+            Install-WorkLineDependencies -RootDir $rootDir -OnProgress { param($m, $p, $mx) Set-Progress $m $p $mx } -OnPump { Tick-Progress }
             Set-Progress (U "Criando atalhos do WorkLine na pasta raiz e \u00c1rea de Trabalho...") 95
             New-WorkLineShortcuts -RootDir $rootDir
         } catch {
@@ -385,7 +417,7 @@ $btnLaunch.Add_Click({
 $btnRepairDeps.Add_Click({
     Set-Busy $true
     try {
-        Install-WorkLineDependencies -RootDir $rootDir -OnProgress { param($m, $p) Set-Progress $m $p } -OnPump { Pump-Ui }
+        Install-WorkLineDependencies -RootDir $rootDir -OnProgress { param($m, $p, $mx) Set-Progress $m $p $mx } -OnPump { Tick-Progress }
         New-WorkLineShortcuts -RootDir $rootDir
         Set-Progress (U "Depend\u00eancias verificadas e prontas!") 100
     } catch {
