@@ -494,10 +494,10 @@ type SavedFilterState = {
                   <button class="rpt-export-btn" (click)="openExportModal()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Exportar Relatório</span></button>
                   <button class="rpt-export-btn rpt-export-btn-blue" (click)="openWarningModal()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span>Enviar Aviso</span></button>
                   <app-display-options-dropdown *ngIf="reportType() === 'analitico'" [options]="displayOptions()" (optionsChange)="displayOptions.set($event)" />
-                  <app-operational-display-options-dropdown *ngIf="reportType() === 'operacional'" [availableKpis]="availableOperationalKpiNames(report.kpis)" [options]="operationalDisplayOptions()" (optionsChange)="operationalDisplayOptions.set($event)" />
+                  <app-operational-display-options-dropdown *ngIf="reportType() === 'operacional'" [availableKpis]="availableOperationalKpiNamesList()" [options]="operationalDisplayOptions()" (optionsChange)="operationalDisplayOptions.set($event)" />
                 </div>
               </div>
-              <app-operational-executive-summary id="rpt-exec-summary" *ngIf="reportType() === 'operacional' && operationalDisplayOptions().showExecutiveSummary && report.executiveSummary" [embedded]="true" [report]="report" [visibleKpis]="visibleOperationalKpis(report.kpis)" (selectKpi)="scrollToKpiSection($event)" />
+              <app-operational-executive-summary id="rpt-exec-summary" *ngIf="reportType() === 'operacional' && operationalDisplayOptions().showExecutiveSummary && report.executiveSummary" [embedded]="true" [report]="report" [visibleKpis]="visibleOperationalKpisList()" (selectKpi)="scrollToKpiSection($event)" />
               <app-analytic-executive-summary id="rpt-exec-summary" *ngIf="reportType() === 'analitico'" [embedded]="true" [report]="report" [scope]="analyticSummaryScope()" [resolveTeamType]="resolveTeamTypeBound" (scopeChange)="analyticSummaryScope.set($event)" />
             </div>
 
@@ -759,11 +759,11 @@ type SavedFilterState = {
             <ng-container *ngIf="reportType() === 'operacional'">
 
             <!-- TOC Scroll Spy sidebar -->
-            <app-toc-nav [kpis]="visibleOperationalKpis(report.kpis)" />
+            <app-toc-nav [kpis]="visibleOperationalKpisList()" />
 
             <!-- KPI sections with bar charts -->
             <ng-container *ngIf="report.kpis.length > 0">
-              <section class="kpi-section" [id]="'kpi-' + i" *ngFor="let kpi of visibleOperationalKpis(report.kpis); let i = index" [class.kpi-section--hit]="kpi.direction === 'higher-is-better' ? kpi.average >= kpi.metaTarget : kpi.average <= kpi.metaTarget" [class.kpi-section--miss]="kpi.direction === 'higher-is-better' ? kpi.average < kpi.metaTarget : kpi.average > kpi.metaTarget">
+              <section class="kpi-section" [id]="'kpi-' + i" *ngFor="let kpi of visibleOperationalKpisList(); let i = index; trackBy: trackByKpiName" [class.kpi-section--hit]="kpi.direction === 'higher-is-better' ? kpi.average >= kpi.metaTarget : kpi.average <= kpi.metaTarget" [class.kpi-section--miss]="kpi.direction === 'higher-is-better' ? kpi.average < kpi.metaTarget : kpi.average > kpi.metaTarget">
                 <div class="kpi-section-header">
                   <div class="kpi-title-col">
                     <div class="kpi-title-row">
@@ -5230,8 +5230,10 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   protected readonly analyticSummaryScope = signal<AnalyticSummaryScope>('all');
   protected readonly resolveTeamTypeBound = (team: string): 'propria' | 'parceira' | null => this.parseTeamBase(team)?.teamType ?? null;
   protected readonly operationalDisplayOptions = signal<OperationalDisplayOptions>(createDefaultOperationalDisplayOptions());
-  protected availableOperationalKpiNames(kpis: GeneratedReport['kpis']): string[] { return (kpis ?? []).map((k) => k.kpi); }
-  protected visibleOperationalKpis(kpis: GeneratedReport['kpis']): GeneratedReport['kpis'] { const opts = this.operationalDisplayOptions(); return (kpis ?? []).filter((k) => isOperationalKpiVisible(k.kpi, opts)); }
+  protected readonly availableOperationalKpiNamesList = computed(() => (this.reportData()?.kpis ?? []).map((k) => k.kpi));
+  protected readonly visibleOperationalKpisList = computed(() => { const opts = this.operationalDisplayOptions(); return (this.reportData()?.kpis ?? []).filter((k) => isOperationalKpiVisible(k.kpi, opts)); });
+  protected trackByKpiName(_: number, k: { kpi: string }): string { return k.kpi; }
+  private readonly dateGroupsCache = new WeakMap<object, { mode: string; extra: unknown; result: KpiDateGroup<any>[] }>(); private readonly emptyDateGroups: KpiDateGroup<any>[] = [];
   protected readonly hoveredChartPoint = signal<ChartHoverPoint | null>(null);
   protected readonly selectedDriverPerKpi = signal<Record<string, string | null>>({});
   protected readonly warningTeamTypeFilter = signal<'todas' | 'propria' | 'parceira'>('todas');
@@ -6449,16 +6451,13 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   protected readonly getVerMaisGradientBound = (hiddenItems: any[]): string =>
     this.getVerMaisGradient(hiddenItems);
 
-  protected allDateGroupsForKpi<T extends { date_ref?: string }>(
-    top: T[],
-    extra: T[] | undefined,
-  ): KpiDateGroup<T>[] {
-    return buildKpiDateGroups(
-      top,
-      extra,
-      this.operationalDisplayOptions().osExpansionMode,
-      (ev) => this.getOciosoTotal(ev),
-    );
+  protected allDateGroupsForKpi<T extends { date_ref?: string }>(top: T[], extra: T[] | undefined): KpiDateGroup<T>[] {
+    if ((!top || top.length === 0) && (!extra || extra.length === 0)) return this.emptyDateGroups as KpiDateGroup<T>[];
+    const mode = this.operationalDisplayOptions().osExpansionMode; const key = top && top.length > 0 ? top : (extra as object);
+    const hit = this.dateGroupsCache.get(key);
+    if (hit && hit.mode === mode && hit.extra === extra) return hit.result as KpiDateGroup<T>[];
+    const result = buildKpiDateGroups(top, extra, mode, (ev) => this.getOciosoTotal(ev));
+    this.dateGroupsCache.set(key, { mode, extra, result }); return result;
   }
 
   protected getEvidenceColorHelper(ev: any): string {

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 // Software proprietário e confidencial. Uso não autorizado é proibido.
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output, TemplateRef } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output, TemplateRef } from '@angular/core';
 import { type KpiDateGroup, evaluateDayMetaHit, splitKpiDateGroups } from '../../../shared/utils/kpi-date-groups.util';
 import { getEvidenceColor } from '../../../shared/utils/timeline-segment.utils';
 import { UiIconComponent } from '../../../shared/components/ui-icon/ui-icon.component';
@@ -10,6 +10,7 @@ import { UiIconComponent } from '../../../shared/components/ui-icon/ui-icon.comp
   selector: 'app-kpi-date-groups-list',
   standalone: true,
   imports: [CommonModule, UiIconComponent],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <!-- Dias com red flags / desvios sempre acima -->
     <ng-container *ngFor="let grp of flaggedGroups; trackBy: trackByDateRef">
@@ -20,7 +21,7 @@ import { UiIconComponent } from '../../../shared/components/ui-icon/ui-icon.comp
       <div class="osdia-ev-item"
            [class.osdia-ev-item--yellow]="evidenceColor(ev) === 'yellow'"
            [class.osdia-ev-item--green]="evidenceColor(ev) === 'green'"
-           *ngFor="let ev of renderItems(grp)">
+           *ngFor="let ev of renderItems(grp); trackBy: trackByOrder">
         <ng-container *ngTemplateOutlet="itemTemplate; context: { $implicit: ev }"></ng-container>
       </div>
       <ng-container *ngIf="grp.hiddenItems && grp.hiddenItems.length > 0">
@@ -59,7 +60,7 @@ import { UiIconComponent } from '../../../shared/components/ui-icon/ui-icon.comp
           <div class="osdia-ev-item"
                [class.osdia-ev-item--yellow]="evidenceColor(ev) === 'yellow'"
                [class.osdia-ev-item--green]="evidenceColor(ev) === 'green'"
-               *ngFor="let ev of renderItems(grp)">
+               *ngFor="let ev of renderItems(grp); trackBy: trackByOrder">
             <ng-container *ngTemplateOutlet="itemTemplate; context: { $implicit: ev }"></ng-container>
           </div>
           <ng-container *ngIf="grp.hiddenItems && grp.hiddenItems.length > 0">
@@ -298,6 +299,10 @@ export class KpiDateGroupsListComponent {
 
   protected trackByDateRef(_: number, grp: KpiDateGroup<any>): string {
     return grp.dateRef;
+  }
+
+  protected trackByOrder(idx: number, ev: any): string {
+    return ev?.nr_ordem ? `${ev.nr_ordem}_${ev.seq_index ?? idx}` : String(idx);
   }
 
   protected evidenceColor(ev: any): 'red' | 'yellow' | 'green' {

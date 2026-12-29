@@ -1,6 +1,6 @@
 // Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 // Software proprietário e confidencial. Uso não autorizado é proibido.
-import { Component, Input, OnChanges, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, Input, OnChanges, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TimelineSegment, buildTimelineSegments, tlFlexGrow } from '../../utils/timeline-segment.utils';
 import { TimelineSegmentTone, TimelineSegmentVisual, resolveTimelineSegmentVisual } from '../../utils/timeline-color.utils';
@@ -9,6 +9,7 @@ import { TimelineSegmentTone, TimelineSegmentVisual, resolveTimelineSegmentVisua
   selector: 'app-timeline-visual',
   standalone: true,
   imports: [CommonModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="tl-container" *ngIf="segments.length > 0">
       <div class="tl-bar">

@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 // Software proprietário e confidencial. Uso não autorizado é proibido.
 import { CommonModule } from '@angular/common';
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, EventEmitter, Input, Output } from '@angular/core';
 import type { GeneratedReport } from '../../../core/api/scanner-api.service';
 import {
   buildAnalyticKpiSummary,
@@ -14,6 +14,7 @@ import {
   selector: 'app-analytic-executive-summary',
   standalone: true,
   imports: [CommonModule],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="asum-card" [class.asum-card--embedded]="embedded" *ngIf="summary as s">
       <div class="asum-head">
