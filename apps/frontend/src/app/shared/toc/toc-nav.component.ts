@@ -178,78 +178,45 @@ const BOTTOM_SECTIONS: Array<{ id: string; label: string }> = [
 
     .ds-toc-tooltip {
       position: absolute;
-      right: calc(100% + 10px);
+      right: calc(100% + 8px);
       top: 50%;
-      transform: translateY(-50%) translateX(6px);
-      background: rgba(255, 255, 255, 0.96);
+      transform: translateY(-50%) translateX(4px);
+      background: rgba(255, 255, 255, 0.9);
       backdrop-filter: blur(8px);
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      padding: 4px 10px;
-      font-size: 11.5px;
+      border: 1px solid rgba(148, 163, 184, 0.45);
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 10px;
       font-weight: 700;
+      line-height: 1.35;
       color: #1e293b;
       white-space: nowrap;
-      box-shadow: 0 3px 12px rgba(15, 23, 42, 0.1);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
       pointer-events: none;
       opacity: 0;
       transition: opacity 0.18s ease, transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
     }
 
-    .ds-toc-tooltip::after {
-      content: '';
-      position: absolute;
-      left: 100%;
-      top: 50%;
-      transform: translateY(-50%);
-      border: 5px solid transparent;
-      border-left-color: rgba(255, 255, 255, 0.96);
-    }
-
-    .ds-toc-tooltip::before {
-      content: '';
-      position: absolute;
-      left: 100%;
-      top: 50%;
-      transform: translateY(-50%);
-      border: 6px solid transparent;
-      border-left-color: #cbd5e1;
-      margin-left: 1px;
-    }
-
-    /* Balãozinho do KPI ativo sempre visível durante o scroll */
+    /* Balãozinho do KPI ativo sempre visível, porém translúcido/discreto sem hover */
     .ds-toc-active .ds-toc-tooltip {
-      opacity: 1;
+      opacity: 0.42;
       transform: translateY(-50%) translateX(0);
-      background: #1e40af;
-      border-color: #1e40af;
+      background: rgba(30, 64, 175, 0.88);
+      border-color: rgba(30, 64, 175, 0.35);
       color: #ffffff;
-      box-shadow: 0 4px 14px rgba(30, 64, 175, 0.28);
-    }
-
-    .ds-toc-active .ds-toc-tooltip::after {
-      border-left-color: #1e40af;
-    }
-
-    .ds-toc-active .ds-toc-tooltip::before {
-      border-left-color: #1e40af;
+      box-shadow: 0 2px 10px rgba(30, 64, 175, 0.18);
     }
 
     /* Seções auxiliares ativas usam tom grafite mais discreto que o azul dos KPIs */
     .ds-toc-aux.ds-toc-active .ds-toc-tooltip {
-      background: #334155;
-      border-color: #334155;
-      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.22);
+      background: rgba(51, 65, 85, 0.88);
+      border-color: rgba(51, 65, 85, 0.35);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.16);
     }
 
-    .ds-toc-aux.ds-toc-active .ds-toc-tooltip::after,
-    .ds-toc-aux.ds-toc-active .ds-toc-tooltip::before {
-      border-left-color: #334155;
-    }
-
-    /* Ao passar o mouse na barra, revela suavemente os demais balões para navegação rápida */
+    /* Ao passar o mouse na barra, destaca 100% o ativo/hover e revela suavemente os demais */
     .ds-toc-track:hover .ds-toc-tooltip {
-      opacity: 0.42;
+      opacity: 0.45;
       transform: translateY(-50%) translateX(0);
     }
 
