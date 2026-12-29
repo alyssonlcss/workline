@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
+﻿# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 # Software proprietário e confidencial. Uso não autorizado é proibido.
 #
 # Empacota o WorkLine em um App Desktop 100% Portável para Windows:
@@ -129,9 +129,20 @@ Copy-Item -Path (Join-Path $rootDir 'apps\backend\package.json') -Destination $b
 if (Test-Path (Join-Path $rootDir 'apps\backend\package-lock.json')) {
     Copy-Item -Path (Join-Path $rootDir 'apps\backend\package-lock.json') -Destination $backendDest -Force
 }
-foreach ($cfg in @('.env', '.env.example', 'polos.json', 'polos.example.json')) {
+foreach ($cfg in @('.env.example', 'polos.json', 'polos.example.json')) {
     $srcCfg = Join-Path $rootDir "apps\backend\$cfg"
     if (Test-Path $srcCfg) { Copy-Item -Path $srcCfg -Destination $backendDest -Force }
+}
+$srcEnv = Join-Path $rootDir 'apps\backend\.env'
+if (Test-Path $srcEnv) {
+    $cleanEnvLines = Get-Content -Path $srcEnv -Encoding UTF8 | ForEach-Object {
+        if ($_ -match '^\s*(SPOTFIRE_USERNAME|SPOTFIRE_PASSWORD|GITHUB_TOKEN|[A-Z0-9_]*(?:USERNAME|PASSWORD|PASS|TOKEN|SECRET))\s*=') {
+            "$($Matches[1])="
+        } else {
+            $_
+        }
+    }
+    [System.IO.File]::WriteAllText((Join-Path $backendDest '.env'), ($cleanEnvLines -join "`r`n") + "`r`n", (New-Object System.Text.UTF8Encoding($false)))
 }
 
 Push-Location $backendDest

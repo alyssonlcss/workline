@@ -1,4 +1,4 @@
-# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
+﻿# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 # Software proprietário e confidencial. Uso não autorizado é proibido.
 #
 # Gera 1 ÚNICO ARQUIVO ZIP portável, protegido e amigável a EDR corporativo:
@@ -124,8 +124,19 @@ try {
 Remove-Item -Force $bundleCjs
 Set-Content -Path (Join-Path $stageDist 'entry.cjs') -Value "require('bytenode');`r`nrequire('./server.jsc');`r`n" -Encoding ASCII
 
+$stageEnv = Join-Path $stageBackend '.env'
 if (-not $IncludeEnv) {
-    Remove-Item -Force (Join-Path $stageBackend '.env') -ErrorAction SilentlyContinue
+    Remove-Item -Force $stageEnv -ErrorAction SilentlyContinue
+} elseif (Test-Path $stageEnv) {
+    # Sanitiza .env removendo usuario, senha e tokens pessoais antes de empacotar o ZIP portavel
+    $cleanLines = Get-Content -Path $stageEnv -Encoding UTF8 | ForEach-Object {
+        if ($_ -match '^\s*(SPOTFIRE_USERNAME|SPOTFIRE_PASSWORD|GITHUB_TOKEN|[A-Z0-9_]*(?:USERNAME|PASSWORD|PASS|TOKEN|SECRET))\s*=') {
+            "$($Matches[1])="
+        } else {
+            $_
+        }
+    }
+    [System.IO.File]::WriteAllText($stageEnv, ($cleanLines -join "`r`n") + "`r`n", $utf8NoBom)
 }
 
 # 4. Injetar chave pública RSA-2048 + compilar Python para .pyc (-OO) e remover .py e .map

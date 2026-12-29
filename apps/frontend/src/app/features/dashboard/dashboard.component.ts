@@ -5213,7 +5213,7 @@ export class DashboardComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   protected clearFilters(): void {
-    localStorage.removeItem(STORAGE_KEY);
+    const saved = this.loadFromStorage(); if (saved) { try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ filters: saved.filters, reportType: saved.reportType, savedAt: saved.savedAt })); } catch {} }
     window.location.reload();
   }
 

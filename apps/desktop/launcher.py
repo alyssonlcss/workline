@@ -439,7 +439,9 @@ def main() -> None:
     if licensed:
         threading.Thread(target=start_app_background, daemon=True).start()
 
-    webview.start(gui="edgechromium", private_mode=False)
+    webview_profile = data_dir / "webview-profile"
+    webview_profile.mkdir(parents=True, exist_ok=True)
+    webview.start(gui="edgechromium", private_mode=False, storage_path=str(webview_profile))
     runtime.stop()
 
 
