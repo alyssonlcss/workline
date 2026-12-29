@@ -5,6 +5,8 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ## [Unreleased]
 
+## [2.2.3] - 2026-12-29
+
 ### Adicionado
 - **Exportação em HTML Interativo (Responsivo):** Toggle persistido (`PDF ↔ HTML`) no modal *Exportar Relatório* gerando relatórios autossuficientes com tooltips, expansão de OSs, dias sem desvios recolhidos, navegação inteligente (TOC) adaptada a smartphones e **filtro/exportação individual por equipe** para supervisores (com remoção física dos dados das demais equipes, Painel Gerencial Individual e mini-modal de compartilhamento com `.eml` anexado e arrastar-e-soltar).
 - **WorkLine Native Share (Windows WinRT):** Ponte nativa via `DataTransferManager` (`POST /api/reports/native-share`) permitindo anexar relatórios `.html` e `.pdf` diretamente no Windows Share (WhatsApp Desktop, Teams e Outlook) sem bloqueios do navegador.
