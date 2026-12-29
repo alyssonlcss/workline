@@ -65,19 +65,25 @@ if (Test-Path $stageDir) { Remove-Item -Recurse -Force $stageDir }
 New-Item -ItemType Directory -Force -Path (Join-Path $stageApp 'backend\dist') | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $stageApp 'frontend') | Out-Null
 
-# 1. Empacotar Backend (esbuild + bytenode .jsc)
+# 1. Empacotar Backend (esbuild + bytenode .jsc; modulos Puppeteer page.evaluate separados em CJS minificado)
 Write-Host '[2/4] Gerando backend protegido (server.jsc)...' -ForegroundColor Cyan
-$bundleCjs = Join-Path $stageApp 'backend\dist\server.cjs'
-Push-Location (Join-Path $rootDir 'apps\backend')
-try {
-    & npx --yes esbuild src/main.ts `
-        --bundle --platform=node --target=node22 --format=cjs `
-        --minify --legal-comments=none --external:puppeteer `
-        "--outfile=$bundleCjs"
-    if ($LASTEXITCODE -ne 0) { throw 'Falha ao empacotar backend com esbuild' }
-} finally {
-    Pop-Location
+$stageDist = Join-Path $stageApp 'backend\dist'
+$bundleCjs = Join-Path $stageDist 'server.cjs'
+$bundlerScript = Join-Path $rootDir 'scripts\bundle-backend-protected.mjs'
+$toolsCache = Join-Path $cacheDir 'build-tools'
+$toolsNodeModules = Join-Path $toolsCache 'node_modules'
+if (-not (Test-Path (Join-Path $toolsNodeModules 'esbuild'))) {
+    New-Item -ItemType Directory -Force -Path $toolsCache | Out-Null
+    $toolsPkg = @{ name = 'workline-build-tools'; private = $true; dependencies = @{ bytenode = '^1.5.6'; esbuild = '^0.25.0' } } | ConvertTo-Json -Depth 3
+    [System.IO.File]::WriteAllText((Join-Path $toolsCache 'package.json'), $toolsPkg, $utf8NoBom)
+    Push-Location $toolsCache
+    try {
+        & npm install --no-audit --no-fund --loglevel=error
+        if ($LASTEXITCODE -ne 0) { throw 'Falha ao instalar esbuild/bytenode' }
+    } finally { Pop-Location }
 }
+& $portableNode $bundlerScript (Join-Path $rootDir 'apps\backend') $stageDist $toolsNodeModules
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path $bundleCjs)) { throw 'Falha ao empacotar backend com esbuild' }
 
 $minimalPkg = @{
     name         = 'workline-backend'
@@ -91,7 +97,10 @@ $serverJsc = Join-Path $stageApp 'backend\dist\server.jsc'
 $baseNodeModules = Join-Path $rootDir 'apps\backend\node_modules'
 Push-Location (Join-Path $stageApp 'backend')
 try {
-    if (Test-Path (Join-Path $baseNodeModules 'bytenode')) {
+    if (Test-Path (Join-Path $toolsNodeModules 'bytenode')) {
+        $env:NODE_PATH = $toolsNodeModules
+        & $portableNode -e "const bytenode = require('bytenode'); bytenode.compileFile({ filename: 'dist/server.cjs', output: 'dist/server.jsc' });"
+    } elseif (Test-Path (Join-Path $baseNodeModules 'bytenode')) {
         $env:NODE_PATH = $baseNodeModules
         & $portableNode -e "const bytenode = require('bytenode'); bytenode.compileFile({ filename: 'dist/server.cjs', output: 'dist/server.jsc' });"
     }

@@ -105,17 +105,10 @@ if (-not $Slim) {
 if (Test-Path $stageDist) { Remove-Item -Recurse -Force $stageDist }
 New-Item -ItemType Directory -Force -Path $stageDist | Out-Null
 $bundleCjs = Join-Path $stageDist 'server.cjs'
+$bundlerScript = Join-Path $rootDir 'scripts\bundle-backend-protected.mjs'
 
-Push-Location (Join-Path $rootDir 'apps\backend')
-try {
-    & $esbuildCmd src/main.ts `
-        --bundle --platform=node --target=node22 --format=cjs `
-        --minify --legal-comments=none --external:puppeteer `
-        "--outfile=$bundleCjs"
-    if ($LASTEXITCODE -ne 0) { throw 'Falha ao empacotar backend com esbuild' }
-} finally {
-    Pop-Location
-}
+& $portableNode $bundlerScript (Join-Path $rootDir 'apps\backend') $stageDist $toolsNodeModules
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path $bundleCjs)) { throw 'Falha ao empacotar backend com esbuild' }
 
 $serverJsc = Join-Path $stageDist 'server.jsc'
 $env:NODE_PATH = $toolsNodeModules
