@@ -5,6 +5,14 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ## [Unreleased]
 
+## [2.2.5] - 2026-12-29
+
+### Adicionado
+- add HTML export styles utility and TOC navigation component
+- add HTML export and PDF generation services for operational dashboards
+- add analytic and operational executive summary components and dashboard view
+- add display options dropdown components for dashboard analytics
+
 ## [2.2.4] - 2026-12-29
 
 ### Adicionado
