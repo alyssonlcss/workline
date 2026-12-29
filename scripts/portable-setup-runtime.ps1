@@ -8,6 +8,10 @@ $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
+try {
+    Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class WlDpiSetup { [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr v); [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); public static void Enable() { try { if (!SetProcessDpiAwarenessContext(new IntPtr(-4))) SetProcessDPIAware(); } catch { try { SetProcessDPIAware(); } catch {} } } }'
+    [WlDpiSetup]::Enable()
+} catch {}
 
 $appDir       = Split-Path -Parent $MyInvocation.MyCommand.Path
 $rootDir      = Split-Path -Parent $appDir
@@ -43,10 +47,13 @@ function U([string]$s) {
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="WorkLine" Width="500" Height="340"
+        Title="WorkLine" Width="520" Height="345"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
-        ResizeMode="NoResize" Topmost="False" ShowInTaskbar="True">
+        ResizeMode="NoResize" Topmost="False" ShowInTaskbar="True"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="ClearType"
+        RenderOptions.BitmapScalingMode="HighQuality">
   <Border Margin="14" CornerRadius="16" BorderBrush="#334155" BorderThickness="1">
     <Border.Background>
       <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">

@@ -9,6 +9,10 @@
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase, System.Windows.Forms
+try {
+    Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class WlDpi { [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr v); [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); public static void Enable() { try { if (!SetProcessDpiAwarenessContext(new IntPtr(-4))) SetProcessDPIAware(); } catch { try { SetProcessDPIAware(); } catch {} } } }'
+    [WlDpi]::Enable()
+} catch {}
 
 $appDir  = Split-Path -Parent $MyInvocation.MyCommand.Path
 $rootDir = Split-Path -Parent $appDir
@@ -17,10 +21,13 @@ $rootDir = Split-Path -Parent $appDir
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="WorkLine Setup" Width="560" Height="490"
+        Title="WorkLine Setup" Width="610" Height="515"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
-        ResizeMode="NoResize" ShowInTaskbar="True">
+        ResizeMode="NoResize" ShowInTaskbar="True"
+        UseLayoutRounding="True" SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="ClearType"
+        RenderOptions.BitmapScalingMode="HighQuality">
   <Window.Resources>
     <Style x:Key="ActionBtn" TargetType="Button">
       <Setter Property="Background" Value="#1E293B"/>
@@ -101,7 +108,7 @@ $rootDir = Split-Path -Parent $appDir
               <TextBlock x:Name="VerBadge" Text="v2.2.1" FontFamily="Segoe UI" FontSize="11" FontWeight="Bold" Foreground="#DBEAFE"/>
             </Border>
           </StackPanel>
-          <TextBlock x:Name="DepsSummary" Text="Verificando estado do ambiente..." FontFamily="Segoe UI" FontSize="11.5" Foreground="#94A3B8" Margin="0,2,0,0"/>
+          <TextBlock x:Name="DepsSummary" Text="Verificando estado do ambiente..." FontFamily="Segoe UI" FontSize="11.5" Foreground="#94A3B8" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
         </StackPanel>
         <Button x:Name="CloseXBtn" Grid.Column="2" Content="&#215;" Width="30" Height="30" VerticalAlignment="Top" Background="Transparent" Foreground="#94A3B8" BorderThickness="0" FontSize="18" FontWeight="Bold" Cursor="Hand"/>
       </Grid>
@@ -117,7 +124,7 @@ $rootDir = Split-Path -Parent $appDir
           <Button x:Name="BtnCheckUpdate" Grid.Column="0" Style="{StaticResource ActionBtn}" Margin="0,0,8,0">
             <StackPanel>
               <TextBlock Text="Verificar e Instalar Atualiza&#231;&#227;o" FontWeight="Bold" FontSize="13" Foreground="#F8FAFC"/>
-              <TextBlock x:Name="TxtUpdateSub" Text="Busca nova release oficial e preserva licen&#231;a, mapas e configura&#231;&#245;es" FontSize="11" Foreground="#94A3B8" Margin="0,2,0,0"/>
+              <TextBlock x:Name="TxtUpdateSub" Text="Busca nova release oficial e preserva licen&#231;a, mapas e configura&#231;&#245;es" FontSize="11" Foreground="#94A3B8" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
             </StackPanel>
           </Button>
           <Button x:Name="BtnUpdateZip" Grid.Column="1" Style="{StaticResource ActionBtn}" Padding="12,10" ToolTip="Selecionar pacote WorkLine-Update-*.zip local">
@@ -140,7 +147,7 @@ $rootDir = Split-Path -Parent $appDir
         <Button x:Name="BtnRepairDeps" Style="{StaticResource ActionBtn}" Margin="0,0,0,10">
           <StackPanel>
             <TextBlock Text="Verificar e Baixar Depend&#234;ncias" FontWeight="Bold" FontSize="13" Foreground="#F8FAFC"/>
-            <TextBlock x:Name="TxtDepsSub" Text="Confere Node.js, Python, pywebview, pyvalhalla, bytenode e puppeteer" FontSize="11" Foreground="#94A3B8" Margin="0,2,0,0"/>
+            <TextBlock x:Name="TxtDepsSub" Text="Confere Node.js, Python, pywebview, pyvalhalla, bytenode e puppeteer" FontSize="11" Foreground="#94A3B8" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
           </StackPanel>
         </Button>
 
