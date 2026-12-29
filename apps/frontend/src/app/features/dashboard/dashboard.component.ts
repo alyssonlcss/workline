@@ -486,9 +486,9 @@ type SavedFilterState = {
                 <span class="rpt-hero-author">Autor: Alysson Pinheiro &mdash; Analista de Dados</span>
               </div>
 
-              <div class="rpt-hero-actions" style="display: flex; flex-direction: column; align-items: flex-end; gap: 8px;">
-                <button class="rpt-export-btn" (click)="openExportModal()">Exportar Relatório</button>
-                <button class="rpt-export-btn rpt-export-btn-blue" (click)="openWarningModal()">Enviar Aviso</button>
+              <div class="rpt-hero-actions" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px;">
+                <button class="rpt-export-btn" (click)="openExportModal()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Exportar Relatório</span></button>
+                <button class="rpt-export-btn rpt-export-btn-blue" (click)="openWarningModal()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span>Enviar Aviso</span></button>
                 <app-display-options-dropdown *ngIf="reportType() === 'analitico'" [options]="displayOptions()" (optionsChange)="displayOptions.set($event)" />
                 <app-operational-display-options-dropdown *ngIf="reportType() === 'operacional'" [availableKpis]="availableOperationalKpiNames(report.kpis)" [options]="operationalDisplayOptions()" (optionsChange)="operationalDisplayOptions.set($event)" />
               </div>
@@ -2540,36 +2540,18 @@ type SavedFilterState = {
       }
 
       .rpt-export-btn {
-        padding: 7px 18px;
-        border-radius: 999px;
-        border: 2px solid var(--accent);
-        background: rgba(192, 18, 45, 0.08);
-        color: var(--accent);
-        font-family: inherit;
-        font-size: 0.78rem;
-        font-weight: 600;
-        letter-spacing: normal;
-        text-transform: none;
-        cursor: pointer;
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-        transition: background 140ms ease, border-color 140ms ease;
-        white-space: nowrap;
+        display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 10px;
+        border: 1px solid #2563eb; background: #2563eb; color: #ffffff;
+        font-family: inherit; font-size: 0.8rem; font-weight: 600; letter-spacing: normal; text-transform: none;
+        cursor: pointer; white-space: nowrap; box-shadow: 0 1px 2px rgba(37, 99, 235, 0.22);
+        transition: background 140ms ease, border-color 140ms ease, box-shadow 140ms ease, color 140ms ease;
       }
-
-      .rpt-export-btn:hover {
-        background: rgba(192, 18, 45, 0.16);
-      }
-
+      .rpt-export-btn:hover { background: #1d4ed8; border-color: #1d4ed8; box-shadow: 0 2px 6px rgba(37, 99, 235, 0.28); }
       .rpt-export-btn-blue {
-        border: 2px solid #1d4ed8 !important;
-        background: rgba(29, 78, 216, 0.08) !important;
-        color: #1d4ed8 !important;
+        border: 1px solid #cbd5e1 !important; background: #ffffff !important; color: #1e293b !important;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
       }
-
-      .rpt-export-btn-blue:hover {
-        background: rgba(29, 78, 216, 0.16) !important;
-      }
+      .rpt-export-btn-blue:hover { background: #f8fafc !important; border-color: #94a3b8 !important; color: #0f172a !important; }
 
       /* ── Export Modal ── */
       .export-modal-backdrop {

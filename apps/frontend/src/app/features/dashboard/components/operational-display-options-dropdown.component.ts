@@ -29,8 +29,10 @@ export function createDefaultOperationalDisplayOptions(): OperationalDisplayOpti
   imports: [CommonModule],
   template: `
     <div class="rf-dd-wrap">
-      <button type="button" class="rf-green-btn" (click)="toggleOpen($event)">
-        <span>Exibição{{ activeCustomCount > 0 ? ' (' + activeCustomCount + ')' : '' }}</span>
+      <button type="button" class="rf-green-btn" [class.rf-green-btn--active]="activeCustomCount > 0" (click)="toggleOpen($event)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        <span>Exibição</span>
+        <span class="rf-count-badge" *ngIf="activeCustomCount > 0">{{ activeCustomCount }}</span>
         <svg class="rf-chip-arrow" [class.rf-chip-arrow--open]="open()" viewBox="0 0 12 12" fill="none">
           <path d="M2.5 4.5L6 8L9.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
         </svg>
@@ -109,13 +111,18 @@ export function createDefaultOperationalDisplayOptions(): OperationalDisplayOpti
   styles: [`
     .rf-dd-wrap { position: relative; display: inline-block; }
     .rf-green-btn {
-      display: inline-flex; align-items: center; gap: 6px; padding: 7px 18px; border-radius: 999px;
-      border: 2px solid #15803d; background: rgba(21, 128, 61, 0.08); color: #15803d;
-      font-family: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer;
-      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-      transition: background 140ms ease, border-color 140ms ease; white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 10px;
+      border: 1px solid #cbd5e1; background: #ffffff; color: #1e293b;
+      font-family: inherit; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+      transition: background 140ms ease, border-color 140ms ease, color 140ms ease; white-space: nowrap;
     }
-    .rf-green-btn:hover { background: rgba(21, 128, 61, 0.16); }
+    .rf-green-btn:hover { background: #f8fafc; border-color: #94a3b8; color: #0f172a; }
+    .rf-green-btn--active { border-color: #93c5fd; background: #f8fbff; color: #1d4ed8; }
+    .rf-count-badge {
+      display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px;
+      padding: 0 5px; border-radius: 999px; background: #dbeafe; color: #1d4ed8; font-size: 0.7rem; font-weight: 700;
+    }
     .rf-chip-arrow { width: 10px; height: 10px; color: currentColor; transition: transform 0.18s; flex-shrink: 0; }
     .rf-chip-arrow--open { transform: rotate(180deg); }
     .rf-dropdown {
