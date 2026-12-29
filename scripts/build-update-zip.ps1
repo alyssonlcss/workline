@@ -10,12 +10,16 @@
 param(
     [switch]$Compile,
     [string]$Notes = 'Melhorias de desempenho e correcoes gerais.',
+    [string]$NotesFile = '',
     [string]$DownloadUrl = '',
     [string]$PublicModulusB64 = $env:WORKLINE_RSA_MODULUS_B64,
     [string]$PublicExponentB64 = $env:WORKLINE_RSA_EXPONENT_B64
 )
 
 $ErrorActionPreference = 'Stop'
+if ($NotesFile -and (Test-Path $NotesFile)) {
+    $Notes = [System.IO.File]::ReadAllText((Resolve-Path $NotesFile), [System.Text.Encoding]::UTF8).Trim()
+}
 
 $rootDir   = Resolve-Path (Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) '..')
 $cacheDir  = Join-Path $rootDir '.portable-cache'
@@ -82,18 +86,22 @@ $minimalPkg = @{
 } | ConvertTo-Json -Depth 3
 [System.IO.File]::WriteAllText((Join-Path $stageApp 'backend\package.json'), $minimalPkg, $utf8NoBom)
 
-# Compila server.jsc usando o bytenode da base portavel
+# Compila server.jsc usando o bytenode (local ou temporario)
 $serverJsc = Join-Path $stageApp 'backend\dist\server.jsc'
 $baseNodeModules = Join-Path $rootDir 'apps\backend\node_modules'
-$env:NODE_PATH = $baseNodeModules
 Push-Location (Join-Path $stageApp 'backend')
 try {
-    & $portableNode -e "const bytenode = require('bytenode'); bytenode.compileFile({ filename: 'dist/server.cjs', output: 'dist/server.jsc' });"
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $serverJsc)) {
-        # Fallback: usa bytenode instalado temporariamente
+    if (Test-Path (Join-Path $baseNodeModules 'bytenode')) {
+        $env:NODE_PATH = $baseNodeModules
+        & $portableNode -e "const bytenode = require('bytenode'); bytenode.compileFile({ filename: 'dist/server.cjs', output: 'dist/server.jsc' });"
+    }
+    if (-not (Test-Path $serverJsc)) {
+        Remove-Item Env:NODE_PATH -ErrorAction SilentlyContinue
         $env:PUPPETEER_SKIP_DOWNLOAD = 'true'
         & npm install --omit=dev --no-audit --no-fund --loglevel=error
+        if ($LASTEXITCODE -ne 0) { throw 'Falha ao instalar bytenode temporario' }
         & $portableNode -e "const bytenode = require('bytenode'); bytenode.compileFile({ filename: 'dist/server.cjs', output: 'dist/server.jsc' });"
+        if ($LASTEXITCODE -ne 0) { throw 'Falha ao compilar server.jsc com bytenode' }
         Remove-Item -Recurse -Force (Join-Path $stageApp 'backend\node_modules') -ErrorAction SilentlyContinue
         Remove-Item -Force (Join-Path $stageApp 'backend\package-lock.json') -ErrorAction SilentlyContinue
     }
@@ -126,10 +134,10 @@ if ($PublicModulusB64 -and $PublicExponentB64) {
     } finally { $rsa.Dispose() }
 }
 
-$guardSrc = (Get-Content -Path (Join-Path $rootDir 'apps\desktop\license_guard.py') -Raw -Encoding UTF8) `
-    .Replace('__WORKLINE_RSA_MODULUS_B64__', $modulusB64) `
-    .Replace('__WORKLINE_RSA_EXPONENT_B64__', $exponentB64) `
-    .Replace('__WORKLINE_VERSION_TAG__', $versionTag)
+$guardSrc = Get-Content -Path (Join-Path $rootDir 'apps\desktop\license_guard.py') -Raw -Encoding UTF8
+$guardSrc = $guardSrc.Replace('__WORKLINE_RSA_MODULUS_B64__', $modulusB64)
+$guardSrc = $guardSrc.Replace('__WORKLINE_RSA_EXPONENT_B64__', $exponentB64)
+$guardSrc = $guardSrc.Replace('__WORKLINE_VERSION_TAG__', $versionTag)
 [System.IO.File]::WriteAllText((Join-Path $stageApp 'license_guard.py'), $guardSrc, $utf8NoBom)
 Copy-Item -Path (Join-Path $rootDir 'apps\desktop\embedded_routing.py') -Destination (Join-Path $stageApp 'embedded_routing.py') -Force
 Copy-Item -Path (Join-Path $rootDir 'apps\desktop\windows_shortcut.py') -Destination (Join-Path $stageApp 'windows_shortcut.py') -Force

@@ -87,9 +87,8 @@ jobs:
         run: |
           $tag = '${{ steps.changelog.outputs.tag }}'
           $ver = '${{ steps.changelog.outputs.ver }}'
-          $notes = [System.IO.File]::ReadAllText('release-notes.md', [System.Text.Encoding]::UTF8)
           $dlUrl = "https://github.com/$($env:GITHUB_REPOSITORY)/releases/download/$tag/WorkLine-Update-v$ver.zip"
-          powershell -ExecutionPolicy Bypass -File ./scripts/build-update-zip.ps1 -Compile -Notes $notes -DownloadUrl $dlUrl
+          & ./scripts/build-update-zip.ps1 -Compile -NotesFile 'release-notes.md' -DownloadUrl $dlUrl
 
       - name: Publicar Release no GitHub
         uses: softprops/action-gh-release@v2
