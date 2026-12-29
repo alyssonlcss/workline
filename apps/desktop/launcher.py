@@ -12,6 +12,7 @@ o backend Node.js + motor offline Python/Valhalla e encerra toda a
 import atexit
 import base64
 import ctypes
+import json
 import os
 import socket
 import subprocess
@@ -361,12 +362,26 @@ def main() -> None:
 
     window_holder = {"window": None}
 
+    def _read_cache_buster() -> str:
+        try:
+            ver_file = app_dir / "version.json"
+            if ver_file.exists():
+                meta = json.loads(ver_file.read_text(encoding="utf-8"))
+                v = str(meta.get("version", "")).strip()
+                b = str(meta.get("builtAt", "")).strip().replace(":", "").replace("-", "")
+                if v:
+                    return f"{v}-{b}" if b else v
+        except Exception:
+            pass
+        return str(int(time.time()))
+
     def start_app_background():
         win = window_holder["window"]
         try:
             runtime.start_backend()
             if runtime.wait_for_backend(35.0):
-                win.load_url(f"http://127.0.0.1:{runtime.port}/")
+                cb = _read_cache_buster()
+                win.load_url(f"http://127.0.0.1:{runtime.port}/?v={cb}")
             else:
                 log_path = data_dir / "workline-desktop.log"
                 win.load_html(

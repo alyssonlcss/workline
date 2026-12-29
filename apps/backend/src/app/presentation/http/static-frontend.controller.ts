@@ -76,8 +76,16 @@ export async function registerStaticFrontendRoutes(server: FastifyInstance): Pro
       try {
         const info = await stat(candidatePath);
         if (info.isFile()) {
-          const mime = MIME_TYPES[extname(candidatePath).toLowerCase()] || 'application/octet-stream';
+          const ext = extname(candidatePath).toLowerCase();
+          const mime = MIME_TYPES[ext] || 'application/octet-stream';
           reply.header('Content-Type', mime);
+          if (ext === '.html') {
+            reply.header('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+            reply.header('Pragma', 'no-cache');
+            reply.header('Expires', '0');
+          } else {
+            reply.header('Cache-Control', 'no-cache');
+          }
           return reply.send(createReadStream(candidatePath));
         }
       } catch {
@@ -86,6 +94,9 @@ export async function registerStaticFrontendRoutes(server: FastifyInstance): Pro
     }
 
     reply.header('Content-Type', 'text/html; charset=utf-8');
+    reply.header('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    reply.header('Pragma', 'no-cache');
+    reply.header('Expires', '0');
     return reply.send(createReadStream(indexHtmlPath));
   });
 }

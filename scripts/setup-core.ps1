@@ -109,7 +109,9 @@ function Stop-WorkLineProcesses([string]$RootDir) {
     $norm = [System.IO.Path]::GetFullPath($RootDir).ToLowerInvariant()
     try {
         $procs = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object {
-            $_.CommandLine -and $_.CommandLine.ToLowerInvariant().Contains($norm) -and ($_.ProcessId -ne $PID)
+            $cmd = if ($_.CommandLine) { $_.CommandLine.ToLowerInvariant() } else { '' }
+            $exe = if ($_.ExecutablePath) { $_.ExecutablePath.ToLowerInvariant() } else { '' }
+            ($cmd.Contains($norm) -or $exe.Contains($norm)) -and ($_.ProcessId -ne $PID)
         }
         foreach ($p in $procs) {
             if ($p.Name -match '^(node|python|pythonw)\.exe$') {
