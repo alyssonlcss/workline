@@ -3391,9 +3391,7 @@ type SavedFilterState = {
       .rpt-glass-card {
         padding: 16px 18px;
         border-radius: 16px;
-        background: rgba(255, 255, 255, 0.82);
-        backdrop-filter: blur(18px);
-        -webkit-backdrop-filter: blur(18px);
+        background: rgba(255, 255, 255, 0.96);
         border: 1px solid var(--border);
         box-shadow: 0 2px 10px rgba(60, 40, 30, 0.06);
         display: grid;
@@ -3402,7 +3400,7 @@ type SavedFilterState = {
       }
 
       /* ── KPI sections ── */
-      .kpi-section { position: relative; overflow: hidden; padding: 18px 22px; border-radius: 14px; background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 1px solid var(--border, #e2e8f0); box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); display: grid; gap: 14px; }
+      .kpi-section { position: relative; overflow: hidden; padding: 18px 22px; border-radius: 14px; background: rgba(255, 255, 255, 0.97); border: 1px solid var(--border, #e2e8f0); box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); display: grid; gap: 14px; content-visibility: auto; contain-intrinsic-size: auto 720px; }
       .kpi-section::before { content: ''; position: absolute; inset: -1px; border-top: 3.5px solid #94a3b8; border-right: 3.5px solid #94a3b8; border-left: 0 solid transparent; border-bottom: 0 solid transparent; border-top-right-radius: 14px; clip-path: polygon(100% 0, 45% 0, 92% 3.5px, calc(100% - 3.5px) 8%, 100% 55%); -webkit-mask-image: radial-gradient(ellipse 65% 65% at 100% 0%, #000 0%, rgba(0, 0, 0, 0.65) 45%, transparent 100%); mask-image: radial-gradient(ellipse 65% 65% at 100% 0%, #000 0%, rgba(0, 0, 0, 0.65) 45%, transparent 100%); pointer-events: none; }
       .kpi-section--hit { border-color: #bfdbfe; background: radial-gradient(ellipse 46% 52% at 100% 0%, rgba(37, 99, 235, 0.13) 0%, rgba(37, 99, 235, 0.04) 36%, rgba(255, 255, 255, 0) 76%), rgba(255, 255, 255, 0.96); }
       .kpi-section--hit::before { border-top-color: #2563eb; border-right-color: #2563eb; }
@@ -3581,6 +3579,8 @@ type SavedFilterState = {
       .rpt-section {
         display: grid;
         gap: 14px;
+        content-visibility: auto;
+        contain-intrinsic-size: auto 480px;
       }
 
       .rpt-section-title {
@@ -3650,9 +3650,7 @@ type SavedFilterState = {
         overflow-x: auto;
         border-radius: 16px;
         border: 1px solid var(--border);
-        background: rgba(255, 255, 255, 0.82);
-        backdrop-filter: blur(18px);
-        -webkit-backdrop-filter: blur(18px);
+        background: rgba(255, 255, 255, 0.96);
         box-shadow: 0 2px 10px rgba(60, 40, 30, 0.06);
       }
 
@@ -3757,7 +3755,7 @@ type SavedFilterState = {
 
       /* ── Plano de Ação Inteligente ── */
       .rpt-action-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(440px, 1fr)); gap: 14px; }
-      .rpt-action-card { position: relative; overflow: hidden; padding: 16px 18px; border-radius: 12px; border: 1px solid #fecdd3; background: radial-gradient(ellipse 65% 75% at 100% 0%, rgba(192, 18, 45, 0.12) 0%, rgba(192, 18, 45, 0.04) 38%, rgba(255, 255, 255, 0) 80%), rgba(255, 255, 255, 0.96); display: grid; gap: 10px; align-content: start; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); }
+      .rpt-action-card { position: relative; overflow: hidden; padding: 16px 18px; border-radius: 12px; border: 1px solid #fecdd3; background: radial-gradient(ellipse 65% 75% at 100% 0%, rgba(192, 18, 45, 0.12) 0%, rgba(192, 18, 45, 0.04) 38%, rgba(255, 255, 255, 0) 80%), rgba(255, 255, 255, 0.96); display: grid; gap: 10px; align-content: start; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); content-visibility: auto; contain-intrinsic-size: auto 220px; }
       .rpt-action-card::before { content: ''; position: absolute; inset: -1px; border-top: 3px solid #c0122d; border-right: 3px solid #c0122d; border-left: 0 solid transparent; border-bottom: 0 solid transparent; border-top-right-radius: 12px; clip-path: polygon(100% 0, 20% 0, 88% 3px, calc(100% - 3px) 12%, 100% 80%); -webkit-mask-image: radial-gradient(ellipse 90% 90% at 100% 0%, #000 0%, rgba(0, 0, 0, 0.6) 45%, transparent 95%); mask-image: radial-gradient(ellipse 90% 90% at 100% 0%, #000 0%, rgba(0, 0, 0, 0.6) 45%, transparent 95%); pointer-events: none; }
       .rpt-action-head { display: grid; gap: 5px; padding-bottom: 8px; border-bottom: 1px solid rgba(192, 18, 45, 0.14); }
       .rpt-action-title-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
@@ -3815,7 +3813,7 @@ type SavedFilterState = {
         gap: 18px;
       }
 
-      .rpt-osdia-card { position: relative; background: transparent; border: none; border-top: 1px solid rgba(148, 163, 184, 0.38); border-radius: 0; padding: 14px 0 4px; display: grid; gap: 10px; box-shadow: none; }
+      .rpt-osdia-card { position: relative; background: transparent; border: none; border-top: 1px solid rgba(148, 163, 184, 0.38); border-radius: 0; padding: 14px 0 4px; display: grid; gap: 10px; box-shadow: none; content-visibility: auto; contain-intrinsic-size: auto 240px; }
       .rpt-osdia-card:first-child { border-top: none; padding-top: 4px; }
 
       .rpt-osdia-card-head {
@@ -4160,7 +4158,7 @@ type SavedFilterState = {
          ANALYTIC VIEW
          ====================================== */
 
-      .analytic-kpi-section { position: relative; overflow: hidden; background: rgba(255, 255, 255, 0.94); border: 1px solid var(--border, #e2e8f0); border-radius: 14px; padding: 18px 20px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); backdrop-filter: blur(8px); }
+      .analytic-kpi-section { position: relative; overflow: hidden; background: rgba(255, 255, 255, 0.97); border: 1px solid var(--border, #e2e8f0); border-radius: 14px; padding: 18px 20px; margin-bottom: 20px; box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); content-visibility: auto; contain-intrinsic-size: auto 560px; }
       .analytic-kpi-section::before { content: ''; position: absolute; inset: -1px; border-top: 3.5px solid #94a3b8; border-right: 3.5px solid #94a3b8; border-left: 0 solid transparent; border-bottom: 0 solid transparent; border-top-right-radius: 14px; clip-path: polygon(100% 0, 45% 0, 92% 3.5px, calc(100% - 3.5px) 8%, 100% 55%); -webkit-mask-image: radial-gradient(ellipse 65% 65% at 100% 0%, #000 0%, rgba(0, 0, 0, 0.65) 45%, transparent 100%); mask-image: radial-gradient(ellipse 65% 65% at 100% 0%, #000 0%, rgba(0, 0, 0, 0.65) 45%, transparent 100%); pointer-events: none; }
       .analytic-kpi-section--hit { border-color: #bfdbfe; background: radial-gradient(ellipse 48% 58% at 100% 0%, rgba(37, 99, 235, 0.14) 0%, rgba(37, 99, 235, 0.05) 35%, rgba(255, 255, 255, 0) 78%), rgba(255, 255, 255, 0.96); }
       .analytic-kpi-section--hit::before { border-top-color: #2563eb; border-right-color: #2563eb; }
@@ -5040,6 +5038,7 @@ type SavedFilterState = {
         * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
         .anim-el { opacity: 1 !important; transform: none !important; }
         .kpi-cr-fill { transition: none !important; }
+        .kpi-section, .analytic-kpi-section, .rpt-section, .rpt-osdia-card, .rpt-action-card { content-visibility: visible !important; }
         .kpi-section { break-inside: avoid; page-break-inside: avoid; }
         .rpt-section { break-inside: avoid; page-break-inside: avoid; }
         .exec-summary { break-inside: avoid; page-break-inside: avoid; }

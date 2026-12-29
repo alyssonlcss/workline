@@ -67,6 +67,7 @@ export const HTML_EXPORT_CSS = `
     position: relative; overflow: hidden; padding: 18px 20px; border-radius: 14px;
     background: #ffffff; border: 1px solid #e2e8f0;
     box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04); display: grid; gap: 12px;
+    content-visibility: auto; contain-intrinsic-size: auto 640px;
   }
   .wl-card--hit, .wl-card--miss { border-color: #bfdbfe; }
   .wl-card--miss { border-color: #fecdd3; }
@@ -204,6 +205,8 @@ export const HTML_EXPORT_CSS = `
   .toc-tip { position: absolute; right: calc(100% + 8px); top: 50%; transform: translateY(-50%); background: rgba(30,64,175,0.88); color: #fff; font-size: 10px; font-weight: 700; line-height: 1.35; padding: 2px 8px; border-radius: 999px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity 0.18s ease; backdrop-filter: blur(6px); }
   .toc a.aux .toc-tip { background: rgba(51,65,85,0.88); }
   .wl-card, .team-block, .ev-item, .ap-item { min-width: 0; }
+  .team-block { content-visibility: auto; contain-intrinsic-size: auto 220px; }
+  .ap-item { content-visibility: auto; contain-intrinsic-size: auto 120px; }
   .toc a.active .toc-tip { opacity: 0.42; }
   .toc:hover a.active .toc-tip, .toc a:hover .toc-tip { opacity: 1; }
   @media (max-width: 960px) {
