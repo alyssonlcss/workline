@@ -477,21 +477,28 @@ type SavedFilterState = {
           <ng-container *ngIf="reportData() as report">
 
             <!-- Hero header -->
-            <div class="rpt-hero">
-              <div class="rpt-hero-left">
-                <h1 class="rpt-hero-title">WorkLine</h1>
-                <span class="rpt-hero-meta" style="font-size: 1.1em; color: var(--text-dark); font-weight: 500; margin-bottom: 4px;">Relatório {{ reportTypeLabel() }}</span>
-                <span class="rpt-hero-meta">Gerado em {{ report.generatedAt | date:'dd/MM/yyyy HH:mm' }}</span>
-                <span *ngIf="periodRangeLabel()" class="rpt-hero-meta">Período de referência: {{ periodRangeLabel() }}</span>
-                <span class="rpt-hero-author">Autor: Alysson Pinheiro &mdash; Analista de Dados</span>
+            <div class="rpt-unified-card">
+              <div class="rpt-hero" [class.rpt-hero--solo]="(reportType() === 'operacional' && (!operationalDisplayOptions().showExecutiveSummary || !report.executiveSummary))">
+                <div class="rpt-hero-left">
+                  <div class="rpt-hero-brand">
+                    <h1 class="rpt-hero-title">WorkLine</h1>
+                    <span class="rpt-hero-badge">Relatório {{ reportTypeLabel() }}</span>
+                  </div>
+                  <div class="rpt-hero-meta-row">
+                    <span>Gerado em {{ report.generatedAt | date:'dd/MM/yyyy HH:mm' }}</span>
+                    <span *ngIf="periodRangeLabel()">· Período: <strong>{{ periodRangeLabel() }}</strong></span>
+                    <span class="rpt-hero-author">· Alysson Pinheiro — Analista de Dados</span>
+                  </div>
+                </div>
+                <div class="rpt-hero-actions">
+                  <button class="rpt-export-btn" (click)="openExportModal()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Exportar Relatório</span></button>
+                  <button class="rpt-export-btn rpt-export-btn-blue" (click)="openWarningModal()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span>Enviar Aviso</span></button>
+                  <app-display-options-dropdown *ngIf="reportType() === 'analitico'" [options]="displayOptions()" (optionsChange)="displayOptions.set($event)" />
+                  <app-operational-display-options-dropdown *ngIf="reportType() === 'operacional'" [availableKpis]="availableOperationalKpiNames(report.kpis)" [options]="operationalDisplayOptions()" (optionsChange)="operationalDisplayOptions.set($event)" />
+                </div>
               </div>
-
-              <div class="rpt-hero-actions" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px;">
-                <button class="rpt-export-btn" (click)="openExportModal()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>Exportar Relatório</span></button>
-                <button class="rpt-export-btn rpt-export-btn-blue" (click)="openWarningModal()"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg><span>Enviar Aviso</span></button>
-                <app-display-options-dropdown *ngIf="reportType() === 'analitico'" [options]="displayOptions()" (optionsChange)="displayOptions.set($event)" />
-                <app-operational-display-options-dropdown *ngIf="reportType() === 'operacional'" [availableKpis]="availableOperationalKpiNames(report.kpis)" [options]="operationalDisplayOptions()" (optionsChange)="operationalDisplayOptions.set($event)" />
-              </div>
+              <app-operational-executive-summary id="rpt-exec-summary" *ngIf="reportType() === 'operacional' && operationalDisplayOptions().showExecutiveSummary && report.executiveSummary" [embedded]="true" [report]="report" [visibleKpis]="visibleOperationalKpis(report.kpis)" (selectKpi)="scrollToKpiSection($event)" />
+              <app-analytic-executive-summary id="rpt-exec-summary" *ngIf="reportType() === 'analitico'" [embedded]="true" [report]="report" [scope]="analyticSummaryScope()" [resolveTeamType]="resolveTeamTypeBound" (scopeChange)="analyticSummaryScope.set($event)" />
             </div>
 
             <!-- Export Modal -->
@@ -753,7 +760,6 @@ type SavedFilterState = {
 
             <!-- TOC Scroll Spy sidebar -->
             <app-toc-nav [kpis]="visibleOperationalKpis(report.kpis)" />
-            <app-operational-executive-summary id="rpt-exec-summary" *ngIf="operationalDisplayOptions().showExecutiveSummary && report.executiveSummary" [report]="report" [visibleKpis]="visibleOperationalKpis(report.kpis)" (selectKpi)="scrollToKpiSection($event)" />
 
             <!-- KPI sections with bar charts -->
             <ng-container *ngIf="report.kpis.length > 0">
@@ -1607,7 +1613,6 @@ type SavedFilterState = {
 
               <!-- TOC sidebar — mesmo sistema do modo operacional -->
               <app-toc-nav [kpis]="report.kpis" />
-              <app-analytic-executive-summary id="rpt-exec-summary" [report]="report" [scope]="analyticSummaryScope()" [resolveTeamType]="resolveTeamTypeBound" (scopeChange)="analyticSummaryScope.set($event)" />
 
               <!-- Gráfico de Tendência Macro por KPI -->
               <section class="analytic-kpi-section" [id]="'kpi-' + i" *ngFor="let kpi of report.kpis; let i = index" [class.analytic-kpi-section--hit]="kpi.direction === 'higher-is-better' ? kpi.average >= kpi.metaTarget : kpi.average <= kpi.metaTarget" [class.analytic-kpi-section--miss]="kpi.direction === 'higher-is-better' ? kpi.average < kpi.metaTarget : kpi.average > kpi.metaTarget">
@@ -2467,50 +2472,32 @@ type SavedFilterState = {
         transform: none;
       }
 
-      /* ── Hero header ── */
+      /* ── Unified Executive Hero Card ── */
+      .rpt-unified-card {
+        position: relative; z-index: 30; border-radius: 18px; background: #ffffff;
+        border: 1px solid #e2e8f0; box-shadow: 0 4px 22px rgba(15, 23, 42, 0.055);
+      }
       .rpt-hero {
-        position: relative; z-index: 30;
-        display: flex;
-        align-items: center;
-        gap: 24px;
-        flex-wrap: wrap;
-        padding: 20px 24px;
-        border-radius: 20px;
-        background: rgba(255, 255, 255, 0.82);
-        backdrop-filter: blur(18px);
-        -webkit-backdrop-filter: blur(18px);
-        border: 1px solid var(--border);
-        box-shadow: 0 2px 12px rgba(60, 40, 30, 0.07);
+        position: relative; z-index: 35; display: flex; align-items: center; justify-content: space-between;
+        gap: 16px 24px; flex-wrap: wrap; padding: 18px 22px; border-radius: 17px 17px 0 0;
+        background: linear-gradient(135deg, #ffffff 0%, #f8fbff 55%, #eff6ff 100%);
+        border-bottom: 1px solid #e2e8f0;
       }
-
-      .rpt-hero-left {
-        flex: 1;
-        min-width: 180px;
-        display: grid;
-        gap: 4px;
+      .rpt-hero--solo { border-bottom: none; border-radius: 17px; }
+      .rpt-hero-left { flex: 1; min-width: 220px; display: grid; gap: 6px; }
+      .rpt-hero-brand { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+      .rpt-hero-title { margin: 0; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.03em; color: #0f172a; line-height: 1.1; }
+      .rpt-hero-badge {
+        display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px;
+        background: #dbeafe; color: #1d4ed8; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.01em;
       }
-
-      .rpt-hero-title {
-        margin: 0;
-        font-size: 1.55rem;
-        font-weight: 800;
-        letter-spacing: -0.025em;
-        color: var(--text);
+      .rpt-hero-meta-row {
+        display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px;
+        font-size: 0.74rem; color: #64748b; font-weight: 500;
       }
-
-      .rpt-hero-meta {
-        font-size: 0.74rem;
-        color: var(--muted);
-        font-weight: 500;
-      }
-
-      .rpt-hero-author {
-        font-size: 0.72rem;
-        color: var(--muted);
-        font-style: italic;
-        margin-top: 2px;
-        display: block;
-      }
+      .rpt-hero-meta-row strong { color: #334155; font-weight: 600; }
+      .rpt-hero-author { color: #64748b; font-style: italic; }
+      .rpt-hero-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 
       .rpt-hero-totals {
         display: flex;

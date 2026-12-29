@@ -15,7 +15,7 @@ import {
   standalone: true,
   imports: [CommonModule],
   template: `
-    <section class="asum-card" *ngIf="summary as s">
+    <section class="asum-card" [class.asum-card--embedded]="embedded" *ngIf="summary as s">
       <div class="asum-head">
         <div class="asum-head-left">
           <h2 class="asum-title">
@@ -150,6 +150,9 @@ import {
       display: grid;
       gap: 14px;
       box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+    }
+    .asum-card--embedded {
+      border: none; border-radius: 0 0 17px 17px; box-shadow: none; background: transparent; margin-bottom: 0; padding: 16px 22px 20px;
     }
 
     .asum-head {
@@ -529,6 +532,7 @@ export class AnalyticExecutiveSummaryComponent {
   @Input({ required: true }) report!: GeneratedReport;
   @Input() scope: AnalyticSummaryScope = 'all';
   @Input() resolveTeamType?: ResolveTeamTypeFn;
+  @Input() embedded = false;
   @Output() readonly scopeChange = new EventEmitter<AnalyticSummaryScope>();
 
   protected get summary(): AnalyticKpiSummaryData | null {

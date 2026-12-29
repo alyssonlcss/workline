@@ -12,7 +12,7 @@ import { buildOperationalSummaryView, type OperationalSummaryView } from '../ser
   imports: [CommonModule, UiIconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="opsum" *ngIf="view as v">
+    <section class="opsum" [class.opsum--embedded]="embedded" *ngIf="view as v">
       <div class="opsum-head">
         <div class="opsum-title-group">
           <span class="opsum-eyebrow">Painel Gerencial Operacional</span>
@@ -118,6 +118,9 @@ import { buildOperationalSummaryView, type OperationalSummaryView } from '../ser
       display: grid;
       gap: 14px;
       font-variant-numeric: tabular-nums;
+    }
+    .opsum--embedded {
+      border: none; border-radius: 0 0 17px 17px; box-shadow: none; background: transparent; padding: 16px 22px 20px;
     }
     .opsum-head {
       display: flex;
@@ -282,6 +285,7 @@ import { buildOperationalSummaryView, type OperationalSummaryView } from '../ser
 export class OperationalExecutiveSummaryComponent implements OnChanges {
   @Input({ required: true }) report!: GeneratedReport;
   @Input({ required: true }) visibleKpis: ReportKpiInsight[] = [];
+  @Input() embedded = false;
   @Output() readonly selectKpi = new EventEmitter<number>();
 
   protected view: OperationalSummaryView | null = null;
