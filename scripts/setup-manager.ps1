@@ -1,4 +1,4 @@
-﻿# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
+# Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 # Software proprietario e confidencial. Uso nao autorizado e proibido.
 #
 # Interface grafica (WPF) do Assistente de Manutencao / Setup do WorkLine Desktop:
