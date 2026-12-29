@@ -29,7 +29,7 @@ jobs:
           $tracked = git ls-files
           $forbidden = @('(^|/)\.env($|\.)', '(^|/)polos\.json$', '(^|/)bases\.json$', 'signing-private\.xml$', 'release-secret\.json$', '\.license$')
           foreach ($f in $tracked) {
-            if ($f -match '\.example\.') { continue }
+            if ($f -match '\.example(\.|$)') { continue }
             foreach ($pat in $forbidden) {
               if ($f -match $pat) { throw "Arquivo sensivel rastreado no Git: $f" }
             }

@@ -31,7 +31,7 @@ Write-Host '[1/5] Executando auditoria de seguranca no repositorio...' -Foregrou
 $tracked = & git -C $rootDir ls-files
 $forbiddenGit = @('(^|/)\.env($|\.)', '(^|/)polos\.json$', '(^|/)bases\.json$', 'signing-private\.xml$', 'release-secret\.json$', '\.license$')
 foreach ($f in $tracked) {
-    if ($f -match '\.example\.') { continue }
+    if ($f -match '\.example(\.|$)') { continue }
     foreach ($pat in $forbiddenGit) {
         if ($f -match $pat) {
             throw "BLOQUEIO DE SEGURANCA: arquivo sensivel rastreado no Git: $f. Remova com 'git rm --cached' antes de publicar."

@@ -146,14 +146,6 @@ foreach ($name in @('license_guard', 'embedded_routing', 'windows_shortcut', 'la
 Copy-Item -Path (Join-Path $rootDir 'scripts\portable-setup-runtime.ps1') -Destination (Join-Path $stageApp 'setup-runtime.ps1') -Force
 Copy-Item -Path (Join-Path $rootDir 'scripts\setup-core.ps1') -Destination (Join-Path $stageApp 'setup-core.ps1') -Force
 Copy-Item -Path (Join-Path $rootDir 'scripts\setup-manager.ps1') -Destination (Join-Path $stageApp 'setup-manager.ps1') -Force
-$cscExe = Join-Path $env:SystemRoot 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-if (Test-Path $cscExe) {
-    $dpiCs = Join-Path $stageDir 'wl-dpi.cs'
-    $dpiDll = Join-Path $stageApp 'wl-dpi.dll'
-    [System.IO.File]::WriteAllText($dpiCs, 'using System; using System.Runtime.InteropServices; public static class WlDpi { [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr v); [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); public static void Enable() { try { if (!SetProcessDpiAwarenessContext(new IntPtr(-4))) SetProcessDPIAware(); } catch { try { SetProcessDPIAware(); } catch {} } } }', $utf8NoBom)
-    & $cscExe /nologo /target:library "/out:$dpiDll" $dpiCs | Out-Null
-    Remove-Item -Force $dpiCs -ErrorAction SilentlyContinue
-}
 
 $verJson = @{ version = $appVersion; channel = $versionTag; builtAt = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json -Depth 2
 [System.IO.File]::WriteAllText((Join-Path $stageApp 'version.json'), $verJson, $utf8NoBom)
