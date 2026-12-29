@@ -5,6 +5,15 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ## [Unreleased]
 
+## [2.2.4] - 2026-12-29
+
+### Adicionado
+- add WorkLine core setup script with dependency and update management
+- add portable zip build script with backend bundling and bytecode compilation
+
+### Corrigido
+- evita lock em workline.ico durante atualizacao do Setup
+
 ## [2.2.3] - 2026-12-29
 
 ### Adicionado
