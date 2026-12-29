@@ -5,6 +5,15 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ## [Unreleased]
 
+## [2.2.8] - 2026-12-29
+
+### Adicionado
+- add dashboard component and html export styles utility
+- add dashboard component and html export styles utility
+
+### Alterado
+- oculta scrollbar nativa, estiliza scrollbars internos e otimiza scroll
+
 ## [2.2.7] - 2026-12-29
 
 ### Adicionado
