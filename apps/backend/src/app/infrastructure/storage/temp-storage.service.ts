@@ -16,17 +16,47 @@ export class TempStorageService {
     return join(this.baseDataDir, 'sessions', sessionId);
   }
 
-  public async getActiveJobDirectory(sessionId: string): Promise<string | undefined> {
-    const sessionDir = this.getSessionDirectory(sessionId);
+  private async findLatestJobInDir(sessionDir: string): Promise<{ dir: string; mtimeMs: number } | undefined> {
     if (!existsSync(sessionDir)) return undefined;
-    
-    const { readdir } = await import('node:fs/promises');
+    const { readdir, stat } = await import('node:fs/promises');
     const entries = await readdir(sessionDir, { withFileTypes: true });
-    const jobDirs = entries.filter(e => e.isDirectory());
-    if (jobDirs.length > 0) {
-      return join(sessionDir, jobDirs[0].name);
+    let best: { dir: string; mtimeMs: number } | undefined;
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const full = join(sessionDir, entry.name);
+      try {
+        const files = await readdir(full);
+        if (files.length === 0) continue;
+        const info = await stat(full);
+        if (!best || info.mtimeMs > best.mtimeMs) {
+          best = { dir: full, mtimeMs: info.mtimeMs };
+        }
+      } catch {
+        continue;
+      }
     }
-    return undefined;
+    return best;
+  }
+
+  public async getActiveJobDirectory(sessionId: string): Promise<string | undefined> {
+    // 1. Tenta o job mais recente da sessao atual
+    const own = await this.findLatestJobInDir(this.getSessionDirectory(sessionId));
+    if (own) return own.dir;
+
+    // 2. Fallback: se a sessao mudou (ex.: app fechado/reaberto), recupera o ultimo dataset extraido em disco
+    const sessionsRoot = join(this.baseDataDir, 'sessions');
+    if (!existsSync(sessionsRoot)) return undefined;
+    const { readdir } = await import('node:fs/promises');
+    const sessionDirs = await readdir(sessionsRoot, { withFileTypes: true });
+    let latest: { dir: string; mtimeMs: number } | undefined;
+    for (const sd of sessionDirs) {
+      if (!sd.isDirectory()) continue;
+      const candidate = await this.findLatestJobInDir(join(sessionsRoot, sd.name));
+      if (candidate && (!latest || candidate.mtimeMs > latest.mtimeMs)) {
+        latest = candidate;
+      }
+    }
+    return latest?.dir;
   }
 
   public getJobDirectory(sessionId: string, jobId: string): string {

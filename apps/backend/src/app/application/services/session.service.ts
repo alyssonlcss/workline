@@ -15,7 +15,6 @@ export interface UserSession {
 
 export class SessionService {
   private readonly sessions = new Map<string, UserSession>();
-  private readonly SESSION_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
   private readonly storageFile: string;
 
   public constructor(baseDir?: string) {
@@ -73,13 +72,6 @@ export class SessionService {
     const session = this.sessions.get(sessionId);
     if (!session) return null;
 
-    const now = Date.now();
-    if (now - session.lastAccessAt.getTime() > this.SESSION_TTL_MS) {
-      this.sessions.delete(sessionId);
-      this.saveSessions();
-      return null;
-    }
-
     session.lastAccessAt = new Date();
     this.saveSessions();
     return session;
@@ -91,14 +83,6 @@ export class SessionService {
   }
 
   public purgeExpiredSessions(): void {
-    const now = Date.now();
-    let changed = false;
-    for (const [id, session] of this.sessions.entries()) {
-      if (now - session.lastAccessAt.getTime() > this.SESSION_TTL_MS) {
-        this.sessions.delete(id);
-        changed = true;
-      }
-    }
-    if (changed) this.saveSessions();
+    // Sessoes permanecem persistidas ate logout explicito ou nova extracao
   }
 }

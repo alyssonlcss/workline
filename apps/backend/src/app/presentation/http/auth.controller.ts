@@ -20,6 +20,7 @@ export function registerAuthRoutes(server: FastifyInstance, sessionService: Sess
       httpOnly: true,
       sameSite: 'lax',
       secure: false, // Internal network / HTTP allowed
+      maxAge: 60 * 60 * 24 * 365, // Persiste entre fechamentos do app/navegador
     });
 
     return reply.send({
