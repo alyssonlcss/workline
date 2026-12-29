@@ -5,6 +5,11 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ## [Unreleased]
 
+## [2.2.11] - 2026-12-29
+
+### Corrigido
+- desativa garbage collector de 24h e valida CSVs no fallback do ultimo relatorio
+
 ## [2.2.10] - 2026-12-29
 
 ### Adicionado
