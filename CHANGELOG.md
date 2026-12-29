@@ -5,6 +5,11 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ## [Unreleased]
 
+## [2.2.10] - 2026-12-29
+
+### Adicionado
+- implement authentication controller, session management service, and temporary storage service
+
 ## [2.2.9] - 2026-12-29
 
 ### Alterado
