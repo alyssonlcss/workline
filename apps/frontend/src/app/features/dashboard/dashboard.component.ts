@@ -2452,11 +2452,11 @@ type SavedFilterState = {
 
       .workspace-stage {
         min-height: 100vh;
-        padding: 72px 40px 80px;
+        padding: 72px 58px 80px 36px;
         display: grid;
         gap: 28px;
         align-content: start;
-        max-width: 1600px;
+        max-width: 1240px;
         margin: 0 auto;
       }
 

@@ -6,7 +6,7 @@ export const HTML_EXPORT_CSS = `
   *, *::before, *::after { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
   body {
-    margin: 0; padding: 20px 28px 60px;
+    margin: 0; padding: 20px 52px 60px 28px;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
     background: linear-gradient(180deg, #f5f4f0 0%, #efede8 100%);
     color: #0f172a; line-height: 1.45; font-variant-numeric: tabular-nums;
