@@ -63,7 +63,10 @@ if (-not $unrelBody) {
     foreach ($c in $commits) {
         if ($c -match '^feat(\([^)]+\))?:\s*(.+)$')     { $added += "- $($Matches[2].Trim())" }
         elseif ($c -match '^fix(\([^)]+\))?:\s*(.+)$') { $fixed += "- $($Matches[2].Trim())" }
-        else { $changed += "- $($c -replace '^[a-z]+(\([^)]+\))?:\s*', '')" }
+        else {
+            $clean = ($c -replace '^[a-z]+(\([^)]+\))?:\s*', '').Trim()
+            $changed += "- $clean"
+        }
     }
 
     $parts = @()
