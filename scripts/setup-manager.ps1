@@ -21,7 +21,7 @@ $rootDir = Split-Path -Parent $appDir
 [xml]$xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="WorkLine Setup" Width="610" Height="515"
+        Title="WorkLine Setup" Width="610" SizeToContent="Height"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="True"
@@ -113,8 +113,21 @@ $rootDir = Split-Path -Parent $appDir
         <Button x:Name="CloseXBtn" Grid.Column="2" Content="&#215;" Width="30" Height="30" VerticalAlignment="Top" Background="Transparent" Foreground="#94A3B8" BorderThickness="0" FontSize="18" FontWeight="Bold" Cursor="Hand"/>
       </Grid>
 
-      <!-- Acoes principais -->
-      <StackPanel Grid.Row="1">
+      <!-- Painel de Primeira Instalacao (visivel apenas quando ainda nao instalado) -->
+      <Border x:Name="FirstInstallPanel" Grid.Row="1" Visibility="Collapsed" Background="#111C33" BorderBrush="#2563EB" BorderThickness="1" CornerRadius="12" Padding="18,16">
+        <StackPanel>
+          <TextBlock Text="Bem-vindo ao WorkLine!" FontFamily="Segoe UI" FontSize="16" FontWeight="Bold" Foreground="#F8FAFC" Margin="0,0,0,6"/>
+          <TextBlock Text="Detectamos que esta &#233; a primeira execu&#231;&#227;o neste computador. Clique em Instalar WorkLine abaixo para configurar tudo automaticamente:" FontFamily="Segoe UI" FontSize="12" Foreground="#CBD5E1" TextWrapping="Wrap" Margin="0,0,0,12"/>
+          <StackPanel Margin="4,0,0,0">
+            <TextBlock Text="&#8226; Baixar runtimes oficiais (Node.js v22 e Python 3.12)" FontSize="11.5" Foreground="#93C5FD" Margin="0,2"/>
+            <TextBlock Text="&#8226; Instalar interface desktop nativa e motor de rotas offline" FontSize="11.5" Foreground="#93C5FD" Margin="0,2"/>
+            <TextBlock Text="&#8226; Criar o &#237;cone WorkLine na pasta raiz, &#193;rea de Trabalho e Menu Iniciar" FontSize="11.5" Foreground="#93C5FD" Margin="0,2"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <!-- Acoes principais (Modo Manutencao — visivel quando ja instalado) -->
+      <StackPanel x:Name="MaintenancePanel" Grid.Row="1">
         <!-- Atualizar -->
         <Grid Margin="0,0,0,10">
           <Grid.ColumnDefinitions>
@@ -220,6 +233,8 @@ $btnUninstall   = $win.FindName('BtnUninstall')
 $btnLaunch      = $win.FindName('BtnLaunch')
 $btnClose       = $win.FindName('BtnClose')
 $closeXBtn      = $win.FindName('CloseXBtn')
+$firstPanel     = $win.FindName('FirstInstallPanel')
+$maintPanel     = $win.FindName('MaintenancePanel')
 
 $logoPath = Join-Path $appDir 'assets\workline-logo.png'
 if (Test-Path $logoPath) {
@@ -258,12 +273,17 @@ function Set-Busy([bool]$Busy) {
 function Refresh-State {
     $st = Get-WorkLineStatus -RootDir $rootDir
     $verBadge.Text = "v$($st.Version)"
-    if ($st.DepsOk) {
-        $depsSummary.Text = U "Todas as depend\u00eancias instaladas e prontas."
-        $txtDepsSub.Text  = U "Ambiente completo (Node, Python, pywebview, pyvalhalla, bytenode, puppeteer)"
+    if ($st.IsFirstSetup) {
+        $firstPanel.Visibility = 'Visible'
+        $maintPanel.Visibility = 'Collapsed'
+        $depsSummary.Text = U "Primeira instala\u00e7\u00e3o detectada \u2014 pronto para instalar."
+        $btnLaunch.Content = U "Instalar WorkLine"
     } else {
-        $depsSummary.Text = U ("Depend\u00eancias pendentes: " + ($st.MissingDeps -join ', '))
-        $txtDepsSub.Text  = U ("Faltando: " + ($st.MissingDeps -join ', ') + " \u2014 clique para instalar")
+        $firstPanel.Visibility = 'Collapsed'
+        $maintPanel.Visibility = 'Visible'
+        $depsSummary.Text = U "WorkLine instalado \u2014 Modo Manuten\u00e7\u00e3o (todas as depend\u00eancias OK)."
+        $txtDepsSub.Text  = U "Ambiente completo (Node, Python, pywebview, pyvalhalla, bytenode, puppeteer)"
+        $btnLaunch.Content = U "Abrir WorkLine"
     }
     $btnRollback.IsEnabled = $st.HasRollback
     $txtRollbackSub.Text = if ($st.HasRollback) {
@@ -285,11 +305,33 @@ $closeXBtn.Add_Click({ $win.Close() })
 $btnLaunch.Add_Click({
     $st = Get-WorkLineStatus -RootDir $rootDir
     if (-not $st.DepsOk) {
-        [System.Windows.MessageBox]::Show(
-            (U "Instale as depend\u00eancias pendentes antes de abrir o WorkLine."),
-            'WorkLine Setup', 'OK', 'Warning'
-        ) | Out-Null
-        return
+        Set-Busy $true
+        try {
+            Set-Progress (U "Instalando depend\u00eancias do WorkLine...") 35
+            $setupRuntime = Join-Path $appDir 'setup-runtime.ps1'
+            $psi = New-Object System.Diagnostics.ProcessStartInfo
+            $psi.FileName = 'powershell.exe'
+            $psi.Arguments = "-STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$setupRuntime`""
+            $psi.UseShellExecute = $false
+            $psi.CreateNoWindow = $true
+            $proc = [System.Diagnostics.Process]::Start($psi)
+            while (-not $proc.HasExited) { Pump-Ui; Start-Sleep -Milliseconds 80 }
+            if ($proc.ExitCode -ne 0) {
+                Set-Progress (U "Instala\u00e7\u00e3o n\u00e3o conclu\u00edda.") 0
+                Set-Busy $false
+                $null = Refresh-State
+                return
+            }
+            Set-Progress (U "Criando atalhos do WorkLine na pasta raiz e \u00c1rea de Trabalho...") 92
+            New-WorkLineShortcuts -RootDir $rootDir
+            Set-Progress (U "Instala\u00e7\u00e3o conclu\u00edda! Abrindo WorkLine...") 100
+        } catch {
+            Set-Busy $false
+            $null = Refresh-State
+            return
+        }
+    } else {
+        New-WorkLineShortcuts -RootDir $rootDir
     }
     $pyw = Join-Path $rootDir 'runtime\python\pythonw.exe'
     $launcher = Join-Path $appDir 'launcher.pyc'

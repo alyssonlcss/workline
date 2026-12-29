@@ -56,14 +56,41 @@ function Get-WorkLineStatus([string]$RootDir) {
     if (-not (Test-Path (Join-Path $appDir 'backend\node_modules\puppeteer')))        { $missing += 'puppeteer' }
 
     $updateUrl = Read-EnvValue -EnvPath $envFile -Key 'WORKLINE_UPDATE_URL'
+    $isInstalled = ($missing.Count -eq 0)
 
     return [PSCustomObject]@{
         Version       = $curVer
         HasRollback   = $hasRollback
         PrevVersion   = if ($prevVer) { $prevVer } else { 'anterior' }
         MissingDeps   = $missing
-        DepsOk        = ($missing.Count -eq 0)
+        DepsOk        = $isInstalled
+        IsFirstSetup  = (-not $isInstalled)
         UpdateUrl     = $updateUrl
+    }
+}
+
+function New-WorkLineShortcuts([string]$RootDir) {
+    $pyw = Join-Path $RootDir 'runtime\python\pythonw.exe'
+    $launcher = Join-Path $RootDir 'app\launcher.pyc'
+    $ico = Join-Path $RootDir 'app\assets\workline.ico'
+    if (-not (Test-Path $pyw) -or -not (Test-Path $launcher)) { return }
+
+    $shell = New-Object -ComObject WScript.Shell
+    $targets = @(
+        (Join-Path $RootDir 'WorkLine.lnk'),
+        (Join-Path ([Environment]::GetFolderPath('Desktop')) 'WorkLine.lnk'),
+        (Join-Path ([Environment]::GetFolderPath('Programs')) 'WorkLine.lnk')
+    )
+    foreach ($lnkPath in $targets) {
+        try {
+            $sc = $shell.CreateShortcut($lnkPath)
+            $sc.TargetPath = $pyw
+            $sc.Arguments = "`"$launcher`""
+            $sc.WorkingDirectory = $RootDir
+            $sc.Description = 'WorkLine — Plataforma Operacional Desktop'
+            if (Test-Path $ico) { $sc.IconLocation = "$ico,0" }
+            $sc.Save()
+        } catch {}
     }
 }
 
@@ -237,17 +264,17 @@ function Invoke-RollbackVersion([string]$RootDir) {
 function Invoke-UninstallWorkLine([string]$RootDir, [bool]$RemoveData = $false) {
     Stop-WorkLineProcesses -RootDir $RootDir
 
-    # Remover atalhos na Area de Trabalho e Menu Iniciar
+    # Remover atalhos na Raiz, Area de Trabalho e Menu Iniciar
+    $rootLnk = Join-Path $RootDir 'WorkLine.lnk'
     $desktopLnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'WorkLine.lnk'
     $programsLnk = Join-Path ([Environment]::GetFolderPath('Programs')) 'WorkLine.lnk'
-    Remove-Item -Force $desktopLnk -ErrorAction SilentlyContinue
-    Remove-Item -Force $programsLnk -ErrorAction SilentlyContinue
+    Remove-Item -Force $rootLnk, $desktopLnk, $programsLnk -ErrorAction SilentlyContinue
 
     # Agenda remocao limpa apos o Setup encerrar (evita lock no proprio script)
     $cleanupCmd = if ($RemoveData) {
         "ping 127.0.0.1 -n 3 >nul & rmdir /s /q `"$RootDir`""
     } else {
-        "ping 127.0.0.1 -n 3 >nul & rmdir /s /q `"$RootDir\app`" & rmdir /s /q `"$RootDir\runtime`" & rmdir /s /q `"$RootDir\backups`" & del /f /q `"$RootDir\Iniciar-WorkLine.bat`" `"$RootDir\Setup-WorkLine.bat`""
+        "ping 127.0.0.1 -n 3 >nul & rmdir /s /q `"$RootDir\app`" & rmdir /s /q `"$RootDir\runtime`" & rmdir /s /q `"$RootDir\backups`" & del /f /q `"$RootDir\Setup-WorkLine.bat`" `"$RootDir\WorkLine.lnk`""
     }
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = 'cmd.exe'

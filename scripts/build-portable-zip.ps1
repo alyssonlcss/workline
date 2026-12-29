@@ -52,6 +52,7 @@ if (Test-Path $stageDir) { Remove-Item -Recurse -Force $stageDir }
 Copy-Item -Path $baseBundle -Destination $stageDir -Recurse -Force
 Remove-Item -Force (Join-Path $stageDir 'WorkLine.exe') -ErrorAction SilentlyContinue
 Remove-Item -Force (Join-Path $stageDir 'WorkLine.vbs') -ErrorAction SilentlyContinue
+Remove-Item -Force (Join-Path $stageDir 'Iniciar-WorkLine.bat') -ErrorAction SilentlyContinue
 
 # 3. Proteger Backend: esbuild + bytenode (bytecode binário V8 .jsc)
 Write-Host '[3/5] Protegendo Backend (bundle único + bytecode binário V8 .jsc)...' -ForegroundColor Cyan
@@ -194,18 +195,13 @@ $verJson = @{ version = $appVersion; channel = $versionTag; builtAt = (Get-Date)
 $setupBat = "@echo off`r`ncd /d `"%~dp0`"`r`nstart `"`" powershell -STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"app\setup-manager.ps1`"`r`n"
 Set-Content -Path (Join-Path $stageDir 'Setup-WorkLine.bat') -Value $setupBat -Encoding ASCII
 
-# Criar Iniciar-WorkLine.bat (3 linhas limpas no modo completo, ou com bootstrap automático no modo -Slim)
+# No modo -Slim, remove runtimes (Node/Python) e node_modules (baixados sob demanda pelo Setup)
 # O atalho na Área de Trabalho e Menu Iniciar é criado automaticamente na 1ª execução pelo launcher.
 if ($Slim) {
-    Write-Host '      Modo -Slim ativo: removendo runtimes (Node/Python) e node_modules (baixados na 1ª execução)...' -ForegroundColor Cyan
+    Write-Host '      Modo -Slim ativo: removendo runtimes (Node/Python) e node_modules (baixados pelo Setup)...' -ForegroundColor Cyan
     Remove-Item -Recurse -Force (Join-Path $stageDir 'runtime') -ErrorAction SilentlyContinue
     Remove-Item -Recurse -Force (Join-Path $stageBackend 'node_modules') -ErrorAction SilentlyContinue
-    $batContent = "@echo off`r`ncd /d `"%~dp0`"`r`nif not exist `"runtime\node\node.exe`" goto setup`r`nif not exist `"runtime\python\pythonw.exe`" goto setup`r`nif not exist `"runtime\python\Lib\site-packages\webview`" goto setup`r`nif not exist `"runtime\python\Lib\site-packages\valhalla`" goto setup`r`nif not exist `"app\backend\node_modules\bytenode`" goto setup`r`nif not exist `"app\backend\node_modules\puppeteer`" goto setup`r`ngoto launch`r`n:setup`r`npowershell -STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"app\setup-runtime.ps1`"`r`nif errorlevel 1 exit /b 1`r`n:launch`r`nstart `"`" `"runtime\python\pythonw.exe`" `"app\launcher.pyc`"`r`n"
-    Set-Content -Path (Join-Path $stageDir 'Iniciar-WorkLine.bat') -Value $batContent -Encoding ASCII
 } else {
-    $batContent = "@echo off`r`ncd /d `"%~dp0`"`r`nstart `"`" `"runtime\python\pythonw.exe`" `"app\launcher.pyc`"`r`n"
-    Set-Content -Path (Join-Path $stageDir 'Iniciar-WorkLine.bat') -Value $batContent -Encoding ASCII
-
     # Remover ferramentas de dev/compilação do Python portável que não são usadas em runtime (~65 MB economizados)
     Write-Host '      Limpando arquivos de dev do runtime Python (pip, setuptools, wheel, binários de build)...' -ForegroundColor DarkGray
     $sitePackages = Join-Path $stageDir 'runtime\python\Lib\site-packages'
