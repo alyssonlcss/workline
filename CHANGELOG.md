@@ -5,6 +5,11 @@ O formato é baseado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.0.
 
 ## [Unreleased]
 
+## [2.2.9] - 2026-12-29
+
+### Alterado
+- memoiza agrupamento de OSs e ativa OnPush nas timelines e listas de KPI
+
 ## [2.2.8] - 2026-12-29
 
 ### Adicionado
