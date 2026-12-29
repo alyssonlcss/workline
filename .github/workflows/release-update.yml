@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Auditoria anti-vazamento no repositorio
         shell: pwsh
@@ -50,16 +52,42 @@ jobs:
           Push-Location apps/backend; npm ci; Pop-Location
           Push-Location apps/frontend; npm ci; Pop-Location
 
+      - name: Extrair notas da release (CHANGELOG.md ou commits)
+        id: changelog
+        shell: pwsh
+        run: |
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { 'v' + (Get-Content package.json -Raw | ConvertFrom-Json).version }
+          $ver = $tag -replace '^v', ''
+          $notes = '${{ github.event.inputs.notes }}'
+
+          if (-not $notes -and (Test-Path CHANGELOG.md)) {
+            $raw = [System.IO.File]::ReadAllText('CHANGELOG.md', [System.Text.Encoding]::UTF8)
+            $pat = "(?s)## \[$([regex]::Escape($ver))\][^\r\n]*\r?\n(.*?)(?=\r?\n## \[|\z)"
+            $m = [regex]::Match($raw, $pat)
+            if ($m.Success) { $notes = $m.Groups[1].Value.Trim() }
+          }
+
+          if (-not $notes) {
+            $prevTag = (git describe --tags --abbrev=0 "${tag}^" 2>$null)
+            $range = if ($prevTag) { "$($prevTag.Trim())..HEAD" } else { 'HEAD' }
+            $commits = git log $range --no-merges --pretty=format:'- %s' | Where-Object { $_ -and $_ -notmatch '^- chore:\s*release\b' }
+            if ($commits) { $notes = "### Alteracoes nesta versao`n" + ($commits -join "`n") }
+            else { $notes = "Release $tag do WorkLine." }
+          }
+
+          [System.IO.File]::WriteAllText('release-notes.md', $notes, (New-Object System.Text.UTF8Encoding($false)))
+          Write-Output "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          Write-Output "ver=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+
       - name: Gerar WorkLine-Update-vX.Y.Z.zip (SEM .env e SOMENTE com chave publica RSA)
         shell: pwsh
         env:
           WORKLINE_RSA_MODULUS_B64: ${{ secrets.WORKLINE_RSA_MODULUS_B64 }}
           WORKLINE_RSA_EXPONENT_B64: ${{ secrets.WORKLINE_RSA_EXPONENT_B64 }}
         run: |
-          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { 'v' + (Get-Content package.json -Raw | ConvertFrom-Json).version }
-          $ver = $tag -replace '^v', ''
-          $notes = '${{ github.event.inputs.notes }}'
-          if (-not $notes) { $notes = "Release $tag do WorkLine." }
+          $tag = '${{ steps.changelog.outputs.tag }}'
+          $ver = '${{ steps.changelog.outputs.ver }}'
+          $notes = [System.IO.File]::ReadAllText('release-notes.md', [System.Text.Encoding]::UTF8)
           $dlUrl = "https://github.com/$($env:GITHUB_REPOSITORY)/releases/download/$tag/WorkLine-Update-v$ver.zip"
           powershell -ExecutionPolicy Bypass -File ./scripts/build-update-zip.ps1 -Compile -Notes $notes -DownloadUrl $dlUrl
 
@@ -69,4 +97,4 @@ jobs:
           files: |
             dist-portable/WorkLine-Update-*.zip
             dist-portable/latest.json
-          body: ${{ github.event.inputs.notes || 'Atualizacao automatica do WorkLine Desktop (sem .env / sem credenciais).' }}
+          body_path: release-notes.md
