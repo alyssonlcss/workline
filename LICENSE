@@ -1,23 +1,44 @@
+WorkLine — Licença de Software Proprietário (Todos os Direitos Reservados)
 Copyright (c) 2026 Alysson Pinheiro. Todos os direitos reservados.
 
-SOFTWARE PROPRIETÁRIO E CONFIDENCIAL
+1. PROPRIEDADE INTELECTUAL
+Este software, incluindo todo o seu código-fonte, binários compilados,
+pacotes de distribuição, scripts, interfaces, documentação e ativos visuais
+("Software"), é propriedade exclusiva de Alysson Pinheiro e é protegido pela
+Lei de Software (Lei nº 9.609/1998), pela Lei de Direitos Autorais
+(Lei nº 9.610/1998) e por tratados internacionais de direitos autorais.
 
-Este software e seu código-fonte são propriedade exclusiva de Alysson Pinheiro
-e estão protegidos pelas leis de direitos autorais do Brasil (Lei nº 9.609/98 —
-Lei do Software) e tratados internacionais de propriedade intelectual.
+2. RESTRIÇÕES DE USO
+A disponibilidade deste repositório ou de seus pacotes de atualização
+("Releases") NÃO concede nenhuma licença de código aberto (open-source).
+Sem autorização prévia, expressa e por escrito do titular, é estritamente
+proibido:
+  a) Usar, instalar ou executar o Software sem uma chave de licença válida
+     emitida exclusivamente pelo titular;
+  b) Copiar, reproduzir, redistribuir, sublicenciar, alugar, vender ou
+     compartilhar o Software ou suas chaves de licença com terceiros;
+  c) Modificar, adaptar, traduzir ou criar obras derivadas do Software;
+  d) Realizar engenharia reversa, descompilação, desmontagem ou tentar
+     extrair o código-fonte, chaves criptográficas ou mecanismos de
+     licenciamento.
 
-É EXPRESSAMENTE PROIBIDO, sem autorização prévia e por escrito de Alysson Pinheiro:
+3. LICENÇA DE USO AUTORIZADO
+O uso do Software é permitido exclusivamente a usuários expressamente
+autorizados pelo titular, mediante chave de licença individual (vinculada
+à máquina e/ou prazo de validade definidos na emissão), limitada ao escopo
+autorizado.
 
-  - Copiar, reproduzir ou duplicar este software, no todo ou em parte;
-  - Modificar, adaptar, traduzir ou criar obras derivadas;
-  - Distribuir, sublicenciar, vender, alugar ou transferir este software a terceiros;
-  - Realizar engenharia reversa, descompilar ou desmontar o software;
-  - Utilizar este software para qualquer finalidade comercial ou não comercial
-    sem autorização expressa.
+4. ISENÇÃO DE GARANTIA
+O Software é fornecido "no estado em que se encontra" ("AS IS"), sem
+garantias de qualquer natureza, expressas ou implícitas. Em nenhuma hipótese
+o titular será responsável por quaisquer danos diretos ou indiretos
+decorrentes do uso ou da impossibilidade de uso do Software.
 
-O uso não autorizado deste software constitui violação dos direitos autorais
-e poderá resultar em sanções civis e penais nos termos da legislação vigente.
+-------------------------------------------------------------------------------
+ENGLISH SUMMARY — PROPRIETARY LICENSE (ALL RIGHTS RESERVED)
+Copyright (c) 2026 Alysson Pinheiro. All rights reserved.
 
-Para licenciamento ou autorizações, entre em contato com o titular dos direitos.
-
-ALL RIGHTS RESERVED.
+This software and its associated files, binaries, and releases are proprietary
+and confidential. No open-source license is granted. Unauthorized copying,
+modification, reverse engineering, redistribution, or use without a valid
+license key issued by the copyright holder is strictly prohibited.

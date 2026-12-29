@@ -10,7 +10,9 @@
 param(
     [switch]$Compile,
     [string]$Notes = 'Melhorias de desempenho e correcoes gerais.',
-    [string]$DownloadUrl = ''
+    [string]$DownloadUrl = '',
+    [string]$PublicModulusB64 = $env:WORKLINE_RSA_MODULUS_B64,
+    [string]$PublicExponentB64 = $env:WORKLINE_RSA_EXPONENT_B64
 )
 
 $ErrorActionPreference = 'Stop'
@@ -39,12 +41,20 @@ if ($Compile) {
 
 $portableNode = Join-Path $baseDir 'runtime\node\node.exe'
 $portablePy   = Join-Path $baseDir 'runtime\python\python.exe'
+if (-not (Test-Path $portableNode)) {
+    $sysNode = (Get-Command node -ErrorAction SilentlyContinue)
+    if ($sysNode) { $portableNode = $sysNode.Source }
+}
+if (-not (Test-Path $portablePy)) {
+    $sysPy = (Get-Command python -ErrorAction SilentlyContinue)
+    if ($sysPy) { $portablePy = $sysPy.Source }
+}
 $privateKeyFile = Join-Path $cacheDir 'signing-private.xml'
 if (-not (Test-Path $portableNode) -or -not (Test-Path $portablePy)) {
-    throw "Base portavel nao encontrada em $baseDir. Execute 'npm run build' ao menos uma vez antes de gerar updates."
+    throw "Runtime Node/Python nao encontrado em $baseDir nem no PATH."
 }
-if (-not (Test-Path $privateKeyFile)) {
-    throw "Chave de assinatura $privateKeyFile nao encontrada. Gere o pacote inicial primeiro."
+if ((-not $PublicModulusB64 -or -not $PublicExponentB64) -and (-not (Test-Path $privateKeyFile))) {
+    throw "Informe WORKLINE_RSA_MODULUS_B64/EXPONENT_B64 ou gere o pacote inicial primeiro para criar $privateKeyFile."
 }
 
 if (Test-Path $stageDir) { Remove-Item -Recurse -Force $stageDir }
@@ -103,13 +113,18 @@ if (Test-Path (Join-Path $rootDir 'apps\desktop\assets')) {
     Copy-Item -Path (Join-Path $rootDir 'apps\desktop\assets') -Destination (Join-Path $stageApp 'assets') -Recurse -Force
 }
 
-$rsa = New-Object System.Security.Cryptography.RSACryptoServiceProvider(2048)
-try {
-    $rsa.FromXmlString((Get-Content -Path $privateKeyFile -Raw -Encoding UTF8))
-    $pubParams   = $rsa.ExportParameters($false)
-    $modulusB64  = [Convert]::ToBase64String($pubParams.Modulus)
-    $exponentB64 = [Convert]::ToBase64String($pubParams.Exponent)
-} finally { $rsa.Dispose() }
+if ($PublicModulusB64 -and $PublicExponentB64) {
+    $modulusB64  = $PublicModulusB64.Trim()
+    $exponentB64 = $PublicExponentB64.Trim()
+} else {
+    $rsa = New-Object System.Security.Cryptography.RSACryptoServiceProvider(2048)
+    try {
+        $rsa.FromXmlString((Get-Content -Path $privateKeyFile -Raw -Encoding UTF8))
+        $pubParams   = $rsa.ExportParameters($false)
+        $modulusB64  = [Convert]::ToBase64String($pubParams.Modulus)
+        $exponentB64 = [Convert]::ToBase64String($pubParams.Exponent)
+    } finally { $rsa.Dispose() }
+}
 
 $guardSrc = (Get-Content -Path (Join-Path $rootDir 'apps\desktop\license_guard.py') -Raw -Encoding UTF8) `
     .Replace('__WORKLINE_RSA_MODULUS_B64__', $modulusB64) `
@@ -134,6 +149,18 @@ Copy-Item -Path (Join-Path $rootDir 'scripts\setup-manager.ps1') -Destination (J
 
 $verJson = @{ version = $appVersion; channel = $versionTag; builtAt = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json -Depth 2
 [System.IO.File]::WriteAllText((Join-Path $stageApp 'version.json'), $verJson, $utf8NoBom)
+
+# Auditoria de seguranca: garante ZERO .env, credenciais, arquivos operacionais ou codigo fonte no ZIP
+$forbiddenPatterns = @('\.env$', '\.env\.', 'polos\.json$', 'bases\.json$', 'signing-private\.xml$', 'release-secret\.json$', '\.csv$', '\.xlsx?$', '\.map$', '\.py$', '\.license$')
+$stageFiles = Get-ChildItem -Path $stageDir -Recurse -File
+foreach ($f in $stageFiles) {
+    foreach ($pat in $forbiddenPatterns) {
+        if ($f.Name -match $pat) {
+            Remove-Item -Recurse -Force $stageDir -ErrorAction SilentlyContinue
+            throw "BLOQUEIO DE SEGURANCA: arquivo proibido detectado no pacote de atualizacao: $($f.FullName)"
+        }
+    }
+}
 
 # 3. Gerar WorkLine-Update-vX.Y.Z.zip + latest.json
 Write-Host "[4/4] Gerando WorkLine-Update-v$appVersion.zip e latest.json..." -ForegroundColor Cyan

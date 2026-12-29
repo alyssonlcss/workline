@@ -1,0 +1,72 @@
+name: Release WorkLine Update
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: 'Notas da release'
+        required: false
+        default: 'Melhorias de desempenho e correcoes gerais.'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish-update:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Auditoria anti-vazamento no repositorio
+        shell: pwsh
+        run: |
+          $tracked = git ls-files
+          $forbidden = @('(^|/)\.env($|\.)', '(^|/)polos\.json$', '(^|/)bases\.json$', 'signing-private\.xml$', 'release-secret\.json$', '\.license$')
+          foreach ($f in $tracked) {
+            if ($f -match '\.example\.') { continue }
+            foreach ($pat in $forbidden) {
+              if ($f -match $pat) { throw "Arquivo sensivel rastreado no Git: $f" }
+            }
+          }
+
+      - name: Setup Node.js 22.14.0 (versao exata do bytecode V8)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22.14.0'
+
+      - name: Setup Python 3.12.9 (versao exata do bytecode .pyc)
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12.9'
+
+      - name: Instalar dependencias (Backend e Frontend)
+        shell: pwsh
+        run: |
+          $env:PUPPETEER_SKIP_DOWNLOAD = 'true'
+          Push-Location apps/backend; npm ci; Pop-Location
+          Push-Location apps/frontend; npm ci; Pop-Location
+
+      - name: Gerar WorkLine-Update-vX.Y.Z.zip (SEM .env e SOMENTE com chave publica RSA)
+        shell: pwsh
+        env:
+          WORKLINE_RSA_MODULUS_B64: ${{ secrets.WORKLINE_RSA_MODULUS_B64 }}
+          WORKLINE_RSA_EXPONENT_B64: ${{ secrets.WORKLINE_RSA_EXPONENT_B64 }}
+        run: |
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { 'v' + (Get-Content package.json -Raw | ConvertFrom-Json).version }
+          $ver = $tag -replace '^v', ''
+          $notes = '${{ github.event.inputs.notes }}'
+          if (-not $notes) { $notes = "Release $tag do WorkLine." }
+          $dlUrl = "https://github.com/$($env:GITHUB_REPOSITORY)/releases/download/$tag/WorkLine-Update-v$ver.zip"
+          powershell -ExecutionPolicy Bypass -File ./scripts/build-update-zip.ps1 -Compile -Notes $notes -DownloadUrl $dlUrl
+
+      - name: Publicar Release no GitHub
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist-portable/WorkLine-Update-*.zip
+            dist-portable/latest.json
+          body: ${{ github.event.inputs.notes || 'Atualizacao automatica do WorkLine Desktop (sem .env / sem credenciais).' }}
