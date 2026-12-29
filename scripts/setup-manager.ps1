@@ -307,25 +307,17 @@ $btnLaunch.Add_Click({
     if (-not $st.DepsOk) {
         Set-Busy $true
         try {
-            Set-Progress (U "Instalando depend\u00eancias do WorkLine...") 35
-            $setupRuntime = Join-Path $appDir 'setup-runtime.ps1'
-            $psi = New-Object System.Diagnostics.ProcessStartInfo
-            $psi.FileName = 'powershell.exe'
-            $psi.Arguments = "-STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$setupRuntime`""
-            $psi.UseShellExecute = $false
-            $psi.CreateNoWindow = $true
-            $proc = [System.Diagnostics.Process]::Start($psi)
-            while (-not $proc.HasExited) { Pump-Ui; Start-Sleep -Milliseconds 80 }
-            if ($proc.ExitCode -ne 0) {
-                Set-Progress (U "Instala\u00e7\u00e3o n\u00e3o conclu\u00edda.") 0
-                Set-Busy $false
-                $null = Refresh-State
-                return
-            }
-            Set-Progress (U "Criando atalhos do WorkLine na pasta raiz e \u00c1rea de Trabalho...") 92
+            Install-WorkLineDependencies -RootDir $rootDir -OnProgress { param($m, $p) Set-Progress $m $p } -OnPump { Pump-Ui }
+            Set-Progress (U "Criando atalhos do WorkLine na pasta raiz e \u00c1rea de Trabalho...") 96
             New-WorkLineShortcuts -RootDir $rootDir
             Set-Progress (U "Instala\u00e7\u00e3o conclu\u00edda! Abrindo WorkLine...") 100
+            Start-Sleep -Milliseconds 350
         } catch {
+            Set-Progress (U "Falha na instala\u00e7\u00e3o.") 0
+            [System.Windows.MessageBox]::Show(
+                (U "N\u00e3o foi poss\u00edvel concluir a instala\u00e7\u00e3o.`n`nVerifique a conex\u00e3o com a internet e tente novamente.`n`nDetalhes: $($_.Exception.Message)"),
+                'WorkLine Setup', 'OK', 'Error'
+            ) | Out-Null
             Set-Busy $false
             $null = Refresh-State
             return
@@ -342,17 +334,8 @@ $btnLaunch.Add_Click({
 $btnRepairDeps.Add_Click({
     Set-Busy $true
     try {
-        Set-Progress (U "Executando verifica\u00e7\u00e3o e instala\u00e7\u00e3o de depend\u00eancias...") 30
-        $setupRuntime = Join-Path $appDir 'setup-runtime.ps1'
-        if (-not (Test-Path $setupRuntime)) { throw (U "Script setup-runtime.ps1 n\u00e3o encontrado.") }
-        $psi = New-Object System.Diagnostics.ProcessStartInfo
-        $psi.FileName = 'powershell.exe'
-        $psi.Arguments = "-STA -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$setupRuntime`""
-        $psi.UseShellExecute = $false
-        $psi.CreateNoWindow = $true
-        $proc = [System.Diagnostics.Process]::Start($psi)
-        while (-not $proc.HasExited) { Pump-Ui; Start-Sleep -Milliseconds 80 }
-        if ($proc.ExitCode -ne 0) { throw (U "Instala\u00e7\u00e3o de depend\u00eancias n\u00e3o conclu\u00edda.") }
+        Install-WorkLineDependencies -RootDir $rootDir -OnProgress { param($m, $p) Set-Progress $m $p } -OnPump { Pump-Ui }
+        New-WorkLineShortcuts -RootDir $rootDir
         Set-Progress (U "Depend\u00eancias verificadas e prontas!") 100
     } catch {
         Set-Progress (U "Erro: $($_.Exception.Message)") 0

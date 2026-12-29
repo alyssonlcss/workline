@@ -120,20 +120,147 @@ function Stop-WorkLineProcesses([string]$RootDir) {
     } catch {}
 }
 
-function Download-RemoteFile([string]$Url, [string]$Dest) {
+function Run-HiddenProcess {
+    param(
+        [string]$Exe,
+        [string[]]$ArgList,
+        [string]$WorkDir = '',
+        [hashtable]$ExtraEnv = $null,
+        [scriptblock]$OnPump = $null
+    )
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $Exe
+    $psi.Arguments = ($ArgList | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '
+    if ($WorkDir) { $psi.WorkingDirectory = $WorkDir }
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    if ($ExtraEnv) {
+        foreach ($k in $ExtraEnv.Keys) { $psi.EnvironmentVariables[$k] = [string]$ExtraEnv[$k] }
+    }
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    while (-not $proc.HasExited) {
+        if ($OnPump) { & $OnPump }
+        Start-Sleep -Milliseconds 50
+    }
+    $errOut = $proc.StandardError.ReadToEnd()
+    return @{ Code = $proc.ExitCode; Err = $errOut }
+}
+
+function Download-RemoteFile([string]$Url, [string]$Dest, [scriptblock]$OnPump = $null) {
     if (Get-Command curl.exe -ErrorAction SilentlyContinue) {
-        $psi = New-Object System.Diagnostics.ProcessStartInfo
-        $psi.FileName = 'curl.exe'
-        $psi.Arguments = "-fsSL --retry 3 --ssl-no-revoke -o `"$Dest`" `"$Url`""
-        $psi.UseShellExecute = $false
-        $psi.CreateNoWindow = $true
-        $proc = [System.Diagnostics.Process]::Start($psi)
-        $proc.WaitForExit()
-        if ($proc.ExitCode -eq 0 -and (Test-Path $Dest)) { return }
+        $r = Run-HiddenProcess -Exe 'curl.exe' -ArgList @('-fsSL', '--retry', '3', '--ssl-no-revoke', '-o', $Dest, $Url) -OnPump $OnPump
+        if ($r.Code -eq 0 -and (Test-Path $Dest)) { return }
     }
     $wc = New-Object System.Net.WebClient
     $wc.Headers.Add('User-Agent', 'WorkLine-Setup')
     $wc.DownloadFile($Url, $Dest)
+}
+
+function Install-WorkLineDependencies {
+    param(
+        [string]$RootDir,
+        [scriptblock]$OnProgress = $null,
+        [scriptblock]$OnPump = $null
+    )
+    $appDir       = Join-Path $RootDir 'app'
+    $nodeDir      = Join-Path $RootDir 'runtime\node'
+    $nodeExe      = Join-Path $nodeDir 'node.exe'
+    $pyDir        = Join-Path $RootDir 'runtime\python'
+    $pyExe        = Join-Path $pyDir 'python.exe'
+    $pywExe       = Join-Path $pyDir 'pythonw.exe'
+    $sitePkg      = Join-Path $pyDir 'Lib\site-packages'
+    $backendDir   = Join-Path $appDir 'backend'
+    $bytenodeDir  = Join-Path $backendDir 'node_modules\bytenode'
+    $puppeteerDir = Join-Path $backendDir 'node_modules\puppeteer'
+    $tmpDir       = Join-Path $RootDir '.setup-tmp'
+
+    $nodeVersion   = '22.14.0'
+    $pythonVersion = '3.12.9'
+
+    $needNode        = -not (Test-Path $nodeExe)
+    $needBackendDeps = (-not (Test-Path $bytenodeDir)) -or (-not (Test-Path $puppeteerDir))
+    $needPython      = -not (Test-Path $pywExe)
+    $needValhalla    = -not (Test-Path (Join-Path $sitePkg 'valhalla'))
+    $needWebview     = -not (Test-Path (Join-Path $sitePkg 'webview'))
+
+    if (-not ($needNode -or $needBackendDeps -or $needPython -or $needValhalla -or $needWebview)) {
+        if ($OnProgress) { & $OnProgress (U "Todas as depend\u00eancias j\u00e1 est\u00e3o instaladas!") 100 }
+        return
+    }
+
+    New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
+    try {
+        if ($needNode -or $needBackendDeps) {
+            if ($OnProgress) { & $OnProgress (U "Baixando Node.js v$nodeVersion oficial...") 12 }
+            $nodeZip = Join-Path $tmpDir "node-v$nodeVersion-win-x64.zip"
+            Download-RemoteFile -Url "https://nodejs.org/dist/v$nodeVersion/node-v$nodeVersion-win-x64.zip" -Dest $nodeZip -OnPump $OnPump
+
+            if ($OnProgress) { & $OnProgress (U "Extraindo Node.js v$nodeVersion...") 28 }
+            $nodeExtract = Join-Path $tmpDir 'node-extract'
+            Expand-Archive -Path $nodeZip -DestinationPath $nodeExtract -Force
+            if ($OnPump) { & $OnPump }
+            $nodeInner = Get-ChildItem -Path $nodeExtract -Directory | Select-Object -First 1
+
+            if ($needNode) {
+                New-Item -ItemType Directory -Force -Path $nodeDir | Out-Null
+                Copy-Item -Path (Join-Path $nodeInner.FullName 'node.exe') -Destination $nodeExe -Force
+            }
+
+            if ($needBackendDeps) {
+                if ($OnProgress) { & $OnProgress (U "Instalando depend\u00eancias do Backend (bytenode/puppeteer)...") 42 }
+                $npmCmd = Join-Path $nodeInner.FullName 'npm.cmd'
+                $r = Run-HiddenProcess -Exe 'cmd.exe' -ArgList @('/c', $npmCmd, 'install', '--omit=dev', '--no-audit', '--no-fund', '--loglevel=error') -WorkDir $backendDir -ExtraEnv @{
+                    PATH = "$($nodeInner.FullName);$($env:PATH)"
+                    PUPPETEER_SKIP_DOWNLOAD = 'true'
+                } -OnPump $OnPump
+                if ($r.Code -ne 0) { throw "Falha ao instalar dependencias do Backend: $($r.Err)" }
+            }
+        }
+
+        if ($needPython) {
+            if ($OnProgress) { & $OnProgress (U "Baixando Python $pythonVersion oficial...") 56 }
+            $pyZip = Join-Path $tmpDir "python-$pythonVersion-embed-amd64.zip"
+            Download-RemoteFile -Url "https://www.python.org/ftp/python/$pythonVersion/python-$pythonVersion-embed-amd64.zip" -Dest $pyZip -OnPump $OnPump
+
+            if ($OnProgress) { & $OnProgress (U "Extraindo Python $pythonVersion...") 68 }
+            New-Item -ItemType Directory -Force -Path $pyDir | Out-Null
+            Expand-Archive -Path $pyZip -DestinationPath $pyDir -Force
+            if ($OnPump) { & $OnPump }
+
+            $pthFile = Get-ChildItem -Path $pyDir -Filter 'python*._pth' | Select-Object -First 1
+            $pthContent = (Get-Content -Path $pthFile.FullName -Raw) -replace '#import site', 'import site'
+            if ($pthContent -notmatch 'Lib\\site-packages') {
+                $pthContent = $pthContent.TrimEnd() + "`r`nLib\site-packages`r`n"
+            }
+            Set-Content -Path $pthFile.FullName -Value $pthContent -Encoding ASCII
+        }
+
+        if ($needPython -or $needValhalla -or $needWebview) {
+            if (-not (Test-Path (Join-Path $sitePkg 'pip'))) {
+                if ($OnProgress) { & $OnProgress (U "Configurando gerenciador pip...") 74 }
+                $getPip = Join-Path $tmpDir 'get-pip.py'
+                Download-RemoteFile -Url 'https://bootstrap.pypa.io/get-pip.py' -Dest $getPip -OnPump $OnPump
+                $r = Run-HiddenProcess -Exe $pyExe -ArgList @($getPip, '--no-warn-script-location', '--quiet') -OnPump $OnPump
+                if ($r.Code -ne 0) { throw "Falha ao instalar pip: $($r.Err)" }
+                $null = Run-HiddenProcess -Exe $pyExe -ArgList @('-m', 'pip', 'install', '--quiet', '--no-warn-script-location', 'setuptools', 'wheel') -OnPump $OnPump
+            }
+            if ($needValhalla) {
+                if ($OnProgress) { & $OnProgress (U "Instalando motor de rotas offline (pyvalhalla)...") 82 }
+                $r = Run-HiddenProcess -Exe $pyExe -ArgList @('-m', 'pip', 'install', '--quiet', '--no-warn-script-location', '--only-binary=:all:', 'pyvalhalla') -OnPump $OnPump
+                if ($r.Code -ne 0) { throw "Falha ao instalar pyvalhalla: $($r.Err)" }
+            }
+            if ($needWebview) {
+                if ($OnProgress) { & $OnProgress (U "Instalando interface desktop nativa (pywebview)...") 92 }
+                $r = Run-HiddenProcess -Exe $pyExe -ArgList @('-m', 'pip', 'install', '--quiet', '--no-warn-script-location', '--prefer-binary', 'pywebview') -OnPump $OnPump
+                if ($r.Code -ne 0) { throw "Falha ao instalar pywebview: $($r.Err)" }
+            }
+        }
+    } finally {
+        if (Test-Path $tmpDir) { Remove-Item -Recurse -Force $tmpDir -ErrorAction SilentlyContinue }
+    }
 }
 
 function Check-RemoteUpdate([string]$UpdateUrl, [string]$CurrentVersion) {
