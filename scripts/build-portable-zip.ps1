@@ -212,6 +212,7 @@ if (Test-Path $assetsSrc) {
     Copy-Item -Path $assetsSrc -Destination (Join-Path $stageDir 'app\assets') -Recurse -Force
 }
 Copy-Item -Path (Join-Path $rootDir 'scripts\portable-setup-runtime.ps1') -Destination (Join-Path $stageDir 'app\setup-runtime.ps1') -Force
+Copy-Item -Path (Join-Path $rootDir 'scripts\setup-utils.ps1') -Destination (Join-Path $stageDir 'app\setup-utils.ps1') -Force
 Copy-Item -Path (Join-Path $rootDir 'scripts\setup-core.ps1') -Destination (Join-Path $stageDir 'app\setup-core.ps1') -Force
 Copy-Item -Path (Join-Path $rootDir 'scripts\setup-manager.ps1') -Destination (Join-Path $stageDir 'app\setup-manager.ps1') -Force
 $verJson = @{ version = $appVersion; channel = $versionTag; builtAt = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json -Depth 2

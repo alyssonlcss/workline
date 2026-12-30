@@ -161,6 +161,7 @@ foreach ($name in @('license_guard', 'embedded_routing', 'windows_shortcut', 'la
 }
 
 Copy-Item -Path (Join-Path $rootDir 'scripts\portable-setup-runtime.ps1') -Destination (Join-Path $stageApp 'setup-runtime.ps1') -Force
+Copy-Item -Path (Join-Path $rootDir 'scripts\setup-utils.ps1') -Destination (Join-Path $stageApp 'setup-utils.ps1') -Force
 Copy-Item -Path (Join-Path $rootDir 'scripts\setup-core.ps1') -Destination (Join-Path $stageApp 'setup-core.ps1') -Force
 Copy-Item -Path (Join-Path $rootDir 'scripts\setup-manager.ps1') -Destination (Join-Path $stageApp 'setup-manager.ps1') -Force
 

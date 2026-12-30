@@ -9,18 +9,7 @@
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-
-function U([string]$s) {
-    return [System.Text.RegularExpressions.Regex]::Unescape($s)
-}
-
-function Write-SetupLog([string]$RootDir, [string]$Msg) {
-    try {
-        if (-not $RootDir) { return }
-        $ts = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
-        [System.IO.File]::AppendAllText((Join-Path $RootDir 'setup.log'), "[$ts] $Msg`r`n", (New-Object System.Text.UTF8Encoding($false)))
-    } catch {}
-}
+. (Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) 'setup-utils.ps1')
 
 function Read-EnvValue([string]$EnvPath, [string]$Key) {
     if (-not (Test-Path $EnvPath)) { return '' }
@@ -130,148 +119,6 @@ function Stop-WorkLineProcesses([string]$RootDir) {
     } catch {}
 }
 
-function Run-HiddenProcess {
-    param(
-        [string]$Exe,
-        [string[]]$ArgList,
-        [string]$WorkDir = '',
-        [hashtable]$ExtraEnv = $null,
-        [scriptblock]$OnPump = $null,
-        [int]$TimeoutSec = 300
-    )
-    $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = $Exe
-    $psi.Arguments = ($ArgList | ForEach-Object {
-        $a = [string]$_
-        if ($a -match '[\s"]') { '"' + ($a -replace '"', '\"') + '"' } else { $a }
-    }) -join ' '
-    if ($WorkDir) { $psi.WorkingDirectory = $WorkDir }
-    $psi.UseShellExecute = $false
-    $psi.CreateNoWindow = $true
-    $psi.WindowStyle = [System.Diagnostics.ProcessWindowStyle]::Hidden
-    $psi.RedirectStandardOutput = $true
-    $psi.RedirectStandardError = $true
-    if ($ExtraEnv) {
-        foreach ($k in $ExtraEnv.Keys) { $psi.EnvironmentVariables[$k] = [string]$ExtraEnv[$k] }
-    }
-    $proc = [System.Diagnostics.Process]::Start($psi)
-    # Leitura assincrona evita deadlock de pipe quando stdout/stderr excedem o buffer do Windows (~4 KB)
-    $outTask = $proc.StandardOutput.ReadToEndAsync(); $errTask = $proc.StandardError.ReadToEndAsync()
-    $deadline = if ($TimeoutSec -gt 0) { (Get-Date).AddSeconds($TimeoutSec) } else { [DateTime]::MaxValue }
-    $timedOut = $false
-    while (-not $proc.HasExited) {
-        if ((Get-Date) -ge $deadline) { $timedOut = $true; try { $proc.Kill() } catch {}; break }
-        if ($OnPump) { & $OnPump }
-        Start-Sleep -Milliseconds 50
-    }
-    try { $proc.WaitForExit(3000) | Out-Null } catch {}
-    $stdOut = ''; $errOut = ''
-    try { if ($outTask.Wait(2000)) { $stdOut = $outTask.Result } } catch {}
-    try { if ($errTask.Wait(2000)) { $errOut = $errTask.Result } } catch {}
-    if ($timedOut) { return @{ Code = -1; Out = $stdOut; Err = "Tempo limite excedido (${TimeoutSec}s). $errOut".Trim() } }
-    $combinedErr = if ($errOut -and $errOut.Trim()) { $errOut.Trim() } elseif ($stdOut -and $stdOut.Trim()) { $stdOut.Trim() } else { '' }
-    return @{ Code = $proc.ExitCode; Out = $stdOut; Err = $combinedErr }
-}
-
-function Download-RemoteFile {
-    param(
-        [string]$Url,
-        [string]$Dest,
-        [scriptblock]$OnDownloadProgress = $null,
-        [scriptblock]$OnPump = $null
-    )
-    $lastErr = $null
-    for ($attempt = 1; $attempt -le 3; $attempt++) {
-        $resp = $null; $inStream = $null; $outStream = $null
-        try {
-            $req = [System.Net.HttpWebRequest]::Create($Url)
-            $req.UserAgent = 'WorkLine-Setup'
-            $req.AllowAutoRedirect = $true
-            $req.Timeout = 30000
-            $req.ReadWriteTimeout = 30000
-            $resp = $req.GetResponse()
-            $total = [double]$resp.ContentLength
-            $inStream = $resp.GetResponseStream()
-            $outStream = [System.IO.File]::Create($Dest)
-            $buf = New-Object byte[] 65536
-            $received = 0.0
-            $sw = [System.Diagnostics.Stopwatch]::StartNew()
-            $lastReport = -200L
-            while (($n = $inStream.Read($buf, 0, $buf.Length)) -gt 0) {
-                $outStream.Write($buf, 0, $n)
-                $received += $n
-                if ($sw.ElapsedMilliseconds - $lastReport -ge 100) {
-                    $lastReport = $sw.ElapsedMilliseconds
-                    if ($OnDownloadProgress) {
-                        $dlPct = if ($total -gt 0) { [Math]::Min(100.0, ($received * 100.0) / $total) } else { 0.0 }
-                        $mbTxt = if ($total -gt 0) {
-                            '{0:F1} / {1:F1} MB' -f ($received / 1048576.0), ($total / 1048576.0)
-                        } else {
-                            '{0:F1} MB' -f ($received / 1048576.0)
-                        }
-                        & $OnDownloadProgress $dlPct $mbTxt
-                    } elseif ($OnPump) {
-                        & $OnPump
-                    }
-                }
-            }
-            if ($OnDownloadProgress) {
-                $mbFinal = if ($total -gt 0) {
-                    '{0:F1} / {1:F1} MB' -f ($received / 1048576.0), ($total / 1048576.0)
-                } else {
-                    '{0:F1} MB' -f ($received / 1048576.0)
-                }
-                & $OnDownloadProgress 100.0 $mbFinal
-            }
-            return
-        } catch {
-            $lastErr = $_
-            if ($outStream) { try { $outStream.Dispose() } catch {}; $outStream = $null }
-            if (Test-Path $Dest) { Remove-Item -Force $Dest -ErrorAction SilentlyContinue }
-            if ($attempt -lt 3) { Start-Sleep -Milliseconds (600 * $attempt) }
-        } finally {
-            if ($outStream) { try { $outStream.Dispose() } catch {} }
-            if ($inStream)  { try { $inStream.Dispose() } catch {} }
-            if ($resp)      { try { $resp.Close() } catch {} }
-        }
-    }
-    throw $lastErr
-}
-
-function Expand-ZipWithProgress {
-    param(
-        [string]$ZipPath,
-        [string]$DestDir,
-        [scriptblock]$OnExtractProgress = $null
-    )
-    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
-    New-Item -ItemType Directory -Force -Path $DestDir | Out-Null
-    $zip = [System.IO.Compression.ZipFile]::OpenRead($ZipPath)
-    try {
-        $total = [Math]::Max(1, $zip.Entries.Count)
-        $idx = 0
-        $sw = [System.Diagnostics.Stopwatch]::StartNew()
-        $lastReport = -200L
-        foreach ($entry in $zip.Entries) {
-            $idx++
-            $target = Join-Path $DestDir $entry.FullName
-            if ([string]::IsNullOrEmpty($entry.Name)) {
-                New-Item -ItemType Directory -Force -Path $target | Out-Null
-            } else {
-                $parent = Split-Path -Parent $target
-                if ($parent -and -not (Test-Path $parent)) { New-Item -ItemType Directory -Force -Path $parent | Out-Null }
-                [System.IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $target, $true)
-            }
-            if ($OnExtractProgress -and ($sw.ElapsedMilliseconds - $lastReport -ge 100 -or $idx -eq $total)) {
-                $lastReport = $sw.ElapsedMilliseconds
-                & $OnExtractProgress ([Math]::Min(100.0, ($idx * 100.0) / $total))
-            }
-        }
-    } finally {
-        $zip.Dispose()
-    }
-}
-
 function Install-WorkLineDependencies {
     param(
         [string]$RootDir,
@@ -314,6 +161,11 @@ function Install-WorkLineDependencies {
     }
 
     New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
+    $caBundle = Join-Path $tmpDir 'win-ca-bundle.pem'
+    $caCount = Export-WindowsCaBundle -DestPath $caBundle
+    $hasCa = ($caCount -gt 0 -and (Test-Path $caBundle))
+    Write-SetupLog $RootDir "Certificados raiz do Windows exportados: $caCount"
+    $pyEnv = if ($hasCa) { @{ PIP_CERT = $caBundle; SSL_CERT_FILE = $caBundle; REQUESTS_CA_BUNDLE = $caBundle } } else { $null }
     try {
         if ($needNode -or $needBackendDeps) {
             if ($OnStep -and $needNode) { & $OnStep 'node' 'active' }
@@ -350,6 +202,7 @@ function Install-WorkLineDependencies {
                 [System.IO.File]::WriteAllText($npmUserCfg, '', (New-Object System.Text.UTF8Encoding($false)))
                 $npmFlags = @('install','--omit=dev','--ignore-scripts','--no-audit','--no-fund','--progress=false','--update-notifier=false','--loglevel=error','--registry=https://registry.npmjs.org/','--userconfig',$npmUserCfg,'--cache',$npmCache,'--fetch-retries=3','--fetch-retry-mintimeout=5000','--fetch-retry-maxtimeout=20000','--fetch-timeout=60000')
                 $npmEnv = @{ PATH = "$($nodeInner.FullName);$($env:PATH)"; PUPPETEER_SKIP_DOWNLOAD = 'true'; PUPPETEER_SKIP_CHROMIUM_DOWNLOAD = 'true'; NPM_CONFIG_UPDATE_NOTIFIER = 'false' }
+                if ($hasCa) { $npmEnv['NODE_EXTRA_CA_CERTS'] = $caBundle }
                 $r = $null
                 for ($tryNpm = 1; $tryNpm -le 2; $tryNpm++) {
                     if ($tryNpm -gt 1) {
@@ -407,23 +260,23 @@ function Install-WorkLineDependencies {
                     param($dlPct, $mb)
                     if ($OnProgress) { & $OnProgress (U "Baixando pip ($mb)...") (72.0 + $dlPct * 0.03) 80.0 }
                 }
-                $r = Run-HiddenProcess -Exe $pyExe -ArgList @($getPip, '--no-warn-script-location', '--quiet') -OnPump $OnPump
-                if ($r.Code -ne 0) { throw "Falha ao instalar pip: $($r.Err)" }
-                $null = Run-HiddenProcess -Exe $pyExe -ArgList @('-m', 'pip', 'install', '--quiet', '--no-warn-script-location', 'setuptools', 'wheel') -OnPump $OnPump
+                $r = Run-HiddenProcess -Exe $pyExe -ArgList @($getPip, '--no-warn-script-location', '--quiet') -ExtraEnv $pyEnv -OnPump $OnPump
+                if ($r.Code -ne 0) { Write-SetupLog $RootDir "Falha pip: $($r.Err)"; throw "Falha ao instalar pip: $($r.Err)" }
+                $null = Run-HiddenProcess -Exe $pyExe -ArgList @('-m', 'pip', 'install', '--quiet', '--no-warn-script-location', '--disable-pip-version-check', 'setuptools', 'wheel') -ExtraEnv $pyEnv -OnPump $OnPump
             }
             if ($OnStep) { & $OnStep 'python' 'done' }
             if ($needValhalla) {
                 if ($OnStep) { & $OnStep 'valhalla' 'active' }
                 if ($OnProgress) { & $OnProgress (U "Instalando motor de rotas offline (pyvalhalla)...") 80.0 89.0 }
-                $r = Run-HiddenProcess -Exe $pyExe -ArgList @('-m', 'pip', 'install', '--quiet', '--no-warn-script-location', '--only-binary=:all:', 'pyvalhalla') -OnPump $OnPump
-                if ($r.Code -ne 0) { throw "Falha ao instalar pyvalhalla: $($r.Err)" }
+                $r = Run-HiddenProcess -Exe $pyExe -ArgList @('-m', 'pip', 'install', '--quiet', '--no-warn-script-location', '--disable-pip-version-check', '--only-binary=:all:', 'pyvalhalla') -ExtraEnv $pyEnv -OnPump $OnPump
+                if ($r.Code -ne 0) { Write-SetupLog $RootDir "Falha pyvalhalla: $($r.Err)"; throw "Falha ao instalar pyvalhalla: $($r.Err)" }
                 if ($OnStep) { & $OnStep 'valhalla' 'done' }
             }
             if ($needWebview) {
                 if ($OnStep) { & $OnStep 'webview' 'active' }
                 if ($OnProgress) { & $OnProgress (U "Instalando interface desktop nativa (pywebview)...") 89.0 95.0 }
-                $r = Run-HiddenProcess -Exe $pyExe -ArgList @('-m', 'pip', 'install', '--quiet', '--no-warn-script-location', '--prefer-binary', 'pywebview') -OnPump $OnPump
-                if ($r.Code -ne 0) { throw "Falha ao instalar pywebview: $($r.Err)" }
+                $r = Run-HiddenProcess -Exe $pyExe -ArgList @('-m', 'pip', 'install', '--quiet', '--no-warn-script-location', '--disable-pip-version-check', '--prefer-binary', 'pywebview') -ExtraEnv $pyEnv -OnPump $OnPump
+                if ($r.Code -ne 0) { Write-SetupLog $RootDir "Falha pywebview: $($r.Err)"; throw "Falha ao instalar pywebview: $($r.Err)" }
                 if ($OnStep) { & $OnStep 'webview' 'done' }
             }
         }

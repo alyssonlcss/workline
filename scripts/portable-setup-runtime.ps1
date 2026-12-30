@@ -41,7 +41,30 @@ if (-not ($needNode -or $needBackendDeps -or $needPython -or $needValhalla -or $
 
 # Helper 100% imune a encoding do PowerShell 5.1 (converte escapes \uXXXX em Unicode real)
 function U([string]$s) {
-    return [System.Text.RegularExpressions.Regex]::Unescape($s)
+    if (-not $s) { return '' }
+    return [regex]::Replace($s, '\\u([0-9a-fA-F]{4})', { param($m) [char][int]('0x' + $m.Groups[1].Value) })
+}
+
+function Export-WindowsCaBundle([string]$DestPath) {
+    $sb = New-Object System.Text.StringBuilder
+    $seen = New-Object 'System.Collections.Generic.HashSet[string]'
+    foreach ($loc in @([System.Security.Cryptography.X509Certificates.StoreLocation]::LocalMachine, [System.Security.Cryptography.X509Certificates.StoreLocation]::CurrentUser)) {
+        foreach ($sn in @([System.Security.Cryptography.X509Certificates.StoreName]::Root, [System.Security.Cryptography.X509Certificates.StoreName]::CertificateAuthority)) {
+            $store = $null
+            try {
+                $store = New-Object System.Security.Cryptography.X509Certificates.X509Store($sn, $loc)
+                $store.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadOnly)
+                foreach ($cert in $store.Certificates) {
+                    if ($cert.Thumbprint -and $seen.Add($cert.Thumbprint)) {
+                        $b64 = [Convert]::ToBase64String($cert.RawData, [System.Base64FormattingOptions]::InsertLineBreaks)
+                        [void]$sb.AppendLine('-----BEGIN CERTIFICATE-----'); [void]$sb.AppendLine($b64); [void]$sb.AppendLine('-----END CERTIFICATE-----')
+                    }
+                }
+            } catch {} finally { if ($store) { try { $store.Close() } catch {} } }
+        }
+    }
+    if ($seen.Count -gt 0) { [System.IO.File]::WriteAllText($DestPath, $sb.ToString(), (New-Object System.Text.UTF8Encoding($false))); return $seen.Count }
+    return 0
 }
 
 [xml]$xaml = @'
@@ -262,6 +285,9 @@ if (-not $needPython)      { Set-StepState 2 'done' }
 if (-not ($needValhalla -or $needWebview)) { Set-StepState 3 'done' }
 
 New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
+$caBundle = Join-Path $tmpDir 'win-ca-bundle.pem'
+$hasCa = ((Export-WindowsCaBundle -DestPath $caBundle) -gt 0 -and (Test-Path $caBundle))
+$pyEnv = if ($hasCa) { @{ PIP_CERT = $caBundle; SSL_CERT_FILE = $caBundle; REQUESTS_CA_BUNDLE = $caBundle } } else { $null }
 $exitCode = 0
 
 try {
@@ -304,6 +330,7 @@ try {
                 PUPPETEER_SKIP_CHROMIUM_DOWNLOAD = 'true'
                 NPM_CONFIG_UPDATE_NOTIFIER = 'false'
             }
+            if ($hasCa) { $npmEnv['NODE_EXTRA_CA_CERTS'] = $caBundle }
             $r = if (Test-Path $npmCli) {
                 Run-Hidden -Exe $nodeBin -ArgList (@($npmCli) + $npmFlags) -WorkDir $backendDir -ExtraEnv $npmEnv
             } else {
@@ -339,18 +366,18 @@ try {
             Update-Ui (U "Configurando gerenciador pip...") 74
             $getPip = Join-Path $tmpDir 'get-pip.py'
             Download-File 'https://bootstrap.pypa.io/get-pip.py' $getPip
-            $r = Run-Hidden -Exe $pyExe -ArgList @($getPip, '--no-warn-script-location', '--quiet')
+            $r = Run-Hidden -Exe $pyExe -ArgList @($getPip, '--no-warn-script-location', '--quiet') -ExtraEnv $pyEnv
             if ($r.Code -ne 0) { throw "Falha ao instalar pip: $($r.Err)" }
-            $null = Run-Hidden -Exe $pyExe -ArgList @('-m', 'pip', 'install', '--quiet', '--no-warn-script-location', 'setuptools', 'wheel')
+            $null = Run-Hidden -Exe $pyExe -ArgList @('-m', 'pip', 'install', '--quiet', '--no-warn-script-location', '--disable-pip-version-check', 'setuptools', 'wheel') -ExtraEnv $pyEnv
         }
         if ($needValhalla) {
             Update-Ui (U "Instalando motor de rotas offline (pyvalhalla)...") 82
-            $r = Run-Hidden -Exe $pyExe -ArgList @('-m', 'pip', 'install', '--quiet', '--no-warn-script-location', '--only-binary=:all:', 'pyvalhalla')
+            $r = Run-Hidden -Exe $pyExe -ArgList @('-m', 'pip', 'install', '--quiet', '--no-warn-script-location', '--disable-pip-version-check', '--only-binary=:all:', 'pyvalhalla') -ExtraEnv $pyEnv
             if ($r.Code -ne 0) { throw "Falha ao instalar pyvalhalla: $($r.Err)" }
         }
         if ($needWebview) {
             Update-Ui (U "Instalando interface desktop nativa (pywebview)...") 92
-            $r = Run-Hidden -Exe $pyExe -ArgList @('-m', 'pip', 'install', '--quiet', '--no-warn-script-location', '--prefer-binary', 'pywebview')
+            $r = Run-Hidden -Exe $pyExe -ArgList @('-m', 'pip', 'install', '--quiet', '--no-warn-script-location', '--disable-pip-version-check', '--prefer-binary', 'pywebview') -ExtraEnv $pyEnv
             if ($r.Code -ne 0) { throw "Falha ao instalar pywebview: $($r.Err)" }
         }
         Set-StepState 3 'done'
