@@ -388,7 +388,7 @@ function Start-WorkLineAndWait {
 }
 
 function Set-Busy([bool]$Busy) {
-    foreach ($b in @($btnCheckUpdate, $btnUpdateZip, $btnRepairDeps, $btnUninstall, $btnLaunch)) {
+    foreach ($b in @($btnCheckUpdate, $btnUpdateZip, $btnRepairDeps, $btnUninstall, $btnLaunch, $btnClose, $closeXBtn)) {
         $b.IsEnabled = -not $Busy
     }
     if ($Busy) { $btnRollback.IsEnabled = $false }
@@ -441,9 +441,10 @@ $btnLaunch.Add_Click({
             New-WorkLineShortcuts -RootDir $rootDir
             Set-InstallStep 'shortcuts' 'done'
         } catch {
+            Write-SetupLog $rootDir "Erro na instalacao: $($_.Exception.Message)"
             Set-Progress (U "Falha na instala\u00e7\u00e3o.") 0
             [System.Windows.MessageBox]::Show(
-                (U "N\u00e3o foi poss\u00edvel concluir a instala\u00e7\u00e3o.`n`nVerifique a conex\u00e3o com a internet e tente novamente.`n`nDetalhes: $($_.Exception.Message)"),
+                (U "N\u00e3o foi poss\u00edvel concluir a instala\u00e7\u00e3o.`n`nVerifique a conex\u00e3o com a internet e tente novamente. O log completo foi salvo em setup.log.`n`nDetalhes: $($_.Exception.Message)"),
                 'WorkLine Setup', 'OK', 'Error'
             ) | Out-Null
             Set-Busy $false
@@ -589,5 +590,6 @@ $btnUninstall.Add_Click({
     $win.Close()
 })
 
+$win.Dispatcher.add_UnhandledException({ param($s, $e); Write-SetupLog $rootDir "Unhandled WPF: $($e.Exception)"; $e.Handled = $true })
 $null = Refresh-State
 [void]$win.ShowDialog()

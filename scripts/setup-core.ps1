@@ -14,6 +14,14 @@ function U([string]$s) {
     return [System.Text.RegularExpressions.Regex]::Unescape($s)
 }
 
+function Write-SetupLog([string]$RootDir, [string]$Msg) {
+    try {
+        if (-not $RootDir) { return }
+        $ts = (Get-Date).ToString('yyyy-MM-dd HH:mm:ss')
+        [System.IO.File]::AppendAllText((Join-Path $RootDir 'setup.log'), "[$ts] $Msg`r`n", (New-Object System.Text.UTF8Encoding($false)))
+    } catch {}
+}
+
 function Read-EnvValue([string]$EnvPath, [string]$Key) {
     if (-not (Test-Path $EnvPath)) { return '' }
     foreach ($line in (Get-Content -Path $EnvPath -Encoding UTF8 -ErrorAction SilentlyContinue)) {
@@ -128,11 +136,15 @@ function Run-HiddenProcess {
         [string[]]$ArgList,
         [string]$WorkDir = '',
         [hashtable]$ExtraEnv = $null,
-        [scriptblock]$OnPump = $null
+        [scriptblock]$OnPump = $null,
+        [int]$TimeoutSec = 300
     )
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $Exe
-    $psi.Arguments = ($ArgList | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '
+    $psi.Arguments = ($ArgList | ForEach-Object {
+        $a = [string]$_
+        if ($a -match '[\s"]') { '"' + ($a -replace '"', '\"') + '"' } else { $a }
+    }) -join ' '
     if ($WorkDir) { $psi.WorkingDirectory = $WorkDir }
     $psi.UseShellExecute = $false
     $psi.CreateNoWindow = $true
@@ -143,12 +155,22 @@ function Run-HiddenProcess {
         foreach ($k in $ExtraEnv.Keys) { $psi.EnvironmentVariables[$k] = [string]$ExtraEnv[$k] }
     }
     $proc = [System.Diagnostics.Process]::Start($psi)
+    # Leitura assincrona evita deadlock de pipe quando stdout/stderr excedem o buffer do Windows (~4 KB)
+    $outTask = $proc.StandardOutput.ReadToEndAsync(); $errTask = $proc.StandardError.ReadToEndAsync()
+    $deadline = if ($TimeoutSec -gt 0) { (Get-Date).AddSeconds($TimeoutSec) } else { [DateTime]::MaxValue }
+    $timedOut = $false
     while (-not $proc.HasExited) {
+        if ((Get-Date) -ge $deadline) { $timedOut = $true; try { $proc.Kill() } catch {}; break }
         if ($OnPump) { & $OnPump }
         Start-Sleep -Milliseconds 50
     }
-    $errOut = $proc.StandardError.ReadToEnd()
-    return @{ Code = $proc.ExitCode; Err = $errOut }
+    try { $proc.WaitForExit(3000) | Out-Null } catch {}
+    $stdOut = ''; $errOut = ''
+    try { if ($outTask.Wait(2000)) { $stdOut = $outTask.Result } } catch {}
+    try { if ($errTask.Wait(2000)) { $errOut = $errTask.Result } } catch {}
+    if ($timedOut) { return @{ Code = -1; Out = $stdOut; Err = "Tempo limite excedido (${TimeoutSec}s). $errOut".Trim() } }
+    $combinedErr = if ($errOut -and $errOut.Trim()) { $errOut.Trim() } elseif ($stdOut -and $stdOut.Trim()) { $stdOut.Trim() } else { '' }
+    return @{ Code = $proc.ExitCode; Out = $stdOut; Err = $combinedErr }
 }
 
 function Download-RemoteFile {
@@ -319,12 +341,36 @@ function Install-WorkLineDependencies {
             if ($needBackendDeps) {
                 if ($OnStep) { & $OnStep 'backend' 'active' }
                 if ($OnProgress) { & $OnProgress (U "Instalando depend\u00eancias do Backend (bytenode/puppeteer)...") 38.0 54.0 }
-                $npmCmd = Join-Path $nodeInner.FullName 'npm.cmd'
-                $r = Run-HiddenProcess -Exe 'cmd.exe' -ArgList @('/c', $npmCmd, 'install', '--omit=dev', '--no-audit', '--no-fund', '--loglevel=error') -WorkDir $backendDir -ExtraEnv @{
-                    PATH = "$($nodeInner.FullName);$($env:PATH)"
-                    PUPPETEER_SKIP_DOWNLOAD = 'true'
-                } -OnPump $OnPump
-                if ($r.Code -ne 0) { throw "Falha ao instalar dependencias do Backend: $($r.Err)" }
+                Write-SetupLog $RootDir "Passo 2: instalando dependencias do backend em $backendDir"
+                $nodeBin    = Join-Path $nodeInner.FullName 'node.exe'
+                $npmCli     = Join-Path $nodeInner.FullName 'node_modules\npm\bin\npm-cli.js'
+                $npmCache   = Join-Path $tmpDir 'npm-cache'
+                $npmUserCfg = Join-Path $tmpDir 'empty.npmrc'
+                New-Item -ItemType Directory -Force -Path $npmCache | Out-Null
+                [System.IO.File]::WriteAllText($npmUserCfg, '', (New-Object System.Text.UTF8Encoding($false)))
+                $npmFlags = @('install','--omit=dev','--ignore-scripts','--no-audit','--no-fund','--progress=false','--update-notifier=false','--loglevel=error','--registry=https://registry.npmjs.org/','--userconfig',$npmUserCfg,'--cache',$npmCache,'--fetch-retries=3','--fetch-retry-mintimeout=5000','--fetch-retry-maxtimeout=20000','--fetch-timeout=60000')
+                $npmEnv = @{ PATH = "$($nodeInner.FullName);$($env:PATH)"; PUPPETEER_SKIP_DOWNLOAD = 'true'; PUPPETEER_SKIP_CHROMIUM_DOWNLOAD = 'true'; NPM_CONFIG_UPDATE_NOTIFIER = 'false' }
+                $r = $null
+                for ($tryNpm = 1; $tryNpm -le 2; $tryNpm++) {
+                    if ($tryNpm -gt 1) {
+                        Write-SetupLog $RootDir "Passo 2: retry $tryNpm apos falha: $($r.Err)"
+                        $nmDir = Join-Path $backendDir 'node_modules'
+                        if (Test-Path $nmDir) { Remove-Item -Recurse -Force $nmDir -ErrorAction SilentlyContinue }
+                        Start-Sleep -Seconds 2
+                    }
+                    if (Test-Path $npmCli) {
+                        $r = Run-HiddenProcess -Exe $nodeBin -ArgList (@($npmCli) + $npmFlags) -WorkDir $backendDir -ExtraEnv $npmEnv -OnPump $OnPump -TimeoutSec 300
+                    } else {
+                        $npmCmd = Join-Path $nodeInner.FullName 'npm.cmd'
+                        $r = Run-HiddenProcess -Exe 'cmd.exe' -ArgList (@('/c', $npmCmd) + $npmFlags) -WorkDir $backendDir -ExtraEnv $npmEnv -OnPump $OnPump -TimeoutSec 300
+                    }
+                    if ($r.Code -eq 0 -and (Test-Path $bytenodeDir) -and (Test-Path $puppeteerDir)) { break }
+                }
+                if ($r.Code -ne 0 -or (-not (Test-Path $bytenodeDir)) -or (-not (Test-Path $puppeteerDir))) {
+                    Write-SetupLog $RootDir "Passo 2 FALHOU (code=$($r.Code)): $($r.Err)"
+                    throw "Falha ao instalar dependencias do Backend (codigo $($r.Code)): $($r.Err)"
+                }
+                Write-SetupLog $RootDir "Passo 2 concluido com sucesso."
                 if ($OnStep) { & $OnStep 'backend' 'done' }
             }
         }

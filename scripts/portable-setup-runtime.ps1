@@ -209,10 +209,13 @@ function Update-Ui([string]$Text, [int]$Pct) {
 }
 
 function Run-Hidden {
-    param([string]$Exe, [string[]]$ArgList, [string]$WorkDir = '', [hashtable]$ExtraEnv = $null)
+    param([string]$Exe, [string[]]$ArgList, [string]$WorkDir = '', [hashtable]$ExtraEnv = $null, [int]$TimeoutSec = 300)
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $Exe
-    $psi.Arguments = ($ArgList | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } }) -join ' '
+    $psi.Arguments = ($ArgList | ForEach-Object {
+        $a = [string]$_
+        if ($a -match '[\s"]') { '"' + ($a -replace '"', '\"') + '"' } else { $a }
+    }) -join ' '
     if ($WorkDir) { $psi.WorkingDirectory = $WorkDir }
     $psi.UseShellExecute = $false
     $psi.CreateNoWindow = $true
@@ -223,12 +226,22 @@ function Run-Hidden {
         foreach ($k in $ExtraEnv.Keys) { $psi.EnvironmentVariables[$k] = [string]$ExtraEnv[$k] }
     }
     $proc = [System.Diagnostics.Process]::Start($psi)
+    $outTask = $proc.StandardOutput.ReadToEndAsync()
+    $errTask = $proc.StandardError.ReadToEndAsync()
+    $deadline = if ($TimeoutSec -gt 0) { (Get-Date).AddSeconds($TimeoutSec) } else { [DateTime]::MaxValue }
+    $timedOut = $false
     while (-not $proc.HasExited) {
+        if ((Get-Date) -ge $deadline) { $timedOut = $true; try { $proc.Kill() } catch {}; break }
         Pump-Ui
         Start-Sleep -Milliseconds 50
     }
-    $errOut = $proc.StandardError.ReadToEnd()
-    return @{ Code = $proc.ExitCode; Err = $errOut }
+    try { $proc.WaitForExit(3000) | Out-Null } catch {}
+    $stdOut = ''; $errOut = ''
+    try { if ($outTask.Wait(2000)) { $stdOut = $outTask.Result } } catch {}
+    try { if ($errTask.Wait(2000)) { $errOut = $errTask.Result } } catch {}
+    if ($timedOut) { return @{ Code = -1; Err = "Tempo limite excedido (${TimeoutSec}s). $errOut".Trim() } }
+    $msg = if ($errOut -and $errOut.Trim()) { $errOut.Trim() } elseif ($stdOut -and $stdOut.Trim()) { $stdOut.Trim() } else { '' }
+    return @{ Code = $proc.ExitCode; Err = $msg }
 }
 
 function Download-File([string]$Url, [string]$Dest) {
@@ -272,10 +285,29 @@ try {
         if ($needBackendDeps) {
             Set-StepState 1 'active'
             Update-Ui (U "Instalando depend\u00eancias do Backend...") 42
-            $npmCmd = Join-Path $nodeInner.FullName 'npm.cmd'
-            $r = Run-Hidden -Exe 'cmd.exe' -ArgList @('/c', $npmCmd, 'install', '--omit=dev', '--no-audit', '--no-fund', '--loglevel=error') -WorkDir $backendDir -ExtraEnv @{
+            $nodeBin    = Join-Path $nodeInner.FullName 'node.exe'
+            $npmCli     = Join-Path $nodeInner.FullName 'node_modules\npm\bin\npm-cli.js'
+            $npmCache   = Join-Path $tmpDir 'npm-cache'
+            $npmUserCfg = Join-Path $tmpDir 'empty.npmrc'
+            New-Item -ItemType Directory -Force -Path $npmCache | Out-Null
+            [System.IO.File]::WriteAllText($npmUserCfg, '', (New-Object System.Text.UTF8Encoding($false)))
+            $npmFlags = @(
+                'install', '--omit=dev', '--ignore-scripts', '--no-audit', '--no-fund',
+                '--progress=false', '--update-notifier=false', '--loglevel=error',
+                '--registry=https://registry.npmjs.org/',
+                '--userconfig', $npmUserCfg, '--cache', $npmCache,
+                '--fetch-retries=3', '--fetch-retry-mintimeout=5000', '--fetch-retry-maxtimeout=20000', '--fetch-timeout=60000'
+            )
+            $npmEnv = @{
                 PATH = "$($nodeInner.FullName);$($env:PATH)"
                 PUPPETEER_SKIP_DOWNLOAD = 'true'
+                PUPPETEER_SKIP_CHROMIUM_DOWNLOAD = 'true'
+                NPM_CONFIG_UPDATE_NOTIFIER = 'false'
+            }
+            $r = if (Test-Path $npmCli) {
+                Run-Hidden -Exe $nodeBin -ArgList (@($npmCli) + $npmFlags) -WorkDir $backendDir -ExtraEnv $npmEnv
+            } else {
+                Run-Hidden -Exe 'cmd.exe' -ArgList (@('/c', (Join-Path $nodeInner.FullName 'npm.cmd')) + $npmFlags) -WorkDir $backendDir -ExtraEnv $npmEnv
             }
             if ($r.Code -ne 0) { throw "Falha ao instalar dependencias do Backend: $($r.Err)" }
         }
